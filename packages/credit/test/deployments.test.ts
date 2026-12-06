@@ -11,7 +11,9 @@ describe("credit deployments", () => {
   });
   it("only testnet deployments, and lookups fail closed", () => {
     expect(CREDIT_DEPLOYMENTS.every((d) => d.state === "TESTNET_VERIFIED")).toBe(true);
-    expect(creditDeploymentFor(420420777)?.credit).toBe("0x635c63e571ed25dd498582cf3a7b6e6214616764");
+    expect(creditDeploymentFor(420420777)?.credit).toBe(
+      "0x635c63e571ed25dd498582cf3a7b6e6214616764",
+    );
     expect(creditDeploymentFor(1)).toBeUndefined();
   });
 });

@@ -953,7 +953,10 @@ if (PHASE === "offer") {
   );
   writeRun("offer-default-lifecycle", {
     loanId: id,
-    roles: { lender: "sr25519 account via SEAM engine", borrower: "EVM key via eth_sendRawTransaction" },
+    roles: {
+      lender: "sr25519 account via SEAM engine",
+      borrower: "EVM key via eth_sendRawTransaction",
+    },
     terms,
     steps,
     probes,

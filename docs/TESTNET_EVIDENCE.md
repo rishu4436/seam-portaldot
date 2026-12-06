@@ -60,3 +60,33 @@ Prices are executable native-DEX quotes for each order's size (tPOT per DUCAT). 
 The second keeper round did not re-fill order A (status `filled`). A dry run (`orders-dry-1796580575.json`) shows the
 same path stopping after a successful signed dry run, with the order kept open because nothing reached the chain.
 File: `evidence/testnet-v3/seam2/orders-1796580713.json`.
+
+## 2026-12-07 00:31–00:47 IST: SeamP2PCredit deployment and three lifecycles (Portaldot V3 testnet, spec 3002)
+
+Command: `SEAM_SIGNER=<keystore> SEAM_SIGNER_PASSWORD=… node packages/credit/scripts/v3-credit-lifecycle.mjs --phase <p> --submit --cap-tpot 195`.
+
+The sr25519 account signs through the SEAM engine (compile → preflight → policy with a contract and selector
+allowlist → signed dry-run gate → submit). The second party is a box-local EVM key that sends over the Ethereum
+JSON-RPC. Revive receipts read `not_verified`, so each outcome is checked independently: contract events, `loan()`
+read-back, and asset balances of all three parties before and after. Assets: principal 806707 and collateral 806708
+(SEAM test assets, 0 decimals, no value).
+
+**Deploy.** tx `0xdd367dcae38346c6d020295da0693f3b91932c0d5b864dfd52c2fbc01eafe3f3`, block 782270, address
+`0x635c63e571ed25dd498582cf3a7b6e6214616764`. The on-chain runtime equals the build (keccak `0xd78372fd…c1b4`).
+Cost: 136.68 tPOT of storage deposit. File: `credit-deploy-1796583704.json`.
+
+| Lifecycle                                                          | Transactions (block)                                                                                                                                                                                                                                             | Result                                                                                                                    |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| A. request → take → partial → full repay                           | approve `0x9a7edce5…49fb` (782325), open `0xbe9a4d08…ee97` (782331), lender approve `0x05a50bb3…6f28` (782336), take `0x9031bf63…535b` (782340), approve `0x4fc15b30…991d` (782346), repay 400 `0xf9ff6d71…f892` (782352), repay rest `0xa6b840c9…4f7c` (782358) | Loan 1 `repaid`; repaid 1025 = 1000 + 25 interest (overpay capped); collateral returned; reconciled. sr25519 −11.656 tPOT |
+| B. offer (sr25519 lender) → EVM borrower accepts → default → claim | approve `0xa8d59f48…e237` (782376), open offer `0x58e08295…8ae3` (782384), EVM approve `0x59c90c1e…25ec` (782388), accept `0xc060fa5c…b297` (782392), claim `0xc1b9a4cc…3196` (782408)                                                                           | Loan 2 `defaulted`; lender −500 principal +800 collateral; reconciled. sr25519 −7.768 tPOT, EVM key −0.033 tPOT           |
+| C. request → cancel                                                | approve `0xecdce2e3…8038` (782418), open `0x2ecb41e5…25fe` (782423), cancel `0xc0fbd21d…ca5a` (782429)                                                                                                                                                           | Loan 3 `cancelled`; collateral returned; reconciled. sr25519 −7.768 tPOT                                                  |
+
+Negative probes run against the live contract before or after each step (eth_call, nothing signed): self-take →
+`SELF_LOAN`; claim before activation → `WRONG_STATE`; claim before maturity → `NOT_YET_CLAIMABLE`; claim by the borrower
+or after maturity by a non-lender → `NOT_PARTY`; accept without a collateral approval → `TOKEN_CALL_FAILED`; repay after
+default and take after cancel → `WRONG_STATE`; cancel by a non-opener → `NOT_PARTY`. The SEAM policy refuses a
+credit call whose selector is not on the allowlist (`selector_allowed`), before anything is signed.
+
+The ≈7.77 tPOT net per loan is storage that stays reserved (the loan's first two words remain as an on-chain
+record) plus fees. Credit spend in total: 170.07 tPOT of the 200 tPOT cap (deploy 136.68, setup and lender funding
+6.1, lifecycles 27.2, earlier increments 0.16).
