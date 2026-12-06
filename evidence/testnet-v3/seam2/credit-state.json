@@ -2,7 +2,8 @@
  "kind": "seam2-credit-state",
  "runs": [
   "credit-setup-1796583438.json",
-  "credit-presim-1796583534.json"
+  "credit-presim-1796583534.json",
+  "credit-deploy-1796583704.json"
  ],
  "baseline": {
   "total": "98124239237771621",
@@ -11,5 +12,8 @@
  "lender": {
   "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
   "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee"
- }
+ },
+ "credit": "0x635c63e571ed25dd498582cf3a7b6e6214616764",
+ "deployTx": "0xdd367dcae38346c6d020295da0693f3b91932c0d5b864dfd52c2fbc01eafe3f3",
+ "deployBlock": 782270
 }
