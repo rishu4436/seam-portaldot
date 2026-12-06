@@ -1,0 +1,386 @@
+{
+ "kind": "seam2-shield-liquidity",
+ "network": {
+  "chain": "Portaldot V3 testnet",
+  "genesis": "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd",
+  "specName": "portaldot-v3",
+  "specVersion": 3002
+ },
+ "account": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+ "delegate": "5FExKxLCNpHZVvkjwa9cphHFH4kkjMsbgnav9KL7QgD3NbfG",
+ "asset": 8801000,
+ "startedAt": "2026-12-06T17:57:21.648Z",
+ "submit": true,
+ "capPlancks": "200000000000000",
+ "baseline": {
+  "block": 781626,
+  "free": "97896090714443153",
+  "reserved": "240000000000000",
+  "asset": "4935894802246"
+ },
+ "steps": [
+  {
+   "name": "unlimited-approval",
+   "call": {
+    "pallet": "Assets",
+    "method": "approve_transfer",
+    "args": {
+     "id": "8801000",
+     "delegate": {
+      "id": "5FExKxLCNpHZVvkjwa9cphHFH4kkjMsbgnav9KL7QgD3NbfG"
+     },
+     "amount": "340282366920938463463374607431768211455"
+    }
+   },
+   "shield": {
+    "decision": "block",
+    "findings": [
+     {
+      "code": "UNLIMITED_APPROVAL",
+      "severity": "block",
+      "message": "Unlimited allowance on asset:8801000 for 5FExKxLCNpHZVvkjwa9cphHFH4kkjMsbgnav9KL7QgD3NbfG.",
+      "callPath": "0:Assets.approve_transfer"
+     },
+     {
+      "code": "UNKNOWN_DELEGATE",
+      "severity": "warning",
+      "message": "5FExKxLCNpHZVvkjwa9cphHFH4kkjMsbgnav9KL7QgD3NbfG is not a known spender.",
+      "callPath": "0:Assets.approve_transfer"
+     }
+    ],
+    "purpose": [
+     "Allow another account to spend asset 8801000"
+    ]
+   },
+   "before": {
+    "block": 781627,
+    "free": "97896090714443153",
+    "reserved": "240000000000000",
+    "asset": "4935894802246"
+   },
+   "result": {
+    "signed": false,
+    "reason": "blocked by Shield"
+   }
+  },
+  {
+   "name": "approve-transfer",
+   "call": {
+    "pallet": "Assets",
+    "method": "approve_transfer",
+    "args": {
+     "id": "8801000",
+     "delegate": {
+      "id": "5FExKxLCNpHZVvkjwa9cphHFH4kkjMsbgnav9KL7QgD3NbfG"
+     },
+     "amount": "10000000000"
+    }
+   },
+   "shield": {
+    "decision": "warn",
+    "findings": [
+     {
+      "code": "UNKNOWN_DELEGATE",
+      "severity": "warning",
+      "message": "5FExKxLCNpHZVvkjwa9cphHFH4kkjMsbgnav9KL7QgD3NbfG is not a known spender.",
+      "callPath": "0:Assets.approve_transfer"
+     }
+    ],
+    "purpose": [
+     "Allow another account to spend asset 8801000"
+    ]
+   },
+   "before": {
+    "block": 781628,
+    "free": "97896090714443153",
+    "reserved": "240000000000000",
+    "asset": "4935894802246"
+   },
+   "result": {
+    "txHash": "0x881f596297d9639821fa87e7f8ec46b92801fc82f5fc9fc9ae3e35b3b1a3abc1",
+    "status": "finalized",
+    "history": [
+     "submitted",
+     "in_block",
+     "finalized"
+    ],
+    "block": {
+     "number": 781633,
+     "hash": "0xda2f33267fae06bc6d4bc4a101fe10b1036c8f4d05c0b63166deb64f7378e270"
+    },
+    "extrinsicIndex": 1,
+    "success": true,
+    "events": [
+     "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1520218712298)",
+     "Balances.Reserved(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 10000000000000)",
+     "Assets.ApprovedTransfer(8801000, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x8c85ddc44a7c46482e4a897f11c4d6e1768b094e2c34f883d531f977b0ce9767, 10000000000)",
+     "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 1520218712298)",
+     "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1520218712298, 0)",
+     "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":15859,\"refTime\":888161000}})"
+    ],
+    "dryRun": "ok",
+    "txHashLocal": "0x881f596297d9639821fa87e7f8ec46b92801fc82f5fc9fc9ae3e35b3b1a3abc1",
+    "explorer": "https://node-console.portaldot.dev/#/explorer/query/0xda2f33267fae06bc6d4bc4a101fe10b1036c8f4d05c0b63166deb64f7378e270"
+   },
+   "after": {
+    "block": 781633,
+    "free": "97884570495730855",
+    "reserved": "250000000000000",
+    "asset": "4935894802246"
+   },
+   "verification": {
+    "block": 781634,
+    "approvals": [
+     {
+      "assetId": 8801000,
+      "owner": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      "delegate": "5FExKxLCNpHZVvkjwa9cphHFH4kkjMsbgnav9KL7QgD3NbfG",
+      "amount": "10000000000",
+      "deposit": "10000000000000"
+     }
+    ],
+    "ok": true
+   }
+  },
+  {
+   "name": "cancel-approval",
+   "call": {
+    "pallet": "Assets",
+    "method": "cancel_approval",
+    "args": {
+     "id": "8801000",
+     "delegate": {
+      "id": "5FExKxLCNpHZVvkjwa9cphHFH4kkjMsbgnav9KL7QgD3NbfG"
+     }
+    }
+   },
+   "shield": {
+    "decision": "allow",
+    "findings": [],
+    "purpose": [
+     "Revoke the allowance of 5FExKxLCNpHZVvkjwa9cphHFH4kkjMsbgnav9KL7QgD3NbfG on asset 8801000"
+    ]
+   },
+   "before": {
+    "block": 781634,
+    "free": "97884570495730855",
+    "reserved": "250000000000000",
+    "asset": "4935894802246"
+   },
+   "result": {
+    "txHash": "0xd69d69cbc0076005282d42c2a8ceed0175c2c89ed25b39cf538e141a9cd457be",
+    "status": "finalized",
+    "history": [
+     "submitted",
+     "in_block",
+     "finalized"
+    ],
+    "block": {
+     "number": 781639,
+     "hash": "0xdf102f93bf74a7aa6735a60ea34e3df4472247b67c9623d160f8106afc5b4e86"
+    },
+    "extrinsicIndex": 1,
+    "success": true,
+    "events": [
+     "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1460218914596)",
+     "Balances.Unreserved(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 10000000000000)",
+     "Assets.ApprovalCancelled(8801000, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x8c85ddc44a7c46482e4a897f11c4d6e1768b094e2c34f883d531f977b0ce9767)",
+     "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 1460218914596)",
+     "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1460218914596, 0)",
+     "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":15859,\"refTime\":889600000}})"
+    ],
+    "dryRun": "ok",
+    "txHashLocal": "0xd69d69cbc0076005282d42c2a8ceed0175c2c89ed25b39cf538e141a9cd457be",
+    "explorer": "https://node-console.portaldot.dev/#/explorer/query/0xdf102f93bf74a7aa6735a60ea34e3df4472247b67c9623d160f8106afc5b4e86"
+   },
+   "after": {
+    "block": 781639,
+    "free": "97893110276816259",
+    "reserved": "240000000000000",
+    "asset": "4935894802246"
+   },
+   "verification": {
+    "block": 781640,
+    "remaining": [],
+    "ok": true
+   }
+  },
+  {
+   "name": "add-liquidity",
+   "call": {
+    "pallet": "AssetConversion",
+    "method": "add_liquidity",
+    "args": {
+     "asset1": {
+      "native": null
+     },
+     "asset2": {
+      "withId": 8801000
+     },
+     "amount1_desired": "5000000000000",
+     "amount2_desired": "479857310369",
+     "amount1_min": "4950000000000",
+     "amount2_min": "470355185411",
+     "mint_to": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+    }
+   },
+   "shield": {
+    "decision": "allow",
+    "findings": [],
+    "purpose": [
+     "Add liquidity to the native/asset:8801000 pool"
+    ]
+   },
+   "before": {
+    "block": 781645,
+    "free": "97893110276816259",
+    "reserved": "240000000000000",
+    "asset": "4935894802246"
+   },
+   "result": {
+    "txHash": "0xdde02cfbc06f978f69a2108e3cceb6994ca4f15325e411ed9d77fdf9db61d4d9",
+    "status": "finalized",
+    "history": [
+     "submitted",
+     "in_block",
+     "finalized"
+    ],
+    "block": {
+     "number": 781649,
+     "hash": "0x75a4dfcd47d00d2be4756a9ad0caad4fc7fbfe7eb00fe544a10333d9ccbfc9e9"
+    },
+    "extrinsicIndex": 1,
+    "success": true,
+    "events": [
+     "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 2110381906355)",
+     "Balances.Transfer(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x0410fcf8728cee8c8b12f1ecb0802fd208a90cd60110e6d19f55b9885a6192ad, 5000000000000)",
+     "Assets.Transferred(8801000, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x0410fcf8728cee8c8b12f1ecb0802fd208a90cd60110e6d19f55b9885a6192ad, 475106247890)",
+     "PoolAssets.Issued(11, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1541184437012)",
+     "AssetConversion.LiquidityAdded(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, [{\"native\":null},{\"withId\":8801000}], 5000000000000, 475106247890, 11, 1541184437012)",
+     "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 2110381906355)",
+     "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 2110381906355, 0)",
+     "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":23610,\"refTime\":2039626000}})"
+    ],
+    "dryRun": "ok",
+    "txHashLocal": "0xdde02cfbc06f978f69a2108e3cceb6994ca4f15325e411ed9d77fdf9db61d4d9",
+    "explorer": "https://node-console.portaldot.dev/#/explorer/query/0x75a4dfcd47d00d2be4756a9ad0caad4fc7fbfe7eb00fe544a10333d9ccbfc9e9"
+   },
+   "after": {
+    "block": 781649,
+    "free": "97885999894909904",
+    "reserved": "240000000000000",
+    "asset": "4460788554356"
+   },
+   "verification": {
+    "block": 781650,
+    "lpPosition": {
+     "lpTokenId": 11,
+     "assetId": 8801000,
+     "balance": "1541184437012",
+     "supply": "633996716470687",
+     "nativeAmount": "4999999999994",
+     "assetAmount": "475106247889"
+    },
+    "valuationTpotWad": "981829450632186969484",
+    "incomplete": [
+     "no native pool price for asset:806707"
+    ],
+    "ok": true
+   }
+  },
+  {
+   "name": "remove-liquidity",
+   "call": {
+    "pallet": "AssetConversion",
+    "method": "remove_liquidity",
+    "args": {
+     "asset1": {
+      "native": null
+     },
+     "asset2": {
+      "withId": 8801000
+     },
+     "lp_token_burn": "1541184437012",
+     "amount1_min_receive": "4899999999994",
+     "amount2_min_receive": "465604122931",
+     "withdraw_to": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+    }
+   },
+   "shield": {
+    "decision": "allow",
+    "findings": [],
+    "purpose": [
+     "Remove liquidity from the native/asset:8801000 pool"
+    ]
+   },
+   "before": {
+    "block": 781653,
+    "free": "97885999894909904",
+    "reserved": "240000000000000",
+    "asset": "4460788554356"
+   },
+   "result": {
+    "txHash": "0x72f0dc230391db8f0262a4cffb9ba850855feef19adaf0632f48d7fe91fe9150",
+    "status": "finalized",
+    "history": [
+     "submitted",
+     "in_block",
+     "finalized"
+    ],
+    "block": {
+     "number": 781658,
+     "hash": "0x219daf48f768a9e95ae6f85ff1e0d0d80eb5f407fb867dafcca50b4f07438667"
+    },
+    "extrinsicIndex": 1,
+    "success": true,
+    "events": [
+     "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1950343860550)",
+     "PoolAssets.Burned(11, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1541184437012)",
+     "Balances.Transfer(0x0410fcf8728cee8c8b12f1ecb0802fd208a90cd60110e6d19f55b9885a6192ad, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 4999999999994)",
+     "Assets.Transferred(8801000, 0x0410fcf8728cee8c8b12f1ecb0802fd208a90cd60110e6d19f55b9885a6192ad, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 475106247889)",
+     "AssetConversion.LiquidityRemoved(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, [{\"native\":null},{\"withId\":8801000}], 4999999999994, 475106247889, 11, 1541184437012, 0)",
+     "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 1950343860550)",
+     "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1950343860550, 0)",
+     "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":23610,\"refTime\":1771227000}})"
+    ],
+    "dryRun": "ok",
+    "txHashLocal": "0x72f0dc230391db8f0262a4cffb9ba850855feef19adaf0632f48d7fe91fe9150",
+    "explorer": "https://node-console.portaldot.dev/#/explorer/query/0x219daf48f768a9e95ae6f85ff1e0d0d80eb5f407fb867dafcca50b4f07438667"
+   },
+   "after": {
+    "block": 781658,
+    "free": "97889049551049348",
+    "reserved": "240000000000000",
+    "asset": "4935894802245"
+   },
+   "verification": {
+    "block": 781658,
+    "lpPosition": null,
+    "ok": true
+   }
+  }
+ ],
+ "pool": {
+  "assetId": 8801000,
+  "symbol": "DUCAT",
+  "decimals": 10,
+  "nativeReserve": "2051848944371724",
+  "assetReserve": "194969250639636",
+  "minBalance": "1",
+  "feePpm": 3000
+ },
+ "lpBefore": [],
+ "final": {
+  "block": 781661,
+  "free": "97889049551049348",
+  "reserved": "240000000000000",
+  "asset": "4935894802245"
+ },
+ "netChange": {
+  "free": "-7041163393805",
+  "reserved": "0",
+  "asset": "-1"
+ },
+ "finishedAt": "2026-12-06T18:00:52.912Z",
+ "ok": true
+}

@@ -1,0 +1,195 @@
+{
+ "kind": "seam2-shield-liquidity",
+ "network": {
+  "chain": "Portaldot V3 testnet",
+  "genesis": "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd",
+  "specName": "portaldot-v3",
+  "specVersion": 3002
+ },
+ "account": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+ "delegate": "5GsikD385YMyubLqgmqzWh6FU6sUrQkS4GFoUZoCAgXD8REX",
+ "asset": 8801000,
+ "startedAt": "2026-12-06T17:56:11.400Z",
+ "submit": false,
+ "capPlancks": "200000000000000",
+ "baseline": {
+  "block": 781614,
+  "free": "97896090714443153",
+  "reserved": "240000000000000",
+  "asset": "4935894802246"
+ },
+ "steps": [
+  {
+   "name": "unlimited-approval",
+   "call": {
+    "pallet": "Assets",
+    "method": "approve_transfer",
+    "args": {
+     "id": "8801000",
+     "delegate": {
+      "id": "5GsikD385YMyubLqgmqzWh6FU6sUrQkS4GFoUZoCAgXD8REX"
+     },
+     "amount": "340282366920938463463374607431768211455"
+    }
+   },
+   "shield": {
+    "decision": "block",
+    "findings": [
+     {
+      "code": "UNLIMITED_APPROVAL",
+      "severity": "block",
+      "message": "Unlimited allowance on asset:8801000 for 5GsikD385YMyubLqgmqzWh6FU6sUrQkS4GFoUZoCAgXD8REX.",
+      "callPath": "0:Assets.approve_transfer"
+     },
+     {
+      "code": "UNKNOWN_DELEGATE",
+      "severity": "warning",
+      "message": "5GsikD385YMyubLqgmqzWh6FU6sUrQkS4GFoUZoCAgXD8REX is not a known spender.",
+      "callPath": "0:Assets.approve_transfer"
+     }
+    ],
+    "purpose": [
+     "Allow another account to spend asset 8801000"
+    ]
+   },
+   "before": {
+    "block": 781615,
+    "free": "97896090714443153",
+    "reserved": "240000000000000",
+    "asset": "4935894802246"
+   },
+   "result": {
+    "signed": false,
+    "reason": "blocked by Shield"
+   }
+  },
+  {
+   "name": "approve-transfer",
+   "call": {
+    "pallet": "Assets",
+    "method": "approve_transfer",
+    "args": {
+     "id": "8801000",
+     "delegate": {
+      "id": "5GsikD385YMyubLqgmqzWh6FU6sUrQkS4GFoUZoCAgXD8REX"
+     },
+     "amount": "10000000000"
+    }
+   },
+   "shield": {
+    "decision": "warn",
+    "findings": [
+     {
+      "code": "UNKNOWN_DELEGATE",
+      "severity": "warning",
+      "message": "5GsikD385YMyubLqgmqzWh6FU6sUrQkS4GFoUZoCAgXD8REX is not a known spender.",
+      "callPath": "0:Assets.approve_transfer"
+     }
+    ],
+    "purpose": [
+     "Allow another account to spend asset 8801000"
+    ]
+   },
+   "before": {
+    "block": 781616,
+    "free": "97896090714443153",
+    "reserved": "240000000000000",
+    "asset": "4935894802246"
+   },
+   "result": {
+    "signed": false,
+    "reason": "dry mode (pass --submit)"
+   }
+  },
+  {
+   "name": "cancel-approval",
+   "call": {
+    "pallet": "Assets",
+    "method": "cancel_approval",
+    "args": {
+     "id": "8801000",
+     "delegate": {
+      "id": "5GsikD385YMyubLqgmqzWh6FU6sUrQkS4GFoUZoCAgXD8REX"
+     }
+    }
+   },
+   "shield": {
+    "decision": "allow",
+    "findings": [],
+    "purpose": [
+     "Revoke the allowance of 5GsikD385YMyubLqgmqzWh6FU6sUrQkS4GFoUZoCAgXD8REX on asset 8801000"
+    ]
+   },
+   "before": {
+    "block": 781618,
+    "free": "97896090714443153",
+    "reserved": "240000000000000",
+    "asset": "4935894802246"
+   },
+   "result": {
+    "signed": false,
+    "reason": "dry mode (pass --submit)"
+   }
+  },
+  {
+   "name": "add-liquidity",
+   "call": {
+    "pallet": "AssetConversion",
+    "method": "add_liquidity",
+    "args": {
+     "asset1": {
+      "native": null
+     },
+     "asset2": {
+      "withId": 8801000
+     },
+     "amount1_desired": "5000000000000",
+     "amount2_desired": "479857310369",
+     "amount1_min": "4950000000000",
+     "amount2_min": "470355185411",
+     "mint_to": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+    }
+   },
+   "shield": {
+    "decision": "allow",
+    "findings": [],
+    "purpose": [
+     "Add liquidity to the native/asset:8801000 pool"
+    ]
+   },
+   "before": {
+    "block": 781623,
+    "free": "97896090714443153",
+    "reserved": "240000000000000",
+    "asset": "4935894802246"
+   },
+   "result": {
+    "signed": false,
+    "reason": "dry mode (pass --submit)"
+   }
+  }
+ ],
+ "pool": {
+  "assetId": 8801000,
+  "symbol": "DUCAT",
+  "decimals": 10,
+  "nativeReserve": "2051848944371724",
+  "assetReserve": "194969250639636",
+  "minBalance": "1",
+  "feePpm": 3000
+ },
+ "lpBefore": [],
+ "final": {
+  "block": 781624,
+  "free": "97896090714443153",
+  "reserved": "240000000000000",
+  "asset": "4935894802246"
+ },
+ "netChange": {
+  "free": "0",
+  "reserved": "0",
+  "asset": "0"
+ },
+ "finishedAt": "2026-12-06T17:57:06.980Z",
+ "ok": true
+}

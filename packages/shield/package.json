@@ -1,0 +1,26 @@
+{
+  "name": "@seam/shield",
+  "version": "0.1.0",
+  "description": "SEAM Shield: pre-signing transaction analysis and position risk monitoring",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run --maxWorkers 1",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@seam/notifications": "file:../notifications"
+  }
+}

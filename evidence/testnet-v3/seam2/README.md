@@ -12,6 +12,8 @@ Network: Portaldot V3 testnet, genesis `0xd4f9acbc…83bd`, runtime `portaldot-v
 | `engine-swap-forward-1796576720.json`      | 0.05 tPOT → DUCAT (asset 8801000), finalized and re-read: tPOT −0.0681, DUCAT +47.29 | `0x50418d2f9440de7c8f2b6a39ac42db4b14d6b8e3e061339000f667446de69a60` / #781118 |
 | `engine-swap-reverse-1796576829.json`      | 40 DUCAT → tPOT, finalized and re-read: tPOT net +0.02395                            | `0x9a61c6f197d175172241fd98116c37084328c68269705b87c50eea488daffb85` / #781137 |
 
+| `shield-liquidity-1796580052.json`         | Shield blocks an unlimited approval; bounded approval discovered then revoked; add/remove liquidity with LP read back | `0x881f5962…abc1` #781633, `0xd69d69cb…57be` #781639, `0xdde02cfb…d4d9` #781649, `0x72f0dc23…9150` #781658 |
+
 Each run also records negative checks performed against the live chain before signing: a stale quote is rejected, a
 tampered quote (changed minimum output) is rejected by plan-digest revalidation, and a plan above the intent's spend
 cap ends in `BLOCKED` without a signature.
