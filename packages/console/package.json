@@ -19,7 +19,7 @@
     "@seam/sdk": "file:../sdk",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "viem": "2.57.16"
+    "viem": "2.58.10"
   },
   "devDependencies": {
     "@polkadot/keyring": "^14.0.3",
