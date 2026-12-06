@@ -94,15 +94,8 @@ const { server } = createApi({
             ...(creditReader && creditDeployment
               ? {
                   loans: () => creditReader.loansOf(h160, nowSec(), 200n),
-                  creditMarket: async () => {
-                    const n = await creditReader.loanCount();
-                    const out = [];
-                    for (let id = n; id >= 1n && n - id < 100n; id--) {
-                      const v = await creditReader.loan(id, nowSec());
-                      if (v.state === "open") out.push(v);
-                    }
-                    return out;
-                  },
+                  creditMarket: () => creditReader.openLoans(nowSec(), 100n),
+                  tokenBalance: (t: `0x${string}`) => creditReader.tokenBalance(t, h160),
                   credit: {
                     contract: creditDeployment.credit,
                     tokenSymbols: Object.fromEntries(
@@ -136,6 +129,9 @@ const { server } = createApi({
     chainId: creditChainId,
     loan: (id) => creditReader.loan(id, nowSec()),
     loansOf: (a) => creditReader.loansOf(a, nowSec(), 200n),
+    contract: creditReader.address,
+    market: () => creditReader.openLoans(nowSec(), 100n),
+    tokenBalance: (t, w) => creditReader.tokenBalance(t, w),
   },
   portfolio:
     env.SEAM_V3_PORTFOLIO === "0"

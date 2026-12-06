@@ -385,6 +385,86 @@ describe("credit routes", () => {
   });
 });
 
+describe("credit refinancing route", () => {
+  it("compares open offers for an active loan from chain reads; unsigned steps; fails closed", async () => {
+    const P = "0x000c4f3300000000000000000000000000010000" as const;
+    const C = "0x000c4f3400000000000000000000000000010000" as const;
+    const NOW = 1_800_000_000n;
+    const lv = {
+      kind: "request",
+      state: "active",
+      phase: "current",
+      borrower: "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+      lender: "0x3ff56307212d525628832b35de2150ac04a0decf",
+      principalToken: P,
+      collateralToken: C,
+      principal: 1000n,
+      interest: 25n,
+      collateral: 1500n,
+      repaid: 0n,
+      totalDue: 1025n,
+      outstanding: 1025n,
+      aprBps: null,
+      maturity: NOW + 3600n,
+      claimableAt: NOW + 4201n,
+      secondsToMaturity: 3600n,
+      duration: 3600n,
+      gracePeriod: 600n,
+      openUntil: 0n,
+      riskNotes: [],
+    };
+    const loans: Record<string, unknown> = {
+      "7": { ...lv, id: 7n },
+      "9": { ...lv, id: 9n, state: "repaid", phase: "repaid", outstanding: 0n },
+    };
+    const offer = {
+      ...lv,
+      id: 11n,
+      kind: "offer",
+      state: "open",
+      phase: "open",
+      borrower: null,
+      principal: 1100n,
+      interest: 30n,
+      duration: 30n * 86400n,
+      openUntil: NOW + 3600n,
+      maturity: null,
+    };
+    const { server } = createApi({
+      domain: "x.test",
+      origin: ORIGIN,
+      chainId: CHAIN,
+      sessionSecret: "s".repeat(40),
+      rateLimit: { perMinute: 1000 },
+      now: () => Number(NOW) * 1000,
+      credit: {
+        chainId: 420420777,
+        contract: "0x635c63e571ed25dd498582cf3a7b6e6214616764",
+        loan: async (id) => (loans[String(id)] ?? { id, state: "none" }) as never,
+        loansOf: async () => [],
+        market: async () => [offer as never],
+        tokenBalance: async () => 5000n,
+      },
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const b = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const r = await fetch(`${b}/v1/credit/loans/7/refinance`);
+    expect(r.status).toBe(200);
+    const j = await r.json();
+    expect(j.unsigned).toBe(true);
+    expect(j.comparison.best).toBe("11");
+    expect(j.comparison.atomic).toBe(false);
+    expect(j.comparison.options[0].cashSurplus).toBe("75");
+    expect(j.comparison.options[0].steps.map((s: { data: string }) => s.data.slice(0, 10))).toEqual(
+      ["0x095ea7b3", "0x4fd9efc4", "0x095ea7b3", "0xd8aed145"],
+    );
+    expect((await fetch(`${b}/v1/credit/loans/9/refinance`)).status).toBe(409);
+    expect((await fetch(`${b}/v1/credit/loans/8/refinance`)).status).toBe(404);
+    server.close();
+    expect((await fetch(`${base}/v1/credit/loans/7/refinance`)).status).toBe(503);
+  });
+});
+
 describe("strategy marketplace routes", () => {
   it("signed-in writes, private drafts, server-side backtests, ranked discovery, pinned activation", async () => {
     const m = new StrategyMarketplace({

@@ -16,7 +16,9 @@ Everything here runs on the **Portaldot V3 testnet** with test tokens (tPOT). No
   Alerts only notify. No order is guaranteed to fill.
 - **P2P credit (testnet, test assets):** borrow against collateral or lend with fixed terms through the SEAM credit
   contract. `POST /v1/credit/build` returns the exact unsigned steps. There is no price liquidation: if a loan is not
-  repaid in full by maturity + grace, the lender can claim all the collateral.
+  repaid in full by maturity + grace, the lender can claim all the collateral. `GET /v1/credit/loans/:id/refinance`
+  (or ask the agent "refinance loan 3") compares open offers that would extend your loan. Old interest is always paid
+  in full, and refinancing takes two separate wallet transactions.
 - **Strategies (API):** create private strategies, backtest them on SEAM-held datasets, publish, fork, report and
   activate a pinned version with your own tighter limits. Backtest, paper and live records are shown separately.
 

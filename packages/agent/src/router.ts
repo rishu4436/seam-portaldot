@@ -26,6 +26,8 @@ export function deterministicRoute(q: string): Route | null {
       args: { symbol: m[1]!.toUpperCase(), changePct: (down ? -1 : 1) * Number(m[3]) },
     };
   }
+  if ((m = s.match(/refinanc\w* (?:my )?(?:loan )?#?(\d+)|(?:loan )?#?(\d+).{0,20}refinanc/)))
+    return { tool: "compare_refinancing", args: { loanId: Number(m[1] ?? m[2]) } };
   if (
     (m = s.match(
       /(?:prepare|make|do)? ?(?:a )?repay(?:ment)?(?: of| for)? (?:loan )?#?(\d+)(?: with| of)? ?(\d+(?:\.\d+)?)?/,

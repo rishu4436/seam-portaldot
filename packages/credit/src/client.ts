@@ -215,6 +215,25 @@ export class CreditReader {
     }
     return out;
   }
+  /** Open offers and requests, newest first (scans at most `max` ids). */
+  async openLoans(nowSec: bigint, max = 100n): Promise<LoanView[]> {
+    const n = await this.loanCount();
+    const out: LoanView[] = [];
+    for (let id = n; id >= 1n && n - id < max; id--) {
+      const v = await this.loan(id, nowSec);
+      if (v.state === "open") out.push(v);
+    }
+    return out;
+  }
+  /** ERC-20 balance through the assets precompile (or any ERC-20). */
+  async tokenBalance(token: `0x${string}`, who: `0x${string}`): Promise<bigint> {
+    return (await this.client.readContract({
+      address: token,
+      abi: assetAbi,
+      functionName: "balanceOf",
+      args: [who],
+    })) as bigint;
+  }
 }
 
 export interface CreditNetworkGate {

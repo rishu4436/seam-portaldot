@@ -132,7 +132,7 @@ export class SeamAgent {
         tool: null,
         title: "What I can help with",
         lines: [
-          'Portfolio today, where your capital is, interest you pay or earn, position risk, what-if moves ("what if DUCAT falls 20%"), borrowing options, yield risks, drafting a recurring buy, and preparing a loan repayment.',
+          'Portfolio today, where your capital is, interest you pay or earn, position risk, what-if moves ("what if DUCAT falls 20%"), borrowing options, refinancing a loan, yield risks, drafting a recurring buy, and preparing a loan repayment.',
         ],
       };
     }
@@ -181,6 +181,23 @@ export class SeamAgent {
         this.o.data,
       );
       this.audit.push({ at, question, router, tool: t.name, mode: this.mode, outcome: "answered" });
+      // Unsigned transaction steps are only handed out in explicit-approval mode or above.
+      if (r.unsignedSteps && MODE_RANK[this.mode] < MODE_RANK["explicit-approval"]) {
+        const { unsignedSteps: _drop, ...rest } = r;
+        void _drop;
+        return {
+          ...rest,
+          requiresUserApproval: false,
+          tool: t.name,
+          router,
+          mode: this.mode,
+          notes: [
+            ...notes,
+            "Wallet steps are hidden in this mode; switch to explicit-approval in Settings to prepare them.",
+          ],
+          warnings: [...r.warnings],
+        };
+      }
       return { ...r, tool: t.name, router, mode: this.mode, notes, warnings: [...r.warnings] };
     } catch {
       this.audit.push({
