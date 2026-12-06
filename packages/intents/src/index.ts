@@ -6,3 +6,4 @@ export * from "./pipeline.js";
 export * from "./strategy.js";
 export * from "./backtest.js";
 export * from "./agent-guard.js";
+export * from "./orders.js";

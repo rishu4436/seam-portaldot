@@ -44,3 +44,19 @@ cap and finality. The delegate was a freshly generated address (only its public 
 Net change: tPOT −0.07041163393805 = the four fees (0.07041163393799) + 6 plancks of LP rounding; DUCAT −1 base unit
 (rounding); reserved unchanged. File: `evidence/testnet-v3/seam2/shield-liquidity-1796580052.json` (dry run:
 `shield-liquidity-dry-1796579826.json`).
+
+## 2026-12-06 23:40 IST: Advanced orders via the worker's OrderKeeper (Portaldot V3 testnet, spec 3002)
+
+Command: `SEAM_SIGNER=<keystore> SEAM_SIGNER_PASSWORD=… node packages/protocol-adapters/scripts/v3-orders.mjs --submit`
+Prices are executable native-DEX quotes for each order's size (tPOT per DUCAT). Four orders were placed:
+
+| Order                                                    | Result                                                                                                                                                                                                                                                                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. keeper limit buy, 0.03 tPOT, limit = live price + 2 % | Filled once through the Financial Engine: tx `0x3adaac9d2b89eb946662bb0873d2692b8195a3105f46721c049b67783b159f42`, block 781765 (`0xe1a7bb2f…f319`), verified. Floor from the limit price 27.8230261737 DUCAT; bound minimum 28.0956918302; received 28.3794866972 DUCAT. tPOT −0.04810313277727 (0.03 + 0.01810313277727 fee). |
+| B. keeper limit buy at half the price                    | Stayed open both rounds; nothing signed                                                                                                                                                                                                                                                                                         |
+| C. alert-only take-profit (target already reached)       | Notification "This is an alert, not an executed order"; nothing signed                                                                                                                                                                                                                                                          |
+| D. keeper stop-loss at half the price                    | Stayed open; nothing signed                                                                                                                                                                                                                                                                                                     |
+
+The second keeper round did not re-fill order A (status `filled`). A dry run (`orders-dry-1796580575.json`) shows the
+same path stopping after a successful signed dry run, with the order kept open because nothing reached the chain.
+File: `evidence/testnet-v3/seam2/orders-1796580713.json`.

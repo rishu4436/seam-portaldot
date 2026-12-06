@@ -14,6 +14,8 @@ Network: Portaldot V3 testnet, genesis `0xd4f9acbc…83bd`, runtime `portaldot-v
 
 | `shield-liquidity-1796580052.json`         | Shield blocks an unlimited approval; bounded approval discovered then revoked; add/remove liquidity with LP read back | `0x881f5962…abc1` #781633, `0xd69d69cb…57be` #781639, `0xdde02cfb…d4d9` #781649, `0x72f0dc23…9150` #781658 |
 
+| `orders-1796580713.json`                   | OrderKeeper: limit buy filled via the engine with a limit-derived minimum output; low limit and stop stay open; alert-only order notifies | `0x3adaac9d2b89eb946662bb0873d2692b8195a3105f46721c049b67783b159f42` / #781765 |
+
 Each run also records negative checks performed against the live chain before signing: a stale quote is rejected, a
 tampered quote (changed minimum output) is rejected by plan-digest revalidation, and a plan above the intent's spend
 cap ends in `BLOCKED` without a signature.
