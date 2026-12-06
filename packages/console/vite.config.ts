@@ -72,6 +72,7 @@ export default defineConfig({
         site: resolve(here, "index.html"),
         landing: resolve(here, "landing.html"),
         console: resolve(here, "console.html"),
+        app: resolve(here, "app.html"),
       },
     },
   },

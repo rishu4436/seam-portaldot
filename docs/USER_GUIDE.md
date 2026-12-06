@@ -26,6 +26,13 @@ Everything here runs on the **Portaldot V3 testnet** with test tokens (tPOT). No
 - **Strategies (API):** create private strategies, backtest them on SEAM-held datasets, publish, fork, report and
   activate a pinned version with your own tighter limits. Backtest, paper and live records are shown separately.
 
+## Web app
+
+`packages/console/app.html` (run `npm run dev -w @seam/console` and open `/app.html?api=<API URL>`). Sign in with a
+Polkadot wallet extension. The tabs are Overview (V3 portfolio), Agent (questions, mode selector, unsigned steps
+for review), Strategies (ranked marketplace, SEAM-run backtests), Credit (your loans, refinancing comparison) and
+Settings (what SEAM remembers; delete any time). The API must list the app's origin in `SEAM_API_ORIGIN`.
+
 ## Signing in
 
 1. `POST /v1/auth/challenge` with your address. 2. Sign the returned message in your wallet. 3. `POST /v1/auth/verify`.
