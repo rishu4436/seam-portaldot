@@ -1,7 +1,7 @@
 # @seam/api
 
 HTTP API for SEAM 2.0: wallet sign-in, guest calculators, financial intents and market prices. Node 24, no framework.
-Not deployed yet; the intent store is in memory (a Postgres store is on the roadmap).
+Deployed on Render's free plan via `render.yaml` (see `docs/DEPLOYMENTS.md`); the intent store is in memory (a Postgres store is on the roadmap).
 
 ## Configuration (environment only)
 
