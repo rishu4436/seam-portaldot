@@ -1,0 +1,184 @@
+:root {
+  font-family: Manrope, system-ui, sans-serif;
+  color: #14161f;
+  background: #f5f6fa;
+}
+body {
+  margin: 0;
+}
+.app {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 16px 40px;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid #dde0ea;
+}
+.brand {
+  font-weight: 800;
+  font-size: 20px;
+}
+.testnet {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8a4b00;
+  background: #fff1dc;
+  border-radius: 999px;
+  padding: 2px 10px;
+  margin-left: 8px;
+}
+nav {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+button {
+  font: inherit;
+  border: 1px solid #c9cddb;
+  background: #fff;
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+button[aria-current="page"] {
+  background: #14161f;
+  color: #fff;
+  border-color: #14161f;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+button.danger {
+  color: #a10f0f;
+  border-color: #e3a3a3;
+}
+.who {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 13px;
+}
+.card {
+  background: #fff;
+  border: 1px solid #e2e5ee;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-top: 16px;
+}
+.card h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.card h3 {
+  font-size: 15px;
+  margin: 14px 0 6px;
+}
+.hint {
+  color: #5b6072;
+  font-size: 13px;
+}
+.warn {
+  color: #8a4b00;
+  background: #fff8ec;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.error {
+  color: #a10f0f;
+  background: #fdeeee;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.big {
+  font-size: 28px;
+  font-weight: 750;
+  margin: 4px 0 12px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th,
+td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid #eef0f5;
+}
+tr.best td {
+  background: #eefaf1;
+}
+form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+form label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+}
+input,
+select,
+textarea {
+  font: inherit;
+  border: 1px solid #c9cddb;
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+form > input[aria-label="Question"] {
+  flex: 1 1 320px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.chips button {
+  font-size: 13px;
+  border-radius: 999px;
+}
+.answer ul {
+  padding-left: 18px;
+}
+.steps code {
+  display: block;
+  font-size: 12px;
+  color: #444;
+}
+.list {
+  list-style: none;
+  padding: 0;
+}
+.list li {
+  margin: 6px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.list button {
+  text-align: left;
+}
+footer {
+  margin-top: 24px;
+  color: #6b7083;
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

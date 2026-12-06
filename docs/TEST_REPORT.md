@@ -43,4 +43,10 @@ Testnet transactions are listed in `docs/TESTNET_EVIDENCE.md` and `evidence/test
 
 ## Not tested
 
-Browser E2E for new modules (no UI yet), live CoinGecko/CoinMarketCap/Telegram (no credentials), load tests.
+Live CoinGecko/CoinMarketCap/Telegram/CryptoPanic (no credentials), load tests, the consumer app against a hosted API
+(no hosting yet).
+
+## Browser E2E
+
+`npm run test:e2e:app`: 11 steps pass in a real headless Chromium against the real API server with fixture data
+sources (see `tests/e2e-app/README.md`).

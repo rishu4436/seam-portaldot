@@ -3,7 +3,7 @@
 States: UNKNOWN, RESEARCHING, DOCUMENTED, READ_ONLY_VERIFIED, TESTNET_VERIFIED, MAINNET_READ_VERIFIED,
 MAINNET_EXECUTION_VERIFIED, DISABLED, BLOCKED. A state above DOCUMENTED needs evidence on that network
 (`packages/protocol-adapters/src/registry.ts` refuses promotion otherwise). Mainnet execution is off by default and
-needs MAINNET_EXECUTION_VERIFIED plus owner authorization. Updated 2026-12-07.
+needs MAINNET_EXECUTION_VERIFIED plus owner authorization. Updated 2026-12-07 (final wrap-up).
 
 ## Portaldot V3 testnet (`polkadot:d4f9acbcf7f52388d8b095abe3c198d1`, spec 3002)
 
@@ -21,6 +21,8 @@ needs MAINNET_EXECUTION_VERIFIED plus owner authorization. Updated 2026-12-07.
 | SEAM P2P credit (`0x635c63e5…6764`)         | open / take / repay / claim / cancel               | TESTNET_VERIFIED (test assets 806707/806708; not audited)     | `docs/TESTNET_EVIDENCE.md` (credit), 3 reconciled lifecycles                            |
 | Assets ERC-20 precompile (Revive)           | balanceOf / approve / transferFrom from a contract | TESTNET_VERIFIED                                              | credit lifecycles (`credit-*-lifecycle-*.json`)                                         |
 | EVM RPC `test-evm-rpc-v3.portaldot.dev`     | chain id 420420777                                 | READ_ONLY_VERIFIED                                            | `eth_chainId` = `0x190f1ca9` (2026-12-06)                                               |
+| SEAM paper price feed (worker)              | read pool mid-price, aggregate to bars             | READ_ONLY_VERIFIED                                            | `evidence/testnet-v3/seam2/paper-feed-1796587547.json` (6 bars, no tx)                  |
+| SEAM credit refinancing comparison          | compare offers, unsigned 4-step plan               | LOCAL_VERIFIED (steps run on Anvil)                           | V3 had no active loans to demo; a live run needs ~46 tPOT                               |
 | PortalSwap / iSwap contracts                | any                                                | RESEARCHING                                                   | no verified addresses/ABIs                                                              |
 | Bridge Zero / iBridge                       | any                                                | BLOCKED                                                       | previously reported as internal testing; no public verified interface                   |
 | DaaS (Default-as-a-Service)                 | any                                                | BLOCKED                                                       | no public docs, addresses or ABIs found                                                 |
@@ -42,4 +44,5 @@ needs MAINNET_EXECUTION_VERIFIED plus owner authorization. Updated 2026-12-07.
 | CoinGecko (Demo/Pro API) | prices, OHLC                         | IMPLEMENTED, unit-tested with mocked HTTP | `COINGECKO_API_KEY` (+ `COINGECKO_PLAN`) |
 | CoinMarketCap Pro API    | quotes, historical OHLCV (paid plan) | IMPLEMENTED, unit-tested with mocked HTTP | `COINMARKETCAP_API_KEY`                  |
 | Telegram Bot API         | notifications                        | IMPLEMENTED, unit-tested                  | `SEAM_TELEGRAM_BOT_TOKEN`                |
-| LLM providers            | agent                                | NOT_STARTED (guard only)                  | optional user/owner keys                 |
+| LLM providers            | agent routing only                   | IMPLEMENTED, recorded request shapes only | optional user/owner keys                 |
+| CryptoPanic news (v2)    | agent `asset_move` headlines         | IMPLEMENTED, recorded responses only      | `SEAM_NEWS_API_KEY`                      |
