@@ -11,6 +11,8 @@ import {
   type StrategyGraph,
   type StrategyValidationContext,
 } from "@seam/intents";
+import type { Preferences } from "./memory.js";
+import type { NewsProvider } from "./news.js";
 
 export type AgentMode = "read-only" | "planning" | "explicit-approval" | "bounded-automation";
 export const MODE_RANK: Record<AgentMode, number> = {
@@ -52,6 +54,10 @@ export interface AgentData {
     tokenDecimals?: Record<string, number>;
   };
   strategyValidation?: StrategyValidationContext;
+  /** User-written preferences (read-only to the agent). */
+  preferences?: () => Promise<Preferences>;
+  /** Optional news source; absent = no news (fail closed). */
+  news?: NewsProvider;
   now?: () => number;
 }
 
@@ -280,8 +286,13 @@ export const TOOLS = [
       const offers = (await d.creditMarket())
         .filter((l) => l.kind === "offer" && l.phase === "open")
         .sort((x, y) => Number((x.aprBps ?? 0n) - (y.aprBps ?? 0n)));
+      const maxApr = (await d.preferences?.())?.maxBorrowAprBps;
       const lines = offers.slice(0, 10).map((l) => {
-        return `Offer ${l.id}: borrow ${formatUnits(l.principal, tokenDec(d, l.principalToken))} ${tokenSym(d, l.principalToken)} for ${formatUnits(l.interest, tokenDec(d, l.principalToken))} interest (${l.aprBps !== null ? pct(Number(l.aprBps)) : "?"} APR), collateral ${formatUnits(l.collateral, tokenDec(d, l.collateralToken))} ${tokenSym(d, l.collateralToken)}.`;
+        const over =
+          maxApr !== undefined && l.aprBps !== null && l.aprBps > BigInt(maxApr)
+            ? ` Above your ${pct(maxApr)} limit.`
+            : "";
+        return `Offer ${l.id}: borrow ${formatUnits(l.principal, tokenDec(d, l.principalToken))} ${tokenSym(d, l.principalToken)} for ${formatUnits(l.interest, tokenDec(d, l.principalToken))} interest (${l.aprBps !== null ? pct(Number(l.aprBps)) : "?"} APR), collateral ${formatUnits(l.collateral, tokenDec(d, l.collateralToken))} ${tokenSym(d, l.collateralToken)}.${over}`;
       });
       return {
         title: "Borrowing options",
@@ -315,24 +326,79 @@ export const TOOLS = [
   }),
   tool({
     name: "asset_move",
-    description: "Why did an asset decline or rise: report the measured change; no speculation.",
+    description:
+      "Why did an asset decline or rise: the measured change plus dated headlines if a news source is connected; no speculation.",
     args: z.object({ symbol: sym }).strict(),
     minMode: "read-only",
     async run(a, d) {
-      if (!d.portfolio) return none(`${a.symbol} move`, "Market data");
-      const h = (await d.portfolio()).holdings.find(
-        (x) => symbolSafe(x.symbol).toLowerCase() === a.symbol.toLowerCase(),
-      );
+      if (!d.portfolio && !d.news) return none(`${a.symbol} move`, "Market data");
+      const h = d.portfolio
+        ? (await d.portfolio()).holdings.find(
+            (x) => symbolSafe(x.symbol).toLowerCase() === a.symbol.toLowerCase(),
+          )
+        : undefined;
       const ch = h?.change24hBps;
+      const lines = [
+        typeof ch === "number"
+          ? `${a.symbol} changed ${ch >= 0 ? "+" : ""}${pct(ch)} over 24 hours.`
+          : `I have no 24-hour price change for ${a.symbol}.`,
+      ];
+      const warnings: string[] = [];
+      let news: unknown;
+      if (!d.news)
+        lines.push("No verified news source is connected, so I won't guess at the cause.");
+      else {
+        const nowS = Math.floor((d.now?.() ?? Date.now()) / 1000);
+        try {
+          const items = await d.news.headlines(a.symbol, { sinceSec: nowS - 86_400, limit: 5 });
+          news = items;
+          if (!items.length)
+            lines.push(`${d.news.label} has no ${a.symbol} headlines from the last 24 hours.`);
+          else {
+            lines.push(`Headlines from the last 24 hours (${d.news.label}):`);
+            for (const n of items)
+              lines.push(
+                `"${n.title}" (${n.source}, ${new Date(n.publishedAt * 1000).toISOString().slice(0, 16)}Z)`,
+              );
+            warnings.push(
+              "Headlines are third-party text, shown as published. They may be unrelated to the move, and SEAM does not claim any of them caused it.",
+            );
+          }
+        } catch {
+          lines.push("The news source could not be reached, so I won't guess at the cause.");
+        }
+      }
       return {
         title: `${a.symbol} move`,
-        lines: [
-          typeof ch === "number"
-            ? `${a.symbol} changed ${ch >= 0 ? "+" : ""}${pct(ch)} over 24 hours.`
-            : `I have no 24-hour price change for ${a.symbol}.`,
-          "No verified news source is connected, so I won't guess at the cause.",
-        ],
-        warnings: [],
+        lines,
+        warnings,
+        ...(news ? { data: { news } } : {}),
+        requiresUserApproval: false,
+      };
+    },
+  }),
+  tool({
+    name: "show_memory",
+    description:
+      "What SEAM remembers about the user: their saved preferences. Read-only; the user edits them in Settings.",
+    args: z.object({}).strict(),
+    minMode: "read-only",
+    async run(_a, d) {
+      if (!d.preferences) return none("What I remember", "Memory");
+      const p = await d.preferences();
+      const lines: string[] = [];
+      if (p.riskTolerance) lines.push(`Risk tolerance: ${p.riskTolerance}.`);
+      if (p.maxBorrowAprBps !== undefined)
+        lines.push(`Borrowing APR limit: ${pct(p.maxBorrowAprBps)}.`);
+      if (p.maxRefinanceAprBps !== undefined)
+        lines.push(`Refinancing APR limit: ${pct(p.maxRefinanceAprBps)}.`);
+      if (p.watchlist?.length) lines.push(`Watchlist: ${p.watchlist.map(symbolSafe).join(", ")}.`);
+      if (p.note) lines.push("You saved a note (shown in Settings).");
+      return {
+        title: "What I remember",
+        lines: lines.length ? lines : ["Nothing. You haven't saved any preferences."],
+        warnings: ["Only you can change or delete these, in Settings. I never write to memory."],
+        data: p,
         requiresUserApproval: false,
       };
     },
@@ -437,6 +503,7 @@ export const TOOLS = [
           balances.collateral![t] = await d.tokenBalance(t as `0x${string}`);
       }
       const nowSec = BigInt(Math.floor((d.now?.() ?? Date.now()) / 1000));
+      const prefs = await d.preferences?.();
       const r = compareCreditRefinancing({
         loan: l,
         borrower: me,
@@ -444,6 +511,9 @@ export const TOOLS = [
         creditContract: d.credit.contract,
         nowSec,
         ...(balances ? { balances } : {}),
+        ...(prefs?.maxRefinanceAprBps !== undefined
+          ? { maxExtensionAprBps: BigInt(prefs.maxRefinanceAprBps) }
+          : {}),
       });
       const dec = tokenDec(d, l.principalToken);
       const s = tokenSym(d, l.principalToken);

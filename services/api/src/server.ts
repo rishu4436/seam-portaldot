@@ -33,7 +33,7 @@ import {
 import { MemoryIntentStore, type IntentStore } from "./store.js";
 import { creditRoute, type CreditReadOptions } from "./credit.js";
 import { strategyRoute } from "./strategies.js";
-import { agentAsk, type AgentRouteOptions } from "./agent.js";
+import { agentAsk, memoryRoute, type AgentRouteOptions } from "./agent.js";
 import type { StrategyMarketplace } from "@seam/strategies";
 
 export interface ApiOptions {
@@ -334,6 +334,16 @@ export function createApi(o: ApiOptions): {
           throw new HttpError(503, "The agent is not configured.", "agent-unconfigured");
         const out = await agentAsk(o.agent, user, await readJson(req), Math.floor(now() / 1000));
         return send(res, 200, jsonSafe(out), extra);
+      }
+      if (path.startsWith("/v1/agent/memory")) {
+        const out = await memoryRoute(
+          o.agent,
+          method,
+          path,
+          () => requireUser(req).sub,
+          () => readJson(req),
+        );
+        if (out !== undefined) return send(res, 200, jsonSafe(out), extra);
       }
       if (path.startsWith("/v1/strategies") || path.startsWith("/v1/activations")) {
         const out = await strategyRoute(

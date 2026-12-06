@@ -59,6 +59,12 @@ export function deterministicRoute(q: string): Route | null {
     ))
   )
     return { tool: "asset_move", args: { symbol: m[1]!.toUpperCase() } };
+  if (
+    /what do you (remember|know) about me|my (saved )?(preferences|memory)|show (my )?memory/.test(
+      s,
+    )
+  )
+    return { tool: "show_memory", args: {} };
   if (/where is my (capital|money)|allocation|what do i (own|hold)/.test(s))
     return { tool: "capital_allocation", args: {} };
   if (/interest/.test(s)) return { tool: "interest_summary", args: {} };

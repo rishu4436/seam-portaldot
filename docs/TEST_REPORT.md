@@ -31,8 +31,8 @@ Baseline on `main` before SEAM 2.0 work: 2,129 passed, 13 skipped.
 | `@seam/worker`            | 18                  | durable queue (dedup, leases, fencing, backoff, dead-letter, restart), file ledger, slot scheduler, crash-after-submit never double-spends, kill switch, paper price feed (bars, jump hold, no backfill, restart) |
 | `@seam/credit`            | 42                  | Yul contract and Solidity reference run through the same suite on Anvil: lifecycles, adversarial tokens, reentrancy, overflow bounds, deployment pin, refinance steps executed                                    |
 | `@seam/strategies`        | 22                  | interpreter (no look-ahead), malicious-strategy review, SEAM-run backtests, forward-only paper, verified live, activation, moderation, ranking                                                                    |
-| `@seam/agent`             | 31                  | deterministic router for every example query, tool figures, modes, unsigned repayment, refinancing, LLM output rejection, provider request shapes                                                                 |
-| `@seam/api`               | 13 (was 7)          | real HTTP server: wallet sign-in, replay, CSRF, body limits, per-user intents, calculators, prices, rate limits, credit refinance                                                                                 |
+| `@seam/agent`             | 38                  | deterministic router for every example query, tool figures, modes, unsigned repayment, refinancing, memory, news, LLM output rejection, provider request shapes                                                   |
+| `@seam/api`               | 14 (was 7)          | real HTTP server: wallet sign-in, replay, CSRF, body limits, per-user intents, calculators, prices, rate limits, credit refinance, agent memory                                                                   |
 
 ## Live tests (opt-in)
 

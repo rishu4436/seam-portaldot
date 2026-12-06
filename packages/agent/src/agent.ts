@@ -132,7 +132,7 @@ export class SeamAgent {
         tool: null,
         title: "What I can help with",
         lines: [
-          'Portfolio today, where your capital is, interest you pay or earn, position risk, what-if moves ("what if DUCAT falls 20%"), borrowing options, refinancing a loan, yield risks, drafting a recurring buy, and preparing a loan repayment.',
+          'Portfolio today, where your capital is, interest you pay or earn, position risk, what-if moves ("what if DUCAT falls 20%"), borrowing options, refinancing a loan, yield risks, what I remember about you, drafting a recurring buy, and preparing a loan repayment.',
         ],
       };
     }
