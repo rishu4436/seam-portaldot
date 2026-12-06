@@ -33,6 +33,7 @@ import {
 import { MemoryIntentStore, type IntentStore } from "./store.js";
 import { creditRoute, type CreditReadOptions } from "./credit.js";
 import { strategyRoute } from "./strategies.js";
+import { agentAsk, type AgentRouteOptions } from "./agent.js";
 import type { StrategyMarketplace } from "@seam/strategies";
 
 export interface ApiOptions {
@@ -56,6 +57,8 @@ export interface ApiOptions {
   credit?: CreditReadOptions;
   /** Strategy marketplace (in-memory or restored from a snapshot). Routes answer 503 when absent. */
   strategies?: StrategyMarketplace;
+  /** SEAM Agent data sources and optional routing model. The route answers 503 when absent. */
+  agent?: AgentRouteOptions;
 }
 
 /** bigint -> decimal string, recursively, so chain values survive JSON. */
@@ -325,6 +328,13 @@ export function createApi(o: ApiOptions): {
         );
       }
 
+      if (method === "POST" && path === "/v1/agent/ask") {
+        const user = requireUser(req).sub;
+        if (!o.agent)
+          throw new HttpError(503, "The agent is not configured.", "agent-unconfigured");
+        const out = await agentAsk(o.agent, user, await readJson(req), Math.floor(now() / 1000));
+        return send(res, 200, jsonSafe(out), extra);
+      }
       if (path.startsWith("/v1/strategies") || path.startsWith("/v1/activations")) {
         const out = await strategyRoute(
           method,

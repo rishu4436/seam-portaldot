@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@polkadot/util-crypto": "^14.0.3",
+    "@seam/agent": "file:../../packages/agent",
     "@seam/chain": "file:../../packages/chain",
     "@seam/credit": "file:../../packages/credit",
     "@seam/finance": "file:../../packages/finance",
