@@ -1,0 +1,15 @@
+{
+ "kind": "seam2-credit-state",
+ "runs": [
+  "credit-setup-1796583438.json",
+  "credit-presim-1796583534.json"
+ ],
+ "baseline": {
+  "total": "98124239237771621",
+  "at": "2026-12-06T18:53:34.345Z"
+ },
+ "lender": {
+  "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+  "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee"
+ }
+}
