@@ -1,0 +1,27 @@
+{
+  "name": "@seam/intents",
+  "version": "0.1.0",
+  "description": "SEAM Financial Engine: versioned intents, plan binding, spend ledger, execution pipeline, strategy graphs, backtesting and AI action guard",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run --maxWorkers 1",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@noble/hashes": "^1.8.0",
+    "zod": "4.6.7"
+  }
+}

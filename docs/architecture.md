@@ -79,3 +79,27 @@ flowchart LR
 ```
 
 Gate check codes and block reasons: [reference.md](reference.md#submit-gate-block-reasons). Image: [gate.png](img/gate.png).
+
+## SEAM 2.0 layers
+
+SEAM 2.0 adds a financial layer on top of the unchanged execution kernel above.
+
+```
+services/api ──► @seam/identity (wallet sign-in, sessions)
+     │          @seam/finance (exact math, portfolio, stress)
+     │          @seam/market-data (CoinGecko / CoinMarketCap, resilience, indicators)
+     ▼
+@seam/intents  intent schema ─► Financial Engine ─► plan digest + approval ─► spend ledger
+     │                         (RECEIVED → … → SUCCEEDED | UNVERIFIED | BLOCKED | FAILED)
+     ▼
+@seam/protocol-adapters  registry (evidence-gated capability states, kill switch, audit chain)
+     │
+     ▼
+Portaldot native DEX adapter ─► @seam/chain quote / recheck / sign request / verify (kernel)
+```
+
+- The engine never signs. Signing stays in the user's wallet (or the testnet keystore for scripted evidence).
+- Every stage is injected, so a protocol can only be used when its adapter is registered and its capability state
+  allows the requested mode (`read`, `simulate`, `testnet-execute`, `mainnet-execute`).
+- `@seam/notifications` consumes engine and market events; it holds no keys.
+- See `docs/DECISIONS.md` for the reasoning (D1–D7) and `docs/SECURITY_MODEL.md` for trust boundaries.

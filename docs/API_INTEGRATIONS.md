@@ -1,0 +1,31 @@
+# API integrations
+
+All provider keys are **server-side only** (never shipped to the browser, never committed; the repo is public).
+`providersFromEnv` in `@seam/market-data` builds whatever is configured and reports missing variables by name only.
+
+| Env var                               | Used by                                     | Unlocks                                                             | Notes                                                                                   |
+| ------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `COINGECKO_API_KEY`                   | `@seam/market-data` `CoinGeckoProvider`     | prices, market cap, volume, 24 h change, OHLC                       | Sent only as `x-cg-pro-api-key` or `x-cg-demo-api-key` header                           |
+| `COINGECKO_PLAN`                      | same                                        | `pro` uses `pro-api.coingecko.com`; anything else uses the Demo API | Rate limits default to plan-appropriate token buckets                                   |
+| `COINMARKETCAP_API_KEY`               | `@seam/market-data` `CoinMarketCapProvider` | latest quotes; historical OHLCV on paid plans                       | 403 is surfaced as `unsupported` (plan entitlement), never retried or silently replaced |
+| `SEAM_SESSION_SECRET`                 | `@seam/identity` `SessionSigner`            | signed sessions for the multi-user API                              | ≥ 32 random characters; rotate to revoke all sessions                                   |
+| `SEAM_TELEGRAM_BOT_TOKEN`             | `@seam/notifications` `TelegramTransport`   | Telegram alerts                                                     | Without it the channel is reported as not configured                                    |
+| `SEAM_SIGNER`, `SEAM_SIGNER_PASSWORD` | testnet scripts only                        | funded testnet runs                                                 | Local keystore path; never used by any server                                           |
+
+## Behavior guarantees
+
+- Assets are mapped to provider IDs only through a verified `AssetRegistry` entry (chain + contract); ticker lookups
+  are not supported, and conflicting mappings are rejected.
+- Missing prices are absent, not zero; stale prices are flagged; disagreement between providers above a threshold is
+  reported with the deviation in bps.
+- Each call goes through a TTL cache, in-flight dedup, token-bucket rate limiter, timeout, exponential backoff for
+  retryable errors (429/5xx/timeout) and a circuit breaker. Auth and plan errors are not retried and do not trip the
+  breaker.
+- CoinGecko's `/coins/{id}/ohlc` chooses granularity from `days`; SEAM refuses to relabel it as a different interval.
+  Volume is unknown from that endpoint, so VWAP refuses to compute from it.
+- Attribution (provider, provider update time, fetch time, link) travels with every value.
+
+## Not yet integrated
+
+On-chain intelligence providers, derivatives data, news sources and LLM providers. Each needs an owner decision on
+provider and plan before keys are requested.

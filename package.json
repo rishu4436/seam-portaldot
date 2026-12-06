@@ -8,12 +8,19 @@
     "packages/sdk",
     "packages/chain",
     "packages/defi",
+    "packages/finance",
+    "packages/market-data",
+    "packages/intents",
+    "packages/identity",
+    "packages/notifications",
+    "packages/protocol-adapters",
     "packages/console",
+    "services/api",
     "services/control-plane"
   ],
   "scripts": {
-    "build": "npm run build -w @seam/compiler && npm run build -w @seam/policy && npm run build -w @seam/chain && npm run build -w @seam/sdk && npm run build -w @seam/defi && npm run build -w @seam/console",
-    "test": "npm test -w @seam/compiler && npm test -w @seam/policy && npm test -w @seam/sdk && npm test -w @seam/chain && npm test -w @seam/defi && npm test -w @seam/console",
+    "build": "npm run build -w @seam/compiler && npm run build -w @seam/policy && npm run build -w @seam/chain && npm run build -w @seam/sdk && npm run build -w @seam/defi && npm run build -w @seam/finance && npm run build -w @seam/market-data && npm run build -w @seam/intents && npm run build -w @seam/identity && npm run build -w @seam/notifications && npm run build -w @seam/protocol-adapters && npm run build -w @seam/console && npm run build -w @seam/api",
+    "test": "npm test -w @seam/compiler && npm test -w @seam/policy && npm test -w @seam/sdk && npm test -w @seam/chain && npm test -w @seam/defi && npm test -w @seam/console && npm test -w @seam/finance && npm test -w @seam/market-data && npm test -w @seam/intents && npm test -w @seam/identity && npm test -w @seam/notifications && npm test -w @seam/protocol-adapters && npm test -w @seam/api",
     "defi:contracts": "node packages/defi/scripts/build-contracts.mjs",
     "defi:review": "npm run defi:contracts && node packages/defi/scripts/build-review.mjs && prettier --write packages/defi/src/reviewed-v3.ts",
     "defi:simulate-v3": "node packages/defi/scripts/simulate-v3.mjs",
@@ -26,11 +33,13 @@
     "seam": "node packages/sdk/dist/cli.js",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write packages services/control-plane eslint.config.mjs",
-    "format:check": "prettier --check packages services/control-plane eslint.config.mjs .prettierrc.json",
+    "format:check": "prettier --check packages services/control-plane services/api eslint.config.mjs .prettierrc.json",
     "example:consumer": "node examples/consumer/index.mjs",
     "examples:templates": "node examples/templates/index.mjs",
     "evidence:manifest": "node scripts/evidence-manifest.mjs",
-    "docs:quickstart-check": "node scripts/quickstart-check.mjs"
+    "docs:quickstart-check": "node scripts/quickstart-check.mjs",
+    "test:seam2": "npm test -w @seam/finance && npm test -w @seam/market-data && npm test -w @seam/intents && npm test -w @seam/identity && npm test -w @seam/notifications && npm test -w @seam/protocol-adapters && npm test -w @seam/api",
+    "test:live-v3": "SEAM_LIVE_V3=1 npm test -w @seam/protocol-adapters"
   },
   "license": "Apache-2.0",
   "dependencies": {
