@@ -1,5 +1,7 @@
 # SEAM
 
+**SEAM 2.0 (in development):** a financial layer (exact finance math, market data, financial intents, wallet sign-in, notifications, protocol adapters and an API service) on top of the execution kernel. Status per feature is in [docs/BUILD_STATE.md](docs/BUILD_STATE.md); testnet evidence in [evidence/testnet-v3/seam2](evidence/testnet-v3/seam2/README.md); contributor rules in [AGENTS.md](AGENTS.md).
+
 **Native V3 swaps:** [open the live swap workspace](https://seam-portaldot.vercel.app/console.html?view=defi) with a Polkadot wallet and existing tPOT. It reads V3's built-in DEX pools; no contract deployment, EVM wallet or market setup is needed for this route. Every swap binds the exact input and minimum output, checks a signed dry run, broadcasts once and saves a recoverable hash. See the [native route review and wallet test](docs/native-swaps-v3.md). Wallet-signed swaps in both directions were finalized and independently re-read from V3; the [QA report](docs/live-qa-2026-11-06.md) distinguishes those executions from later build checks.
 
 **Contract markets & vaults:** [protected swaps, vault deposit/withdrawal and portable economic receipts](docs/defi-local.md) remain a separate EVM route with their own setup costs and code checks. The bundled test market is engineering reviewed, has no yield strategy or APY and is not independently audited. Unreviewed profiles cannot enable V3 signing. See the [engineering review](docs/defi-v3-engineering-review.md) and [threat model](docs/defi-threat-model.md).
