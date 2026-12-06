@@ -1,0 +1,489 @@
+{
+ "kind": "seam2-paper-feed",
+ "network": "Portaldot V3 testnet",
+ "genesisHash": "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd",
+ "readOnly": true,
+ "feed": "v3-dex:8801000:60s",
+ "pair": "DUCAT (asset 8801000) priced in tPOT, native-DEX mid price",
+ "barSeconds": 60,
+ "sampleEverySeconds": 15,
+ "startedAt": 1796587172,
+ "samples": [
+  {
+   "t": 1796587175,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782848 (mid price)",
+   "block": 782848,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587195,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782851 (mid price)",
+   "block": 782851,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587213,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782854 (mid price)",
+   "block": 782854,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587232,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782857 (mid price)",
+   "block": 782857,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587252,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782860 (mid price)",
+   "block": 782860,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587269,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782864 (mid price)",
+   "block": 782864,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587287,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782866 (mid price)",
+   "block": 782866,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587307,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782869 (mid price)",
+   "block": 782869,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587326,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782873 (mid price)",
+   "block": 782873,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587346,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782876 (mid price)",
+   "block": 782876,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587383,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782882 (mid price)",
+   "block": 782882,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587400,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782885 (mid price)",
+   "block": 782885,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587419,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782888 (mid price)",
+   "block": 782888,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587456,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782895 (mid price)",
+   "block": 782895,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587475,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782897 (mid price)",
+   "block": 782897,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587513,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782904 (mid price)",
+   "block": 782904,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  },
+  {
+   "t": 1796587532,
+   "price": 0.001055471214434829,
+   "source": "portaldot-v3 AssetConversion reserves @ #782907 (mid price)",
+   "block": 782907,
+   "priceWad": "1055471214434829",
+   "nativeReserve": "2054848944371730",
+   "assetReserve": "194685455772665"
+  }
+ ],
+ "ticks": [
+  {
+   "at": 1796587175,
+   "accepted": true,
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587195,
+   "accepted": true,
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587213,
+   "accepted": true,
+   "emitted": 1,
+   "delivered": 0,
+   "errors": [
+    {
+     "session": "paper-mxc9m61j-0",
+     "error": "paper trading cannot use bars from before it started"
+    }
+   ]
+  },
+  {
+   "at": 1796587232,
+   "accepted": true,
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587252,
+   "accepted": true,
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587269,
+   "accepted": true,
+   "emitted": 1,
+   "delivered": 1,
+   "errors": []
+  },
+  {
+   "at": 1796587287,
+   "accepted": true,
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587307,
+   "accepted": true,
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587326,
+   "accepted": true,
+   "emitted": 1,
+   "delivered": 1,
+   "errors": []
+  },
+  {
+   "at": 1796587346,
+   "accepted": true,
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587365,
+   "accepted": false,
+   "reason": "sample failed: no native pool for asset 8801000",
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587383,
+   "accepted": true,
+   "emitted": 1,
+   "delivered": 1,
+   "errors": []
+  },
+  {
+   "at": 1796587400,
+   "accepted": true,
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587419,
+   "accepted": true,
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587438,
+   "accepted": false,
+   "reason": "sample failed: no native pool for asset 8801000",
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587456,
+   "accepted": true,
+   "emitted": 1,
+   "delivered": 1,
+   "errors": []
+  },
+  {
+   "at": 1796587475,
+   "accepted": true,
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587493,
+   "accepted": false,
+   "reason": "sample failed: no native pool for asset 8801000",
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  },
+  {
+   "at": 1796587513,
+   "accepted": true,
+   "emitted": 1,
+   "delivered": 1,
+   "errors": []
+  },
+  {
+   "at": 1796587532,
+   "accepted": true,
+   "emitted": 0,
+   "delivered": 0,
+   "errors": []
+  }
+ ],
+ "feedState": {
+  "open": {
+   "t": 1796587500,
+   "o": 0.001055471214434829,
+   "h": 0.001055471214434829,
+   "l": 0.001055471214434829,
+   "c": 0.001055471214434829
+  },
+  "lastPrice": 0.001055471214434829,
+  "held": null,
+  "lastEmittedT": 1796587440,
+  "stats": {
+   "samples": 17,
+   "accepted": 17,
+   "held": 0,
+   "rejected": 0,
+   "failed": 3,
+   "bars": 6,
+   "deliveries": 5,
+   "deliveryErrors": 1
+  },
+  "recentBars": [
+   {
+    "t": 1796587140,
+    "o": 0.001055471214434829,
+    "h": 0.001055471214434829,
+    "l": 0.001055471214434829,
+    "c": 0.001055471214434829
+   },
+   {
+    "t": 1796587200,
+    "o": 0.001055471214434829,
+    "h": 0.001055471214434829,
+    "l": 0.001055471214434829,
+    "c": 0.001055471214434829
+   },
+   {
+    "t": 1796587260,
+    "o": 0.001055471214434829,
+    "h": 0.001055471214434829,
+    "l": 0.001055471214434829,
+    "c": 0.001055471214434829
+   },
+   {
+    "t": 1796587320,
+    "o": 0.001055471214434829,
+    "h": 0.001055471214434829,
+    "l": 0.001055471214434829,
+    "c": 0.001055471214434829
+   },
+   {
+    "t": 1796587380,
+    "o": 0.001055471214434829,
+    "h": 0.001055471214434829,
+    "l": 0.001055471214434829,
+    "c": 0.001055471214434829
+   },
+   {
+    "t": 1796587440,
+    "o": 0.001055471214434829,
+    "h": 0.001055471214434829,
+    "l": 0.001055471214434829,
+    "c": 0.001055471214434829
+   }
+  ]
+ },
+ "paperSession": {
+  "id": "paper-mxc9m61j-0",
+  "label": "paper",
+  "bars": [
+   {
+    "t": 1796587200,
+    "o": 0.001055471214434829,
+    "h": 0.001055471214434829,
+    "l": 0.001055471214434829,
+    "c": 0.001055471214434829
+   },
+   {
+    "t": 1796587260,
+    "o": 0.001055471214434829,
+    "h": 0.001055471214434829,
+    "l": 0.001055471214434829,
+    "c": 0.001055471214434829
+   },
+   {
+    "t": 1796587320,
+    "o": 0.001055471214434829,
+    "h": 0.001055471214434829,
+    "l": 0.001055471214434829,
+    "c": 0.001055471214434829
+   },
+   {
+    "t": 1796587380,
+    "o": 0.001055471214434829,
+    "h": 0.001055471214434829,
+    "l": 0.001055471214434829,
+    "c": 0.001055471214434829
+   },
+   {
+    "t": 1796587440,
+    "o": 0.001055471214434829,
+    "h": 0.001055471214434829,
+    "l": 0.001055471214434829,
+    "c": 0.001055471214434829
+   }
+  ],
+  "result": {
+   "label": "paper",
+   "fills": [
+    {
+     "barIndex": 1,
+     "t": 1796587260,
+     "side": "buy",
+     "price": 0.0010565266856492636,
+     "base": 9.436581333365158,
+     "quote": 0.01,
+     "fee": 0.000029999999999999997
+    },
+    {
+     "barIndex": 2,
+     "t": 1796587320,
+     "side": "buy",
+     "price": 0.0010565266856492636,
+     "base": 9.436581333365158,
+     "quote": 0.01,
+     "fee": 0.000029999999999999997
+    },
+    {
+     "barIndex": 3,
+     "t": 1796587380,
+     "side": "buy",
+     "price": 0.0010565266856492636,
+     "base": 9.436581333365158,
+     "quote": 0.01,
+     "fee": 0.000029999999999999997
+    },
+    {
+     "barIndex": 4,
+     "t": 1796587440,
+     "side": "buy",
+     "price": 0.0010565266856492636,
+     "base": 9.436581333365158,
+     "quote": 0.01,
+     "fee": 0.000029999999999999997
+    }
+   ],
+   "equity": [
+    1,
+    0.9999600399600399,
+    0.9999200799200799,
+    0.9998801198801198,
+    0.9998401598401598
+   ],
+   "finalEquity": 0.9998401598401598,
+   "totalReturn": -0.0001598401598401633,
+   "benchmarkReturn": 0,
+   "maxDrawdown": 0.0001598401598401633,
+   "annualizedVolatility": 0.0000014947065568831453,
+   "turnover": 0.040003197058705996,
+   "feesPaid": 0.00011999999999999999,
+   "assumptions": [
+    "fills at bar open 1 bar(s) after the signal",
+    "fee 30 bps and slippage 10 bps on every fill",
+    "no partial fills, liquidity limits or funding costs modeled",
+    "past performance does not guarantee future results",
+    "paper trading: simulated fills, no real orders"
+   ],
+   "warnings": [
+    "signal at bar 4 could not be filled before the data ended"
+   ]
+  }
+ },
+ "note": "Mid prices from pool reserves only change when someone trades or changes liquidity; flat bars are expected on a quiet testnet pool."
+}

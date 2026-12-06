@@ -90,3 +90,19 @@ credit call whose selector is not on the allowlist (`selector_allowed`), before 
 The ≈7.77 tPOT net per loan is storage that stays reserved (the loan's first two words remain as an on-chain
 record) plus fees. Credit spend in total: 170.07 tPOT of the 200 tPOT cap (deploy 136.68, setup and lender funding
 6.1, lifecycles 27.2, earlier increments 0.16).
+
+## 2026-12-07 01:30–01:36 IST: Paper-trading price feed (read-only, Portaldot V3 testnet)
+
+Command: `node services/worker/scripts/v3-paper-feed.mjs --minutes 6 --bar 60 --every 15`. Nothing is signed or spent.
+
+The worker's `PaperFeed` read the DUCAT (asset 8801000) native-DEX mid price in tPOT 20 times over blocks
+#782848–#782907:
+
+- 17 samples accepted, all at 0.001055471214434829 tPOT per DUCAT. The pool was untouched, so the bars are flat.
+- 3 samples failed (the public node intermittently returned no pool under rate limiting). They were counted as
+  failures; no price was guessed.
+- 6 one-minute bars closed. Five went to a live paper session of a DUCAT DCA strategy (4 paper fills). The first bar
+  had opened before the session started, so the marketplace refused it, as no backfill is allowed.
+
+File: `evidence/testnet-v3/seam2/paper-feed-1796587547.json` (every sample with block, reserves and `priceWad`; feed
+stats; the paper session's bars and result).

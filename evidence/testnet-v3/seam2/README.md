@@ -37,3 +37,4 @@ Limitations: a single pool and small amounts; the DUCAT pool's price is not an e
 | `credit-offer-default-lifecycle-1796584533.json` | Offer → EVM borrower accepts → default → lender claims collateral; reconciled    | claim `0xc1b9a4cc…3196` / #782408                                        |
 | `credit-cancel-lifecycle-1796584659.json`    | Request → cancel; collateral returned                                                 | cancel `0xc0fbd21d…ca5a` / #782429                                       |
 | `credit-state.json`                          | Script state (contract, EVM party address, runs)                                      | —                                                                        |
+| `paper-feed-1796587547.json` | Read-only: live V3 DUCAT/tPOT mid prices → 1-minute bars → paper session (5 bars delivered, no backfill) | blocks #782848–#782907 |
