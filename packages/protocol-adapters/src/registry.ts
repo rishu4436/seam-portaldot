@@ -184,6 +184,11 @@ export class AdapterRegistry {
     this.audit(actor, "kill-switch", "*", `${engaged ? "engaged" : "released"}: ${reason}`);
   }
 
+  /** True while the operational kill switch blocks all automated execution. */
+  get killSwitchEngaged(): boolean {
+    return this.killed;
+  }
+
   get(adapterId: string, network: string): RegistryEntry | undefined {
     return this.entries.get(`${adapterId}@${network}`);
   }
