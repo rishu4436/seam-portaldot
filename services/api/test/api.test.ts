@@ -55,7 +55,16 @@ const post = (path: string, body: unknown, headers: Record<string, string> = {})
     body: JSON.stringify(body),
   });
 
+// Sessions last 12 h, so one sign-in per key serves the whole file (the server allows 20 sign-ins a minute).
+const tokens = new Map<string, string>();
 async function signIn(pair: typeof alice): Promise<string> {
+  const hit = tokens.get(pair.address);
+  if (hit) return hit;
+  const t = await freshSignIn(pair);
+  tokens.set(pair.address, t);
+  return t;
+}
+async function freshSignIn(pair: typeof alice): Promise<string> {
   const c = await (await post("/v1/auth/challenge", { address: pair.address })).json();
   const r = await post("/v1/auth/verify", {
     message: c.message,
@@ -662,6 +671,79 @@ describe("agent route", () => {
       (await post("/v1/agent/ask", { question: "hello" }, { authorization: `Bearer ${token}` }))
         .status,
     ).toBe(503);
+  });
+});
+
+describe("agent memory and news routes", () => {
+  it("per-user preferences: only the signed-in user writes; agent reads; strict validation; forget", async () => {
+    const { AgentMemory, InMemoryMemoryStore } = await import("@seam/agent");
+    const { newsFromEnv } = await import("../src/agent.js");
+    const memory = new AgentMemory(new InMemoryMemoryStore());
+    const { server } = createApi({
+      domain: "app.seam.test",
+      origin: ORIGIN,
+      chainId: CHAIN,
+      sessionSecret: "s".repeat(40),
+      rateLimit: { perMinute: 1000 },
+      agent: { dataFor: () => ({}), memory },
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const b = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const [ta, tb] = [await signIn(alice), await signIn(bob)];
+    const call = (
+      path: string,
+      t: string | null,
+      body?: unknown,
+      extra: Record<string, string> = {},
+    ) =>
+      fetch(`${b}${path}`, {
+        method: body === undefined ? "GET" : "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: ORIGIN,
+          ...(t ? { authorization: `Bearer ${t}` } : {}),
+          ...extra,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    expect((await call("/v1/agent/memory", null)).status).toBe(401);
+    const set = await call("/v1/agent/memory", ta, { riskTolerance: "low", watchlist: ["DUCAT"] });
+    expect(set.status).toBe(200);
+    expect((await set.json()).preferences).toEqual({ riskTolerance: "low", watchlist: ["DUCAT"] });
+    expect((await (await call("/v1/agent/memory", tb)).json()).preferences).toEqual({});
+    expect((await call("/v1/agent/memory", ta, { mode: "bounded-automation" })).status).toBe(422);
+    expect((await call("/v1/agent/memory", ta, { note: "x".repeat(300) })).status).toBe(422);
+    const ask = await (
+      await call("/v1/agent/ask", ta, { question: "what do you remember about me" })
+    ).json();
+    expect(ask.answer.lines).toEqual(["Risk tolerance: low.", "Watchlist: DUCAT."]);
+    const f1 = await (await call("/v1/agent/memory/forget", ta, { keys: ["watchlist"] })).json();
+    expect(f1.preferences).toEqual({ riskTolerance: "low" });
+    expect((await (await call("/v1/agent/memory/forget", ta, {})).json()).preferences).toEqual({});
+    // cookie-authenticated cross-site writes are refused
+    expect(
+      (
+        await fetch(`${b}/v1/agent/memory`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "https://evil.test",
+            cookie: "seam_session=x",
+          },
+          body: "{}",
+        })
+      ).status,
+    ).toBe(403);
+    server.close();
+    // news: fail closed without a key, refuse unknown providers
+    expect(newsFromEnv({})).toBeUndefined();
+    expect(() => newsFromEnv({ SEAM_NEWS_PROVIDER: "cryptopanic" })).toThrow(
+      /needs SEAM_NEWS_API_KEY/,
+    );
+    expect(() => newsFromEnv({ SEAM_NEWS_PROVIDER: "rss" })).toThrow(/unknown/);
+    expect(newsFromEnv({ SEAM_NEWS_PROVIDER: "cryptopanic", SEAM_NEWS_API_KEY: "k" })?.id).toBe(
+      "cryptopanic",
+    );
   });
 });
 

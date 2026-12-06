@@ -19,6 +19,10 @@ Everything here runs on the **Portaldot V3 testnet** with test tokens (tPOT). No
   repaid in full by maturity + grace, the lender can claim all the collateral. `GET /v1/credit/loans/:id/refinance`
   (or ask the agent "refinance loan 3") compares open offers that would extend your loan. Old interest is always paid
   in full, and refinancing takes two separate wallet transactions.
+- **Agent memory:** save your preferences (risk tolerance, APR limits, watchlist, a note) with
+  `POST /v1/agent/memory`, and delete them any time with `POST /v1/agent/memory/forget`. Only you can write them, and
+  they are never sent to an AI model. With a news key configured, "why did X drop?" lists dated headlines without
+  claiming a cause.
 - **Strategies (API):** create private strategies, backtest them on SEAM-held datasets, publish, fork, report and
   activate a pinned version with your own tighter limits. Backtest, paper and live records are shown separately.
 

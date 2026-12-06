@@ -6,7 +6,8 @@ import { createPublicClient, http } from "viem";
 import { CreditReader, assetPrecompileAddress, creditDeploymentFor } from "@seam/credit";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { StrategyMarketplace, type MarketplaceOptions } from "@seam/strategies";
-import { portfolioSnapshotFromV3, providerFromEnv } from "./agent.js";
+import { AgentMemory, InMemoryMemoryStore } from "@seam/agent";
+import { newsFromEnv, portfolioSnapshotFromV3, providerFromEnv } from "./agent.js";
 import { createApi } from "./server.js";
 
 const env = process.env;
@@ -37,6 +38,7 @@ const creditReader =
       );
 const nowSec = () => BigInt(Math.floor(Date.now() / 1000));
 
+const onShutdown: (() => void)[] = [];
 // Strategy marketplace: in memory, optionally persisted to a JSON snapshot. Live records stay disabled until a
 // receipt verifier is wired (fail closed); paper bars come only from the named worker feed.
 const marketOptions: MarketplaceOptions = {
@@ -63,11 +65,32 @@ if (marketFile) {
     last = json;
   };
   setInterval(persist, 15_000).unref();
-  process.on("SIGTERM", () => {
-    persist();
-    process.exit(0);
-  });
+  onShutdown.push(persist);
 }
+// Agent memory: user-written preferences, in memory, optionally persisted to a JSON snapshot (mode 0600).
+const memoryFile = env.SEAM_AGENT_MEMORY_FILE;
+const memoryStore =
+  memoryFile && existsSync(memoryFile)
+    ? InMemoryMemoryStore.restore(JSON.parse(readFileSync(memoryFile, "utf8")))
+    : new InMemoryMemoryStore();
+const agentMemory = new AgentMemory(memoryStore);
+if (memoryFile) {
+  let last = "";
+  const persist = () => {
+    const json = JSON.stringify(memoryStore.snapshot());
+    if (json === last) return;
+    writeFileSync(`${memoryFile}.tmp`, json, { mode: 0o600 });
+    renameSync(`${memoryFile}.tmp`, memoryFile);
+    last = json;
+  };
+  setInterval(persist, 15_000).unref();
+  onShutdown.push(persist);
+}
+process.on("SIGTERM", () => {
+  for (const f of onShutdown) f();
+  process.exit(0);
+});
+const newsProvider = newsFromEnv(env);
 const assetSymbols: Record<string, string> = Object.fromEntries(
   (env.SEAM_ASSET_SYMBOLS ?? "8801000:DUCAT,806707:SEAMT,806708:SEAMC")
     .split(",")
@@ -84,6 +107,8 @@ const { server } = createApi({
       ? undefined
       : {
           provider: providerFromEnv(env),
+          memory: agentMemory,
+          ...(newsProvider ? { news: newsProvider } : {}),
           dataFor: ({ ss58, h160 }) => ({
             portfolio: async () =>
               portfolioSnapshotFromV3(

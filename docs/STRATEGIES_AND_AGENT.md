@@ -104,5 +104,28 @@ chain. Checked read-only on V3 on 2026-12-07: the 3 loans on the contract are al
 refinance. A live demo would need about 46 tPOT of storage deposits (request + offer) and was skipped to stay under
 the spend cap.
 
-Not built yet: conversation memory and preferences, and a news source (the agent says it has none rather than
-guessing why an asset moved).
+### Memory (user-written preferences)
+
+`GET /v1/agent/memory`, `POST /v1/agent/memory` (a patch; `null` removes a key) and `POST /v1/agent/memory/forget`
+(`{keys?}`; omit `keys` to delete everything) work for the signed-in user only.
+
+- **Keys:** `riskTolerance`, `maxBorrowAprBps` (offers above it are flagged), `maxRefinanceAprBps` (refinancing
+  options above it are refused), `watchlist` (≤ 20 symbols) and `note` (≤ 280 characters, shown back only). Each key
+  has a strict schema; unknown keys are refused, and a record is capped at 2 KB.
+- **Who writes:** only the user. No tool writes memory, the model can't, and the agent's `show_memory` tool only
+  reads ("what do you remember about me").
+- **Models:** memory is never sent to a model, which still receives only the question and the tool catalog.
+- **Storage:** in memory, or a mode-600 snapshot via `SEAM_AGENT_MEMORY_FILE`.
+
+### News (fail closed)
+
+`asset_move` reports the measured 24 h change. When a news source is configured (`SEAM_NEWS_PROVIDER=cryptopanic` +
+`SEAM_NEWS_API_KEY`) it adds up to 5 headlines from the last 24 hours, each with its source and UTC time.
+
+- Headlines are untrusted: they are normalised and stripped of control characters, markup and link syntax, links
+  are https only, and nothing is sent to a model.
+- The answer says plainly that headlines may be unrelated and that SEAM does not claim any of them caused the move.
+- With no key, the agent says it has no news source. If the provider fails, it says so. It never guesses.
+
+Not built yet: conversation history (only preferences are remembered), the news adapter checked against the live
+CryptoPanic API (needs a key), and a model-written summary (deliberately not planned: headlines stay out of models).

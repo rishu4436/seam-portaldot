@@ -2,8 +2,11 @@
 import { z } from "zod";
 import { decodeAddress, keccakAsHex } from "@polkadot/util-crypto";
 import {
+  AgentMemory,
   SeamAgent,
   anthropic,
+  cryptoPanic,
+  type NewsProvider,
   gemini,
   providerPresets,
   type AgentData,
@@ -16,6 +19,10 @@ export interface AgentRouteOptions {
   /** Builds the data sources for one user (ss58 + revive h160). */
   dataFor: (u: { ss58: string; h160: `0x${string}` }) => AgentData;
   provider?: LlmProvider;
+  /** User-written preferences; the agent only reads them. */
+  memory?: AgentMemory;
+  /** News source; absent means the agent reports that it has none (fail closed). */
+  news?: NewsProvider;
 }
 
 /** pallet-revive address of an sr25519/ed25519 account: last 20 bytes of keccak256(public key). */
@@ -41,7 +48,11 @@ export async function agentAsk(o: AgentRouteOptions, user: string, body: unknown
     throw new HttpError(400, "The signed-in account has no Revive address.", "bad-address");
   }
   const agent = new SeamAgent({
-    data: o.dataFor({ ss58: user, h160 }),
+    data: {
+      ...o.dataFor({ ss58: user, h160 }),
+      ...(o.memory ? { preferences: () => o.memory!.get(user) } : {}),
+      ...(o.news ? { news: o.news } : {}),
+    },
     mode: b.mode,
     provider: o.provider,
     now: () => nowSec,
@@ -107,4 +118,53 @@ export function providerFromEnv(env: Record<string, string | undefined>): LlmPro
     return anthropic({ apiKey: key, model: model ?? "claude-3-5-haiku-latest" });
   if (kind === "gemini") return gemini({ apiKey: key, model: model ?? "gemini-2.0-flash" });
   throw new Error(`unknown SEAM_AGENT_PROVIDER ${kind}`);
+}
+
+const forgetSchema = z.object({ keys: z.array(z.string().max(40)).max(20).optional() }).strict();
+/** Memory routes for the signed-in user only. Returns undefined when the path is not a memory route. */
+export async function memoryRoute(
+  o: AgentRouteOptions | undefined,
+  method: string,
+  path: string,
+  user: () => string,
+  body: () => Promise<unknown>,
+): Promise<unknown | undefined> {
+  if (path !== "/v1/agent/memory" && path !== "/v1/agent/memory/forget") return undefined;
+  const u = user();
+  if (!o?.memory)
+    throw new HttpError(503, "Agent memory is not configured.", "memory-unconfigured");
+  const shape = (preferences: unknown) => ({
+    preferences,
+    note: "Only you can write or delete these. The agent reads them; models never see them.",
+  });
+  if (method === "GET" && path === "/v1/agent/memory") return shape(await o.memory.get(u));
+  try {
+    if (method === "POST" && path === "/v1/agent/memory")
+      return shape(await o.memory.set(u, await body()));
+    if (method === "POST" && path === "/v1/agent/memory/forget") {
+      const b = forgetSchema.parse(await body());
+      return shape(await o.memory.forget(u, b.keys));
+    }
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(
+      422,
+      `Invalid preferences: ${e instanceof z.ZodError ? "check the keys and values" : (e as Error).message}`,
+      "invalid",
+    );
+  }
+  throw new HttpError(405, "Method not allowed.", "method");
+}
+
+/** News provider from server configuration. No key means no news source (fail closed). */
+export function newsFromEnv(env: Record<string, string | undefined>): NewsProvider | undefined {
+  const kind = env.SEAM_NEWS_PROVIDER;
+  if (!kind) return undefined;
+  if (kind !== "cryptopanic") throw new Error(`unknown SEAM_NEWS_PROVIDER ${kind}`);
+  if (!env.SEAM_NEWS_API_KEY)
+    throw new Error("SEAM_NEWS_PROVIDER=cryptopanic needs SEAM_NEWS_API_KEY");
+  const plan = env.SEAM_NEWS_PLAN ?? "developer";
+  if (plan !== "developer" && plan !== "growth" && plan !== "enterprise")
+    throw new Error(`unknown SEAM_NEWS_PLAN ${plan}`);
+  return cryptoPanic({ authToken: env.SEAM_NEWS_API_KEY, plan });
 }
