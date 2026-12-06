@@ -73,5 +73,10 @@ All figures come from injected data, and missing data is reported as missing.
   **unsigned** exact-amount approve + repay steps for the user's own loan only. The agent never signs.
 - **Audit:** each question records the router used, the tool, the mode and the outcome.
 
-Not built yet: an agent HTTP route, conversation memory and preferences, and a news source (the agent says it has
-none rather than guessing why an asset moved).
+**HTTP:** `POST /v1/agent/ask` `{question, mode?}` (signed in). It answers from the caller's own V3 portfolio and SEAM
+credit loans; the Revive address is derived from the signed-in key. `bounded-automation` is refused over HTTP.
+Asset symbols come only from the operator map `SEAM_ASSET_SYMBOLS`, never from on-chain metadata. Checked live on
+V3 (read-only): portfolio total, a DUCAT −20 % stress and loan look-ups.
+
+Not built yet: conversation memory and preferences, and a news source (the agent says it has none rather than
+guessing why an asset moved).
