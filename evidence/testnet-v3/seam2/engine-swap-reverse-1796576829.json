@@ -1,0 +1,114 @@
+{
+ "kind": "seam2-engine-swap",
+ "network": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1",
+ "rpc": "https://test-node-v3.portaldot.dev",
+ "account": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+ "asset": 8801000,
+ "direction": "asset->tPOT",
+ "startedAt": "2026-12-06T17:07:09.218Z",
+ "submit": true,
+ "checks": {
+  "signedDryRun": "ok",
+  "staleQuoteRejected": "stale",
+  "tamperedQuoteRejected": "invalid-input",
+  "overCapPlanBlocked": {
+   "state": "BLOCKED",
+   "problems": [
+    "spend limit: per-execution-cap (400000000000 > 1)"
+   ]
+  }
+ },
+ "txHash": "0x9a61c6f197d175172241fd98116c37084328c68269705b87c50eea488daffb85",
+ "lastVerification": {
+  "status": "verified",
+  "message": "Finalized call and native swap effect match the approved plan.",
+  "block": {
+   "number": 781137,
+   "hash": "0xe1f7824fb12a4f5538cfa33d0ee6297533ae1fda0148ba01c24e1d390b09d395"
+  },
+  "actualOut": "4205584162581",
+  "actualFee": "1810313599971"
+ },
+ "finishedAt": "2026-12-06T17:08:54.758Z",
+ "intentDigest": "0xfcc5b2e2841851eea0c983f51baaba16fa9e5816252fa1b53fd76935072ca8f8",
+ "planDigest": "0x9473a84e2675f52d1542b3cc8a27f0105abb77be157b31ec7507fad8e97af5b2",
+ "state": "SUCCEEDED",
+ "problems": [],
+ "events": [
+  {
+   "state": "RECEIVED",
+   "at": 1796576829
+  },
+  {
+   "state": "VALIDATED",
+   "at": 1796576829
+  },
+  {
+   "state": "PLANNED",
+   "at": 1796576840
+  },
+  {
+   "state": "SIMULATED",
+   "at": 1796576845,
+   "detail": "unsigned recheck passed; signed dry run runs at the submit gate"
+  },
+  {
+   "state": "POLICY_PASSED",
+   "at": 1796576845
+  },
+  {
+   "state": "AWAITING_AUTHORIZATION",
+   "at": 1796576845
+  },
+  {
+   "state": "AUTHORIZED",
+   "at": 1796576845
+  },
+  {
+   "state": "REVALIDATED",
+   "at": 1796576849
+  },
+  {
+   "state": "SUBMITTED",
+   "at": 1796576862,
+   "detail": "0x9a61c6f197d175172241fd98116c37084328c68269705b87c50eea488daffb85"
+  },
+  {
+   "state": "FINALIZED",
+   "at": 1796576907
+  },
+  {
+   "state": "SUCCEEDED",
+   "at": 1796576907
+  }
+ ],
+ "quote": {
+  "quoteId": "0xffc88ab4b26fe4b487899cc6d22c5891872c577c8f2a6d64f1afc0eef204c51f",
+  "amountIn": "400000000000",
+  "quotedOut": "4188388819647",
+  "minOut": "4146504931450",
+  "estimatedFee": "1810313597404",
+  "createdAt": 1796576907796,
+  "expiresAt": 1796577027796
+ },
+ "balances": {
+  "before": {
+   "free": "97893695443880543",
+   "asset": "5335894802246"
+  },
+  "after": {
+   "free": "97896090714443153",
+   "asset": "4935894802246"
+  }
+ },
+ "explorer": "https://node-console.portaldot.dev/#/explorer/query/0xe1f7824fb12a4f5538cfa33d0ee6297533ae1fda0148ba01c24e1d390b09d395",
+ "registryAudit": [
+  {
+   "seq": 0,
+   "action": "register",
+   "adapterId": "portaldot-native-dex@polkadot:d4f9acbcf7f52388d8b095abe3c198d1",
+   "detail": "{\"getQuote\":\"READ_ONLY_VERIFIED\",\"buildTransaction\":\"TESTNET_VERIFIED\"}",
+   "hash": "0xb959825a848b4249f422b642057206f3b8646e56f30725b032953dfdb6425bc1"
+  }
+ ]
+}

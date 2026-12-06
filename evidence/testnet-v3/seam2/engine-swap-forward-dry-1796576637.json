@@ -1,0 +1,96 @@
+{
+ "kind": "seam2-engine-swap",
+ "network": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1",
+ "rpc": "https://test-node-v3.portaldot.dev",
+ "account": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+ "asset": 8801000,
+ "direction": "tPOT->asset",
+ "startedAt": "2026-12-06T17:03:57.400Z",
+ "submit": false,
+ "checks": {
+  "signedDryRun": "ok",
+  "staleQuoteRejected": "stale",
+  "tamperedQuoteRejected": "invalid-input",
+  "overCapPlanBlocked": {
+   "state": "BLOCKED",
+   "problems": [
+    "spend limit: per-execution-cap (5000000000000 > 1)"
+   ]
+  }
+ },
+ "finishedAt": "2026-12-06T17:05:00.066Z",
+ "intentDigest": "0x285b99d4ae7b60711bb2d6e054b14308add369e68463ca455b63975705970dc8",
+ "planDigest": "0x1248a8d158afd12f11ddeac78845eccdccdb90f87dda60c4d838df166992242a",
+ "state": "FAILED",
+ "problems": [
+  "submission failed: dry mode: not broadcasting (pass --submit)"
+ ],
+ "events": [
+  {
+   "state": "RECEIVED",
+   "at": 1796576637
+  },
+  {
+   "state": "VALIDATED",
+   "at": 1796576637
+  },
+  {
+   "state": "PLANNED",
+   "at": 1796576648
+  },
+  {
+   "state": "SIMULATED",
+   "at": 1796576654,
+   "detail": "unsigned recheck passed; signed dry run runs at the submit gate"
+  },
+  {
+   "state": "POLICY_PASSED",
+   "at": 1796576654
+  },
+  {
+   "state": "AWAITING_AUTHORIZATION",
+   "at": 1796576654
+  },
+  {
+   "state": "AUTHORIZED",
+   "at": 1796576654
+  },
+  {
+   "state": "REVALIDATED",
+   "at": 1796576658
+  },
+  {
+   "state": "FAILED",
+   "at": 1796576671,
+   "detail": "submission failed: dry mode: not broadcasting (pass --submit)"
+  }
+ ],
+ "quote": {
+  "quoteId": "0x62ea422e1bc68aed5c1443053e8288248fdbc4e145f5527fd82f9b93db12bd11",
+  "amountIn": "5000000000000",
+  "quotedOut": "472892212734",
+  "minOut": "468163290606",
+  "estimatedFee": "1810313617946",
+  "createdAt": 1796576671134,
+  "expiresAt": 1796576791134
+ },
+ "balances": {
+  "before": {
+   "free": "97900505757490271",
+   "asset": "4863002589512"
+  },
+  "after": {
+   "free": "97900505757490271",
+   "asset": "4863002589512"
+  }
+ },
+ "registryAudit": [
+  {
+   "seq": 0,
+   "action": "register",
+   "adapterId": "portaldot-native-dex@polkadot:d4f9acbcf7f52388d8b095abe3c198d1",
+   "detail": "{\"getQuote\":\"READ_ONLY_VERIFIED\",\"buildTransaction\":\"TESTNET_VERIFIED\"}",
+   "hash": "0x98bfb23c687ac2d950b39edfc543f704a6682c5009b22f1cf8cec92263434a34"
+  }
+ ]
+}
