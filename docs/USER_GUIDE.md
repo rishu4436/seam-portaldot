@@ -31,7 +31,7 @@ Everything here runs on the **Portaldot V3 testnet** with test tokens (tPOT). No
 `packages/console/app.html` (run `npm run dev -w @seam/console` and open `/app.html?api=<API URL>`). Sign in with a
 Polkadot wallet extension. The tabs are Overview (V3 portfolio), Agent (questions, mode selector, unsigned steps
 for review), Strategies (ranked marketplace, SEAM-run backtests), Credit (your loans, refinancing comparison) and
-Settings (what SEAM remembers; delete any time). The API must list the app's origin in `SEAM_API_ORIGIN`.
+Settings (what SEAM remembers; delete any time). The session token lives in memory only, so a reload signs in again. The API must list the app's origin in `SEAM_API_ORIGIN`.
 
 ## Signing in
 

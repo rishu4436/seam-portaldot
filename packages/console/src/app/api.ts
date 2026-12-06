@@ -1,4 +1,4 @@
-// Typed client for the SEAM API (services/api). Bearer token kept in sessionStorage only; the API never signs.
+// Typed client for the SEAM API (services/api). Bearer token kept in memory only (never written to browser storage; a reload signs in again); the API never signs.
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -97,11 +97,15 @@ export interface Preferences {
   note?: string;
 }
 
-const TOKEN_KEY = "seam.app.token";
+let token: string | null = null;
 export const session = {
-  get: () => sessionStorage.getItem(TOKEN_KEY),
-  set: (t: string) => sessionStorage.setItem(TOKEN_KEY, t),
-  clear: () => sessionStorage.removeItem(TOKEN_KEY),
+  get: () => token,
+  set: (t: string) => {
+    token = t;
+  },
+  clear: () => {
+    token = null;
+  },
 };
 
 export function apiBase(): string {
