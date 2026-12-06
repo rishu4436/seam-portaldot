@@ -17,6 +17,7 @@
   },
   "license": "Apache-2.0",
   "devDependencies": {
-    "@seam/protocol-adapters": "file:../../packages/protocol-adapters"
+    "@seam/protocol-adapters": "file:../../packages/protocol-adapters",
+    "@seam/strategies": "file:../../packages/strategies"
   }
 }

@@ -56,6 +56,7 @@ export interface PaperSession {
   quoteDecimals: number;
   config: BacktestConfig;
   bars: Bar[];
+  stoppedAt?: number;
   result?: Omit<BacktestResult, "label"> & { label: "paper" };
 }
 export interface LiveExecution {
@@ -372,6 +373,8 @@ export class StrategyMarketplace {
     const s = this.paper.get(sessionId);
     if (!s) throw new MarketplaceError("not-found", "no such paper session");
     if (feed !== s.feed) throw new MarketplaceError("feed", "bar from the wrong feed");
+    if (s.stoppedAt !== undefined)
+      throw new MarketplaceError("stopped", "paper session is stopped");
     if (bar.t < s.startedAt)
       throw new MarketplaceError(
         "backfill",
@@ -396,6 +399,16 @@ export class StrategyMarketplace {
         assumptions: [...r.assumptions, "paper trading: simulated fills, no real orders"],
       };
     }
+    return s;
+  }
+  /** Sessions a feed should deliver to (used by the worker's PaperFeed). */
+  paperSessionsForFeed(feed: string): PaperSession[] {
+    return [...this.paper.values()].filter((p) => p.feed === feed && !p.stoppedAt);
+  }
+  stopPaper(user: string, sessionId: string): PaperSession {
+    const s = this.paper.get(sessionId);
+    if (!s || s.owner !== user) throw new MarketplaceError("not-found", "no such paper session");
+    s.stoppedAt ??= this.now();
     return s;
   }
   paperSessions(user: string, id: string): PaperSession[] {
