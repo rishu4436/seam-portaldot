@@ -27,5 +27,9 @@ All provider keys are **server-side only** (never shipped to the browser, never 
 
 ## Not yet integrated
 
-On-chain intelligence providers, derivatives data, news sources and LLM providers. Each needs an owner decision on
-provider and plan before keys are requested.
+On-chain intelligence providers, derivatives data and news sources. Each needs an owner decision on provider and plan
+before keys are requested.
+
+LLM providers (`@seam/agent`: OpenAI, xAI Grok, Anthropic, Gemini, local OpenAI-compatible) are implemented but
+optional. Keys are supplied by the user or operator at runtime, are sent only in headers, and the agent works without
+any of them.

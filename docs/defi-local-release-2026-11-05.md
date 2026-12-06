@@ -18,23 +18,23 @@ This release was built and tested locally before publishing its source. It does 
 
 ## Validation
 
-| Check | Result |
-| --- | --- |
-| Compiler | 359 passed |
-| Policy | 452 passed |
-| SDK | 478 passed |
-| Chain | 407 passed; 13 opt-in tests skipped |
-| DeFi contracts/execution | 22 passed on an isolated local chain |
-| Console | 338 passed |
-| Control-plane backend | 13 passed |
-| Total passing | **2,069** |
-| ESLint | Passed, zero warnings |
-| Prettier | Passed |
-| Production build | Passed |
-| Quickstart commands | 20 passed, 9 setup/network commands skipped |
-| Clean external SDK package install/consumer/CLI | Passed (`pack smoke OK`) |
-| Runtime dependency audit | Zero advisories |
-| Full development dependency audit | Three related high findings in Hardhat/Zod 3; documented below |
+| Check                                           | Result                                                         |
+| ----------------------------------------------- | -------------------------------------------------------------- |
+| Compiler                                        | 359 passed                                                     |
+| Policy                                          | 452 passed                                                     |
+| SDK                                             | 478 passed                                                     |
+| Chain                                           | 407 passed; 13 opt-in tests skipped                            |
+| DeFi contracts/execution                        | 22 passed on an isolated local chain                           |
+| Console                                         | 338 passed                                                     |
+| Control-plane backend                           | 13 passed                                                      |
+| Total passing                                   | **2,069**                                                      |
+| ESLint                                          | Passed, zero warnings                                          |
+| Prettier                                        | Passed                                                         |
+| Production build                                | Passed                                                         |
+| Quickstart commands                             | 20 passed, 9 setup/network commands skipped                    |
+| Clean external SDK package install/consumer/CLI | Passed (`pack smoke OK`)                                       |
+| Runtime dependency audit                        | Zero advisories                                                |
+| Full development dependency audit               | Three related high findings in Hardhat/Zod 3; documented below |
 
 The full existing regression suite passed; after final review, the changed DeFi and console suites were run again. Tests include lost-response recovery, explicit rejection, uncertain claims, exact/reset allowances, adverse market movement, vault donation/rounding changes, fee overrides, stale quotes, on-chain deployment mismatch/deadline/gas-price enforcement, replay, storage failure, archive integrity, deduplication and settled-record removal. A reproduced wallet account-change race was fixed so that late balance reads cannot repopulate a disconnected account's positions; a completed transaction also clears its approval before an optional balance refresh.
 

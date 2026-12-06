@@ -1,0 +1,77 @@
+# Strategy Marketplace and SEAM Agent
+
+## Strategy Marketplace (`@seam/strategies`, API `/v1/strategies`, `/v1/activations`)
+
+| Capability                 | How it works                                                                                                                                                                      |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create, save privately     | `POST /v1/strategies` (signed in). New strategies are private drafts; other users get 404.                                                                                        |
+| Versions                   | Each version is immutable and pinned by `graphDigest` (sha256 of the canonical graph). Edits add a version.                                                                       |
+| Review                     | `@seam/intents` structural validation plus malicious-pattern checks (below). A `block` finding stops publishing and activation. The risk score lists its components.              |
+| Publish / share / discover | `publish` (public or unlisted) works only on a reviewed version. `GET /v1/strategies` lists public listings, ranked transparently.                                                |
+| Backtest                   | `POST …/backtests` runs on the **server** from the graph and a registered dataset (immutable id + digest). Creators cannot upload results. The same inputs give the same result.  |
+| Paper trading              | Forward-only: bars come from a named trusted feed (the worker), only after the session started, strictly ascending. Labeled `paper`.                                              |
+| Live record                | Only executions that a receipt verifier confirms (finalized, successful, by the activating account, running the pinned digest). Until a verifier is wired, live recording is off. |
+| Customize                  | `fork` copies a visible version into a private strategy with `forkedFrom` lineage. The copy is reviewed again.                                                                    |
+| Activate                   | Per user, pinned to one version, risk level acknowledged, user limits only tighter than the strategy's own protection, expiry 1 h–90 d, revocable. Default `explicit-approval`.   |
+| No automatic copying       | A creator's newer version shows up as `newerVersion` in the activation status and is never applied. There is no pooled management.                                                |
+| Reporting and moderation   | Three distinct reporters hide a listing pending review. Only configured moderators can restore or remove it, with a note, in an append-only log. Creators can't report their own. |
+
+Track records are three separate arrays (`backtests`, paper sessions, `live`) and are never combined into one
+number.
+
+**Ranking** (`rankListings`) = safety 35 % (1 − risk score) + evidence 30 % (verified live executions, paper
+sessions, SEAM-run backtests) + drawdown control 20 % + freshness 15 %, minus 10 points per open report (capped at
+30). Returns are deliberately not an input. Each component is returned with its basis. Other sorts: newest,
+lowest drawdown, most verified.
+
+**Malicious-strategy checks.** These block publishing:
+
+- hardcoded EVM or SS58 addresses in params;
+- `recipient`, `spender`, `calldata`, `to`, `approve` and similar params;
+- `max`, `unlimited` or ≥ 2^128 amounts;
+- spending not behind a protection node on every path;
+- unsupported protocols, cycles and unreachable nodes;
+- text asking for seed phrases or keys;
+- guaranteed or risk-free claims;
+- prompt-injection phrases.
+
+These warn: external links, automation without approval, slippage above 1 %, and no loss limit.
+
+**Backtestable subset.**
+
+- Triggers: interval, price, volatility.
+- Conditions: gt, lt, pct-change, balance, time-window.
+- Actions: buy, sell, rebalance, notify.
+
+Other node kinds make a strategy "not backtestable", with the reason; they are not silently skipped. Signals fill at
+the next bar's open (no look-ahead; a test checks that changing a later bar doesn't change earlier decisions).
+
+**Not built:** creator subscriptions or licensing (needs legal review, so `creatorFee` is fixed to `none`), pooled
+management and automatic copy-trading. Persistence is an in-memory store with an optional JSON snapshot file
+(`SEAM_STRATEGIES_FILE`) until the Postgres decision.
+
+## SEAM Agent (`@seam/agent`)
+
+Questions are answered by **deterministic tools**:
+
+- portfolio today, capital allocation;
+- interest paid and received, position risk;
+- what-if stress, borrowing comparison;
+- yield risks, asset moves;
+- drafting a recurring buy, preparing a loan repayment.
+
+All figures come from injected data, and missing data is reported as missing.
+
+- **Non-AI fallback:** a regex router covers every example query from the master prompt. No paid model is needed.
+- **Optional LLM routing:** OpenAI, xAI Grok and local OpenAI-compatible servers (Ollama, LM Studio, vLLM),
+  Anthropic and Gemini, with user-supplied keys in headers only. The model receives **only the question and the tool
+  catalog**, never portfolio data, token metadata or other external content, so injected text in that data cannot
+  reach it. It returns `{tool, args}` JSON, validated strictly. Unknown tools, extra keys, forbidden keys (mode,
+  limits, permissions, recipient, calldata …), bad args or provider errors fall back to the deterministic router.
+- **Modes:** read-only (default), planning, explicit-approval, bounded-automation. The session's mode is set by the
+  user, never by the model. Drafting needs planning. Preparing a repayment needs explicit-approval and returns
+  **unsigned** exact-amount approve + repay steps for the user's own loan only. The agent never signs.
+- **Audit:** each question records the router used, the tool, the mode and the outcome.
+
+Not built yet: an agent HTTP route, conversation memory and preferences, and a news source (the agent says it has
+none rather than guessing why an asset moved).

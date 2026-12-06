@@ -53,14 +53,14 @@ Images for slides and the README: [architecture.png](img/architecture.png), [arc
 
 **In plain words.** A Manifest (written by hand, by the SDK, or in the console's Manifest Builder) is compiled against runtime facts read from the live node or a snapshot. The compiler builds exact calls from the chain's own metadata and picks a plan mode: `atomic_verified`, `atomic_unverified` (opt-in only), `sequential` (the default), or `unavailable`. The plan has a deterministic `planDigest`. Preflight estimates fees, checks the signer's asset balance against the asset's `minBalance` for `assets.transfer`, and reports a pre-sign dry run, which is `unknown` before there is a signature (V3 supports `system_dryRun` on the signed bytes, which the gate uses). The policy gate then runs fail-closed right before the wallet, and `createApproval` binds plan, policy, preflight and signing envelope into one `approvalHash`. The user's wallet signs (the console uses the polkadot.js extension; SEAM never holds keys), one transaction per step with nonce `n + i`. Before each send, `checkBeforeSubmit` decodes the signed bytes and compares their call bytes with the plan's encoded calls and, when the Manifest and live facts are provided, recompiles the Manifest to verify the plan bytes (see [policy coverage](policy-coverage.md#plan-bytes-gate-and-live-mode)), re-checks the runtime lock (`lockBasis` `raw`, or `layout_hash` when only the raw metadata hash drifted and the layout is unchanged), checks the signed dry run (required when the policy sets `requireSignedDryRun`), checks mortality and nonce when the caller passes the envelope, enforces single use and stops a sequential run unless every earlier step is finalized and verified. The receipt records what the chain shows; `seam verify` and the independent scripts behind `evidence/` re-check it. A Revive contract deploy done as a setup script (as at #102843) stays an **unchecked setup step** outside policy; the compiler's `revive.instantiate_with_code` kind is policy-checked (code-hash allow-list), but no deploy through policy has been run on V3.
 
-| Stage | Package |
-| --- | --- |
-| Manifest | `packages/sdk` (`parseManifest`) |
-| Discovery, fingerprint, preflight (incl. balance/`minBalance`), signing requests, signed-extrinsic decoding, submit and track | `packages/chain` |
-| Compile and plan modes | `packages/compiler` |
-| Policy, approval, runtime lock, submit gate | `packages/policy` |
-| Receipt, explanations, `seam` CLI | `packages/sdk` |
-| LIVE V3 signing, recorded and offline modes | `packages/console` |
+| Stage                                                                                                                         | Package                          |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Manifest                                                                                                                      | `packages/sdk` (`parseManifest`) |
+| Discovery, fingerprint, preflight (incl. balance/`minBalance`), signing requests, signed-extrinsic decoding, submit and track | `packages/chain`                 |
+| Compile and plan modes                                                                                                        | `packages/compiler`              |
+| Policy, approval, runtime lock, submit gate                                                                                   | `packages/policy`                |
+| Receipt, explanations, `seam` CLI                                                                                             | `packages/sdk`                   |
+| LIVE V3 signing, recorded and offline modes                                                                                   | `packages/console`               |
 
 ## Per-step submit gate
 
