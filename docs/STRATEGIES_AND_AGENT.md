@@ -58,6 +58,7 @@ Questions are answered by **deterministic tools**:
 - interest paid and received, position risk;
 - what-if stress, borrowing comparison;
 - yield risks, asset moves;
+- refinancing comparison for a credit loan;
 - drafting a recurring buy, preparing a loan repayment.
 
 All figures come from injected data, and missing data is reported as missing.
@@ -70,13 +71,38 @@ All figures come from injected data, and missing data is reported as missing.
   limits, permissions, recipient, calldata …), bad args or provider errors fall back to the deterministic router.
 - **Modes:** read-only (default), planning, explicit-approval, bounded-automation. The session's mode is set by the
   user, never by the model. Drafting needs planning. Preparing a repayment needs explicit-approval and returns
-  **unsigned** exact-amount approve + repay steps for the user's own loan only. The agent never signs.
+  **unsigned** exact-amount approve + repay steps for the user's own loan only. The agent never signs. Below
+  explicit-approval, wallet steps are stripped from every answer, whatever the tool.
 - **Audit:** each question records the router used, the tool, the mode and the outcome.
 
 **HTTP:** `POST /v1/agent/ask` `{question, mode?}` (signed in). It answers from the caller's own V3 portfolio and SEAM
 credit loans; the Revive address is derived from the signed-in key. `bounded-automation` is refused over HTTP.
 Asset symbols come only from the operator map `SEAM_ASSET_SYMBOLS`, never from on-chain metadata. Checked live on
 V3 (read-only): portfolio total, a DUCAT −20 % stress and loan look-ups.
+
+### Refinancing a credit loan (`compare_refinancing`, `GET /v1/credit/loans/:id/refinance`)
+
+SEAM loans carry **fixed interest that is due in full even on early repayment**, so refinancing never reduces the
+old loan's cost. It can only buy a **later maturity**: accept an open offer now, use its principal to repay the old loan
+in full, and owe the new principal + interest at the new maturity. `compareCreditRefinancing` (in `@seam/credit`)
+therefore prices the extension:
+
+- **Extension** = (now + offer duration) − old maturity. An offer that does not extend it is not possible.
+- **Extension APR** = new interest ÷ new principal, annualised over the extension only. Options are ranked by it.
+- **Cash:** shortfall = outstanding − new principal (own funds needed) or surplus kept.
+- **Collateral:** the offer's collateral must be in the wallet **up front**, because the old collateral is released
+  only after the old loan is repaid.
+- **Feasibility:** same principal token, offer not expired, not the user's own offer, enough balances, and an optional
+  user APR limit. If balances can't be read, options are marked feasible, but none is recommended.
+- **Not atomic:** two transactions (approve collateral + `take(offer)`, then approve exact outstanding +
+  `repay(old, outstanding)`). If the second fails, the user holds both loans until they repay. A claimable
+  default is flagged first.
+
+Tests: the Anvil run executes the four returned steps on both the Yul and reference contracts and reconciles balances.
+Agent planning mode shows the comparison, explicit-approval adds the unsigned steps, and the API route reads from the
+chain. Checked read-only on V3 on 2026-12-07: the 3 loans on the contract are all closed, so there is nothing live to
+refinance. A live demo would need about 46 tPOT of storage deposits (request + offer) and was skipped to stay under
+the spend cap.
 
 Not built yet: conversation memory and preferences, and a news source (the agent says it has none rather than
 guessing why an asset moved).

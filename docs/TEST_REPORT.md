@@ -20,19 +20,19 @@ Baseline on `main` before SEAM 2.0 work: 2,129 passed, 13 skipped.
 
 ## New suites
 
-| Package                   | Tests               | Notes                                                                                                                                                   |
-| ------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@seam/finance`           | 35                  | exact bigint decimals, half-even rounding, credit, yield, IL, refinance, fees, portfolio                                                                |
-| `@seam/market-data`       | 25                  | provider adapters with mocked HTTP, resilience, aggregator, indicators                                                                                  |
-| `@seam/intents`           | 37                  | schema, plan binding, spend ledger, engine states, strategies, backtest, agent guard                                                                    |
-| `@seam/identity`          | 5                   | real sr25519 and ethereum keys, replay, domain/chain binding, sessions                                                                                  |
-| `@seam/notifications`     | 5                   | rules, cooldown, dedup, quiet hours, outbox retries                                                                                                     |
-| `@seam/protocol-adapters` | 8 (+2 live, opt-in) | registry promotion gates, kill switch, audit chain, bridge states                                                                                       |
-| `@seam/worker`            | 10                  | durable queue (dedup, leases, fencing, backoff, dead-letter, restart), file ledger, slot scheduler, crash-after-submit never double-spends, kill switch |
-| `@seam/credit`            | 37                  | Yul contract and Solidity reference run through the same suite on Anvil: lifecycles, adversarial tokens, reentrancy, overflow bounds, deployment pin    |
-| `@seam/strategies`        | 22                  | interpreter (no look-ahead), malicious-strategy review, SEAM-run backtests, forward-only paper, verified live, activation, moderation, ranking          |
-| `@seam/agent`             | 27                  | deterministic router for every example query, tool figures, modes, unsigned repayment, LLM output rejection, provider request shapes                    |
-| `@seam/api`               | 12 (was 7)          | real HTTP server: wallet sign-in, replay, CSRF, body limits, per-user intents, calculators, prices, rate limits                                         |
+| Package                   | Tests               | Notes                                                                                                                                                                                                             |
+| ------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@seam/finance`           | 35                  | exact bigint decimals, half-even rounding, credit, yield, IL, refinance, fees, portfolio                                                                                                                          |
+| `@seam/market-data`       | 25                  | provider adapters with mocked HTTP, resilience, aggregator, indicators                                                                                                                                            |
+| `@seam/intents`           | 37                  | schema, plan binding, spend ledger, engine states, strategies, backtest, agent guard                                                                                                                              |
+| `@seam/identity`          | 5                   | real sr25519 and ethereum keys, replay, domain/chain binding, sessions                                                                                                                                            |
+| `@seam/notifications`     | 5                   | rules, cooldown, dedup, quiet hours, outbox retries                                                                                                                                                               |
+| `@seam/protocol-adapters` | 8 (+2 live, opt-in) | registry promotion gates, kill switch, audit chain, bridge states                                                                                                                                                 |
+| `@seam/worker`            | 18                  | durable queue (dedup, leases, fencing, backoff, dead-letter, restart), file ledger, slot scheduler, crash-after-submit never double-spends, kill switch, paper price feed (bars, jump hold, no backfill, restart) |
+| `@seam/credit`            | 42                  | Yul contract and Solidity reference run through the same suite on Anvil: lifecycles, adversarial tokens, reentrancy, overflow bounds, deployment pin, refinance steps executed                                    |
+| `@seam/strategies`        | 22                  | interpreter (no look-ahead), malicious-strategy review, SEAM-run backtests, forward-only paper, verified live, activation, moderation, ranking                                                                    |
+| `@seam/agent`             | 31                  | deterministic router for every example query, tool figures, modes, unsigned repayment, refinancing, LLM output rejection, provider request shapes                                                                 |
+| `@seam/api`               | 13 (was 7)          | real HTTP server: wallet sign-in, replay, CSRF, body limits, per-user intents, calculators, prices, rate limits, credit refinance                                                                                 |
 
 ## Live tests (opt-in)
 

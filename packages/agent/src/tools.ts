@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 import { formatUnits, parseUnits } from "@seam/finance";
-import { creditCalldata, type LoanView } from "@seam/credit";
+import { compareCreditRefinancing, creditCalldata, type LoanView } from "@seam/credit";
 import {
   validateStrategy,
   type StrategyGraph,
@@ -44,6 +44,8 @@ export interface AgentData {
   /** Open credit offers and requests on the market. */
   creditMarket?: () => Promise<LoanView[]>;
   account?: { evmAddress?: `0x${string}` };
+  /** The user's balance of an ERC-20 / assets-precompile token (base units). */
+  tokenBalance?: (token: `0x${string}`) => Promise<bigint>;
   credit?: {
     contract: `0x${string}`;
     tokenSymbols?: Record<string, string>;
@@ -406,6 +408,69 @@ export const TOOLS = [
         warnings: ["Draft only: nothing is scheduled or signed until you activate it."],
         draftStrategy: g,
         requiresUserApproval: true,
+      };
+    },
+  }),
+  tool({
+    name: "compare_refinancing",
+    description:
+      "Compare refinancing a SEAM credit loan with open offers: what a later maturity costs, cash and collateral needed, unsigned steps.",
+    args: z.object({ loanId: z.number().int().min(1) }).strict(),
+    minMode: "planning",
+    async run(a, d) {
+      if (!d.loans || !d.creditMarket || !d.account?.evmAddress || !d.credit)
+        return none("Refinancing", "Credit loan data");
+      const me = d.account.evmAddress;
+      const l = (await d.loans()).find((x) => x.id === BigInt(a.loanId));
+      if (!l || lower(l.borrower) !== lower(me) || l.state !== "active")
+        return {
+          title: "Refinancing",
+          lines: [`Loan ${a.loanId} is not an active loan of yours as borrower.`],
+          warnings: [],
+          requiresUserApproval: false,
+        };
+      const offers = (await d.creditMarket()).filter((o) => o.kind === "offer");
+      let balances: { principal?: bigint; collateral?: Record<string, bigint> } | undefined;
+      if (d.tokenBalance) {
+        balances = { principal: await d.tokenBalance(l.principalToken), collateral: {} };
+        for (const t of new Set(offers.map((o) => lower(o.collateralToken))))
+          balances.collateral![t] = await d.tokenBalance(t as `0x${string}`);
+      }
+      const nowSec = BigInt(Math.floor((d.now?.() ?? Date.now()) / 1000));
+      const r = compareCreditRefinancing({
+        loan: l,
+        borrower: me,
+        offers,
+        creditContract: d.credit.contract,
+        nowSec,
+        ...(balances ? { balances } : {}),
+      });
+      const dec = tokenDec(d, l.principalToken);
+      const s = tokenSym(d, l.principalToken);
+      const days = (x: bigint) => (Number(x) / 86_400).toFixed(1);
+      const lines = [
+        `Loan ${l.id}: ${formatUnits(l.outstanding, dec)} ${s} outstanding${l.secondsToMaturity !== null ? `, due in ${days(l.secondsToMaturity)} days` : ""}.`,
+        ...r.options
+          .slice(0, 5)
+          .map(
+            (o) =>
+              `Offer ${o.offerId}: ${o.feasible ? "possible" : "not possible"}. ${formatUnits(o.newPrincipal, dec)} ${s} + ${formatUnits(o.newInterest, dec)} interest, ` +
+              `${o.extensionSeconds > 0n ? `${days(o.extensionSeconds)} more days` : "no extra time"}` +
+              `${o.extensionAprBps !== null ? ` at ${pct(Number(o.extensionAprBps))} APR for the extra time` : ""}` +
+              `${o.cashShortfall > 0n ? `; add ${formatUnits(o.cashShortfall, dec)} ${s} of your own` : ""}` +
+              `; post ${formatUnits(o.collateralNeeded, tokenDec(d, o.collateralToken))} ${tokenSym(d, o.collateralToken)} collateral` +
+              `${o.reasons.length ? ` (${o.reasons.join("; ")})` : ""}.`,
+          ),
+      ];
+      if (!r.options.length) lines.push("There are no open credit offers to refinance with.");
+      const best = r.options.find((o) => o.recommend);
+      return {
+        title: `Refinancing loan ${l.id}`,
+        lines,
+        warnings: r.notes,
+        data: r,
+        ...(best?.steps ? { unsignedSteps: best.steps } : {}),
+        requiresUserApproval: Boolean(best?.steps),
       };
     },
   }),

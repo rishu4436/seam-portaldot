@@ -27,6 +27,7 @@ import {
   decodeCreditCall,
   decodeCreditEvent,
   interestForApr,
+  compareCreditRefinancing,
   type LoanTerms,
 } from "../src/index.js";
 import { startAnvil } from "./anvil.js";
@@ -426,6 +427,49 @@ for (const impl of ["SeamP2PCredit", "SeamP2PCreditReference"] as const) {
       expect(await pub.readContract({ address: rt, abi, functionName: "reentered" })).toBe(true);
       expect((await reader().loan(1n, await now())).state).toBe("cancelled");
       expect(await bal(rt, credit)).toBe(10n ** 18n);
+    });
+
+    it("refinance plan executes as compared: new offer funds full repayment, old collateral returns", async () => {
+      const B = accounts[BORROWER]!;
+      const { t, id } = await activeLoan({ duration: 7n * 86400n });
+      await warp(86400);
+      // OTHER offers a longer loan large enough to repay principal + interest
+      const offer = await terms({
+        principal: t.principal + t.interest + 5n,
+        interest: interestForApr(t.principal, 900n, 60n * 86400n),
+        duration: 60n * 86400n,
+        collateral: parseUnits("1.2", 18),
+      });
+      await approve(OTHER, USD, offer.principal);
+      await send(OTHER, credit, creditCalldata.openOffer(offer, await now()));
+      const offerId = await reader().loanCount();
+      const nowS = await now();
+      const cmp = compareCreditRefinancing({
+        loan: await reader().loan(id, nowS),
+        borrower: B,
+        offers: [await reader().loan(offerId, nowS)],
+        creditContract: credit,
+        nowSec: nowS,
+        balances: {
+          principal: await bal(USD, B),
+          collateral: { [ETH.toLowerCase()]: await bal(ETH, B) },
+        },
+      });
+      expect(cmp.best).toBe(offerId);
+      const opt = cmp.options[0]!;
+      expect(opt.cashShortfall).toBe(0n);
+      expect(opt.cashSurplus).toBe(5n);
+      expect(opt.extensionSeconds).toBe(60n * 86400n - 6n * 86400n);
+      const usd0 = await bal(USD, B);
+      const eth0 = await bal(ETH, B);
+      for (const st of opt.steps!) await send(BORROWER, st.to, st.data);
+      expect((await reader().loan(id, await now())).state).toBe("repaid");
+      const nl = await reader().loan(offerId, await now());
+      expect(nl.state).toBe("active");
+      expect(nl.borrower).toBe(getAddress(B));
+      // net effect: +new principal - old outstanding in USD; -new collateral + old collateral in ETH
+      expect((await bal(USD, B)) - usd0).toBe(offer.principal - (t.principal + t.interest));
+      expect((await bal(ETH, B)) - eth0).toBe(t.collateral - offer.collateral);
     });
 
     it("refuses deployment on a chain other than local or Portaldot V3 testnet", async () => {

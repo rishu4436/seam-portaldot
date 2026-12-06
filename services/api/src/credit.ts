@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   CREDIT_DEPLOYMENTS,
   aprBpsOf,
+  compareCreditRefinancing,
   assetPrecompileAddress,
   creditCalldata,
   creditDeploymentFor,
@@ -20,6 +21,11 @@ export interface CreditReadOptions {
   chainId: number;
   loan: (id: bigint) => Promise<LoanView>;
   loansOf: (account: `0x${string}`) => Promise<LoanView[]>;
+  /** Credit contract address (needed for refinancing steps). */
+  contract?: `0x${string}`;
+  /** Open offers and requests. */
+  market?: () => Promise<LoanView[]>;
+  tokenBalance?: (token: `0x${string}`, who: `0x${string}`) => Promise<bigint>;
 }
 
 /** Storage deposit V3 reserves for `open` (measured 2026-12-07: 23.049 tPOT incl. a first-time asset account). */
@@ -119,6 +125,52 @@ export async function creditRoute(
     return { deployments: CREDIT_DEPLOYMENTS, label: "testnet, not audited" };
   if (method === "POST" && path === "/v1/credit/build")
     return { build: buildCreditOpen(await body(), nowSec()) };
+  const refi = path.match(/^\/v1\/credit\/loans\/([1-9][0-9]{0,18})\/refinance$/);
+  if (method === "GET" && refi) {
+    if (!read?.market || !read.contract)
+      throw new HttpError(503, "Credit reads are not configured.", "credit-unconfigured");
+    try {
+      const v = await read.loan(BigInt(refi[1]!));
+      if (v.state === "none") throw new HttpError(404, "Loan not found.", "not-found");
+      if (v.state !== "active" || !v.borrower)
+        throw new HttpError(
+          409,
+          `Loan is ${v.state}; only active loans can be refinanced.`,
+          "not-active",
+        );
+      const borrower = v.borrower;
+      const offers = (await read.market()).filter((o) => o.kind === "offer");
+      let balances: { principal: bigint; collateral: Record<string, bigint> } | undefined;
+      if (read.tokenBalance) {
+        balances = {
+          principal: await read.tokenBalance(v.principalToken, borrower),
+          collateral: {},
+        };
+        for (const t of new Set(offers.map((o) => o.collateralToken.toLowerCase())))
+          balances.collateral[t] = await read.tokenBalance(t as `0x${string}`, borrower);
+      }
+      return {
+        chainId: read.chainId,
+        comparison: compareCreditRefinancing({
+          loan: v,
+          borrower,
+          offers,
+          creditContract: read.contract,
+          nowSec: nowSec(),
+          ...(balances ? { balances } : {}),
+        }),
+        label: "testnet, read-only; steps are unsigned and for the borrower's wallet only",
+        unsigned: true,
+      };
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw new HttpError(
+        502,
+        "The Portaldot V3 EVM endpoint could not be read.",
+        "chain-unavailable",
+      );
+    }
+  }
   const loan = path.match(/^\/v1\/credit\/loans\/([1-9][0-9]{0,18})$/);
   const mine = path.match(/^\/v1\/credit\/accounts\/(0x[0-9a-fA-F]{40})\/loans$/);
   if (method !== "GET" || (!loan && !mine)) return undefined;

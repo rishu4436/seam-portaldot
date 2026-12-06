@@ -36,6 +36,9 @@ const loan = (o: Partial<LoanView>): LoanView => ({
   maturity: BigInt(NOW + 3600),
   claimableAt: BigInt(NOW + 4201),
   secondsToMaturity: 3600n,
+  duration: 7n * 86400n,
+  gracePeriod: 600n,
+  openUntil: BigInt(NOW + 86400),
   riskNotes: [],
   ...o,
 });
@@ -107,6 +110,8 @@ describe("deterministic router (no paid model needed)", () => {
       { buySymbol: "DUCAT", amount: "5", everySeconds: 86400, totalCap: "50" },
     ],
     ["Prepare a repayment for loan 3", "prepare_repayment", { loanId: 3 }],
+    ["Should I refinance loan 2?", "compare_refinancing", { loanId: 2 }],
+    ["can loan #5 be refinanced", "compare_refinancing", { loanId: 5 }],
   ])("%s", (q, tool, args) => {
     expect(deterministicRoute(q)).toEqual({ tool, args });
   });
@@ -191,6 +196,66 @@ describe("modes and transaction preparation", () => {
     expect((await a.ask("prepare a repayment for loan 3")).unsignedSteps).toBeUndefined(); // I'm the lender
     expect((await a.ask("prepare a repayment for loan 4")).lines[0]).toMatch(/repaid/);
     expect((await a.ask("repay loan 1 5000")).unsignedSteps).toBeUndefined();
+  });
+});
+
+describe("refinancing", () => {
+  const rich: AgentData = {
+    ...data,
+    now: () => NOW * 1000,
+    creditMarket: async () => [
+      // 7 lends enough to repay 1025 in full and extends 7d - 1h
+      loan({
+        id: 7n,
+        kind: "offer",
+        state: "open",
+        phase: "open",
+        borrower: null,
+        principal: 1030n,
+        interest: 20n,
+      }),
+      // 8 is short by 25: needs own SEAMT
+      loan({
+        id: 8n,
+        kind: "offer",
+        state: "open",
+        phase: "open",
+        borrower: null,
+        principal: 1000n,
+        interest: 5n,
+      }),
+    ],
+    tokenBalance: async (t) => (t.toLowerCase() === P ? 100n : 2000n),
+  };
+  it("compares offers, recommends the cheapest feasible extension and hides steps below explicit-approval", async () => {
+    const plan = await new SeamAgent({ data: rich, mode: "planning" }).ask("refinance loan 1");
+    expect(plan.tool).toBe("compare_refinancing");
+    expect(plan.lines[0]).toMatch(/^Loan 1: 1025 SEAMT outstanding, due in 0.0 days\./);
+    expect(plan.lines[1]).toMatch(/^Offer 8: possible\. .*add 25 SEAMT of your own/);
+    expect(plan.lines[2]).toMatch(/^Offer 7: possible\./);
+    expect(plan.unsignedSteps).toBeUndefined();
+    expect(plan.requiresUserApproval).toBe(false);
+    expect(plan.notes.join(" ")).toMatch(/Wallet steps are hidden/);
+    expect(plan.warnings[0]).toMatch(/Old interest is fixed/);
+    const ex = await new SeamAgent({ data: rich, mode: "explicit-approval" }).ask(
+      "refinance loan 1",
+    );
+    expect(ex.unsignedSteps!.map((x) => x.what)[1]).toBe("accept offer 8");
+    expect(ex.unsignedSteps).toHaveLength(4);
+    expect(ex.requiresUserApproval).toBe(true);
+  });
+  it("read-only blocks; refuses loans that are not the user's; reports missing balances", async () => {
+    expect((await new SeamAgent({ data: rich }).ask("refinance loan 1")).blocked).toMatch(
+      /planning/,
+    );
+    const p = new SeamAgent({ data: rich, mode: "planning" });
+    expect((await p.ask("refinance loan 3")).lines[0]).toMatch(/not an active loan of yours/);
+    const noBal = await new SeamAgent({
+      data: { ...rich, tokenBalance: undefined },
+      mode: "explicit-approval",
+    }).ask("refinance loan 1");
+    expect(noBal.unsignedSteps).toBeUndefined();
+    expect(noBal.lines[1]).toMatch(/balance unknown/);
   });
 });
 

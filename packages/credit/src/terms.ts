@@ -182,6 +182,9 @@ export interface LoanView {
   maturity: bigint | null;
   claimableAt: bigint | null;
   secondsToMaturity: bigint | null;
+  duration: bigint;
+  gracePeriod: bigint;
+  openUntil: bigint;
   /** Always present: P2P loans here have no oracle and no price-based liquidation. */
   riskNotes: string[];
 }
@@ -224,6 +227,9 @@ export function loanView(id: bigint, raw: RawLoan, nowSec: bigint): LoanView {
     maturity,
     claimableAt,
     secondsToMaturity: active && maturity !== null ? maturity - nowSec : null,
+    duration: raw.duration,
+    gracePeriod: raw.gracePeriod,
+    openUntil: raw.openUntil,
     riskNotes: [
       "No oracle and no price-based liquidation: if collateral falls below the debt, the lender still only receives the collateral at default.",
       "If the borrower does not repay in full by maturity + grace, the lender may claim all collateral; partial repayments are not refunded.",
