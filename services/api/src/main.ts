@@ -3,7 +3,10 @@ import { AssetRegistry, providersFromEnv, type FetchLike } from "@seam/market-da
 import { createJsonRpcTransport } from "@seam/chain";
 import { readV3Portfolio } from "@seam/protocol-adapters";
 import { createPublicClient, http } from "viem";
-import { CreditReader, creditDeploymentFor } from "@seam/credit";
+import { CreditReader, assetPrecompileAddress, creditDeploymentFor } from "@seam/credit";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { StrategyMarketplace, type MarketplaceOptions } from "@seam/strategies";
+import { portfolioSnapshotFromV3, providerFromEnv } from "./agent.js";
 import { createApi } from "./server.js";
 
 const env = process.env;
@@ -33,7 +36,94 @@ const creditReader =
         creditDeployment.credit,
       );
 const nowSec = () => BigInt(Math.floor(Date.now() / 1000));
+
+// Strategy marketplace: in memory, optionally persisted to a JSON snapshot. Live records stay disabled until a
+// receipt verifier is wired (fail closed); paper bars come only from the named worker feed.
+const marketOptions: MarketplaceOptions = {
+  validation: {
+    supportedProtocols: ["portaldot-native-dex"],
+    maxSpendCeiling: 10n ** 24n,
+    minCooldownSeconds: 300,
+  },
+  moderators: (env.SEAM_MODERATORS ?? "").split(",").filter(Boolean),
+  paperFeeds: ["seam-worker"],
+};
+const marketFile = env.SEAM_STRATEGIES_FILE;
+const strategies =
+  marketFile && existsSync(marketFile)
+    ? StrategyMarketplace.restore(marketOptions, JSON.parse(readFileSync(marketFile, "utf8")))
+    : new StrategyMarketplace(marketOptions);
+if (marketFile) {
+  let last = "";
+  const persist = () => {
+    const json = JSON.stringify(strategies.snapshot());
+    if (json === last) return;
+    writeFileSync(`${marketFile}.tmp`, json, { mode: 0o600 });
+    renameSync(`${marketFile}.tmp`, marketFile);
+    last = json;
+  };
+  setInterval(persist, 15_000).unref();
+  process.on("SIGTERM", () => {
+    persist();
+    process.exit(0);
+  });
+}
+const assetSymbols: Record<string, string> = Object.fromEntries(
+  (env.SEAM_ASSET_SYMBOLS ?? "8801000:DUCAT,806707:SEAMT,806708:SEAMC")
+    .split(",")
+    .map((x) => x.split(":") as [string, string])
+    .filter(([id, sym]) => /^\d+$/.test(id) && /^[A-Za-z0-9._-]{1,16}$/.test(sym ?? "")),
+);
+const v3Rpc = () =>
+  createJsonRpcTransport(env.SEAM_V3_RPC_URL ?? "https://test-node-v3.portaldot.dev", {
+    timeoutMs: 20_000,
+  });
 const { server } = createApi({
+  agent:
+    env.SEAM_AGENT === "0"
+      ? undefined
+      : {
+          provider: providerFromEnv(env),
+          dataFor: ({ ss58, h160 }) => ({
+            portfolio: async () =>
+              portfolioSnapshotFromV3(
+                await readV3Portfolio(v3Rpc(), ss58),
+                assetSymbols,
+                Math.floor(Date.now() / 1000),
+              ),
+            ...(creditReader && creditDeployment
+              ? {
+                  loans: () => creditReader.loansOf(h160, nowSec(), 200n),
+                  creditMarket: async () => {
+                    const n = await creditReader.loanCount();
+                    const out = [];
+                    for (let id = n; id >= 1n && n - id < 100n; id--) {
+                      const v = await creditReader.loan(id, nowSec());
+                      if (v.state === "open") out.push(v);
+                    }
+                    return out;
+                  },
+                  credit: {
+                    contract: creditDeployment.credit,
+                    tokenSymbols: Object.fromEntries(
+                      creditDeployment.assets.map((a) => [
+                        assetPrecompileAddress(a.assetId).toLowerCase(),
+                        assetSymbols[String(a.assetId)] ?? `ASSET${a.assetId}`,
+                      ]),
+                    ),
+                    tokenDecimals: Object.fromEntries(
+                      creditDeployment.assets.map((a) => [
+                        assetPrecompileAddress(a.assetId).toLowerCase(),
+                        a.decimals,
+                      ]),
+                    ),
+                  },
+                }
+              : {}),
+            account: { evmAddress: h160 },
+            strategyValidation: marketOptions.validation,
+          }),
+        },
   domain: env.SEAM_API_DOMAIN!,
   origin: env.SEAM_API_ORIGIN!,
   chainId: env.SEAM_CHAIN_ID ?? "polkadot:d4f9acbcf7f52388d8b095abe3c198d1",
@@ -41,6 +131,7 @@ const { server } = createApi({
   providers,
   missingProviderKeys: missingKeys,
   secureCookies: env.SEAM_INSECURE_COOKIES !== "1",
+  strategies,
   credit: creditReader && {
     chainId: creditChainId,
     loan: (id) => creditReader.loan(id, nowSec()),

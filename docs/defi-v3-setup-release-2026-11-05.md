@@ -16,21 +16,21 @@ This release removes the three related development dependency findings and prepa
 
 The accompanying [V3 VM proof](defi-v3-simulation-2026-11-05.json) records exact source/compiler and input hashes. The read-only harness created the exact market, swapped 100 sUSD, deposited 100 sUSD, then fully redeemed its shares on V3's actual VM. Storage override support was separately checked. No state was committed, wallet signature requested, or user funds spent by this simulation.
 
-| Check | Result |
-| --- | --- |
-| Compiler | 359 passed |
-| Policy | 452 passed |
-| SDK | 478 passed |
-| Native chain | 407 passed; 13 existing opt-in skips |
-| DeFi contracts/execution | 29 passed |
-| Console | 340 passed |
-| Control plane | 13 passed |
-| Unique passing tests | **2,078** |
-| ESLint | Zero warnings |
-| Formatting and production build | Passed |
-| Quickstart | 20 passed; 9 setup/network commands skipped |
-| External package/consumer/CLI smoke | Passed |
-| Full npm audit | Zero findings |
+| Check                               | Result                                      |
+| ----------------------------------- | ------------------------------------------- |
+| Compiler                            | 359 passed                                  |
+| Policy                              | 452 passed                                  |
+| SDK                                 | 478 passed                                  |
+| Native chain                        | 407 passed; 13 existing opt-in skips        |
+| DeFi contracts/execution            | 29 passed                                   |
+| Console                             | 340 passed                                  |
+| Control plane                       | 13 passed                                   |
+| Unique passing tests                | **2,078**                                   |
+| ESLint                              | Zero warnings                               |
+| Formatting and production build     | Passed                                      |
+| Quickstart                          | 20 passed; 9 setup/network commands skipped |
+| External package/consumer/CLI smoke | Passed                                      |
+| Full npm audit                      | Zero findings                               |
 
 The first full console run hit a five-second deadline in one unchanged real-metadata integration case. All seven assertions/cases in that file passed on isolated recheck. That single expensive case now has a 20-second test deadline, with all assertions retained; the full console suite passed afterward. The affected DeFi and wallet UI checks were rerun after the final wallet-cost changes. CI also now runs the full npm advisory check.
 

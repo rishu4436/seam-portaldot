@@ -14,6 +14,11 @@ Everything here runs on the **Portaldot V3 testnet** with test tokens (tPOT). No
   chains, stale quotes, insufficient balances and unsupported calls.
 - **Orders (worker):** limit, stop-loss, take-profit, trailing stop, OCO, recurring and TWAP orders run by a keeper.
   Alerts only notify. No order is guaranteed to fill.
+- **P2P credit (testnet, test assets):** borrow against collateral or lend with fixed terms through the SEAM credit
+  contract. `POST /v1/credit/build` returns the exact unsigned steps. There is no price liquidation: if a loan is not
+  repaid in full by maturity + grace, the lender can claim all the collateral.
+- **Strategies (API):** create private strategies, backtest them on SEAM-held datasets, publish, fork, report and
+  activate a pinned version with your own tighter limits. Backtest, paper and live records are shown separately.
 
 ## Signing in
 
@@ -27,4 +32,4 @@ price as zero. "Verified" means the finalized chain state matched the approved p
 
 ## Not available yet
 
-Lending, P2P credit, perpetuals, RWA, bridging and a hosted SEAM 2.0 web app.
+Pooled lending, perpetuals, RWA, bridging, an agent chat endpoint and a hosted SEAM 2.0 web app.

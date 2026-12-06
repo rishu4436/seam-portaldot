@@ -3,14 +3,16 @@
 All provider keys are **server-side only** (never shipped to the browser, never committed; the repo is public).
 `providersFromEnv` in `@seam/market-data` builds whatever is configured and reports missing variables by name only.
 
-| Env var                               | Used by                                     | Unlocks                                                             | Notes                                                                                   |
-| ------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `COINGECKO_API_KEY`                   | `@seam/market-data` `CoinGeckoProvider`     | prices, market cap, volume, 24 h change, OHLC                       | Sent only as `x-cg-pro-api-key` or `x-cg-demo-api-key` header                           |
-| `COINGECKO_PLAN`                      | same                                        | `pro` uses `pro-api.coingecko.com`; anything else uses the Demo API | Rate limits default to plan-appropriate token buckets                                   |
-| `COINMARKETCAP_API_KEY`               | `@seam/market-data` `CoinMarketCapProvider` | latest quotes; historical OHLCV on paid plans                       | 403 is surfaced as `unsupported` (plan entitlement), never retried or silently replaced |
-| `SEAM_SESSION_SECRET`                 | `@seam/identity` `SessionSigner`            | signed sessions for the multi-user API                              | ≥ 32 random characters; rotate to revoke all sessions                                   |
-| `SEAM_TELEGRAM_BOT_TOKEN`             | `@seam/notifications` `TelegramTransport`   | Telegram alerts                                                     | Without it the channel is reported as not configured                                    |
-| `SEAM_SIGNER`, `SEAM_SIGNER_PASSWORD` | testnet scripts only                        | funded testnet runs                                                 | Local keystore path; never used by any server                                           |
+| Env var                                                                                | Used by                                     | Unlocks                                                                   | Notes                                                                                   |
+| -------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `COINGECKO_API_KEY`                                                                    | `@seam/market-data` `CoinGeckoProvider`     | prices, market cap, volume, 24 h change, OHLC                             | Sent only as `x-cg-pro-api-key` or `x-cg-demo-api-key` header                           |
+| `COINGECKO_PLAN`                                                                       | same                                        | `pro` uses `pro-api.coingecko.com`; anything else uses the Demo API       | Rate limits default to plan-appropriate token buckets                                   |
+| `COINMARKETCAP_API_KEY`                                                                | `@seam/market-data` `CoinMarketCapProvider` | latest quotes; historical OHLCV on paid plans                             | 403 is surfaced as `unsupported` (plan entitlement), never retried or silently replaced |
+| `SEAM_SESSION_SECRET`                                                                  | `@seam/identity` `SessionSigner`            | signed sessions for the multi-user API                                    | ≥ 32 random characters; rotate to revoke all sessions                                   |
+| `SEAM_TELEGRAM_BOT_TOKEN`                                                              | `@seam/notifications` `TelegramTransport`   | Telegram alerts                                                           | Without it the channel is reported as not configured                                    |
+| `SEAM_AGENT_PROVIDER`, `SEAM_AGENT_API_KEY`, `SEAM_AGENT_MODEL`, `SEAM_AGENT_BASE_URL` | `services/api` agent route                  | optional model routing (`openai`, `grok`, `anthropic`, `gemini`, `local`) | Unset = deterministic router only; the key is sent only in a header                     |
+| `SEAM_STRATEGIES_FILE`, `SEAM_MODERATORS`                                              | `services/api` marketplace                  | snapshot persistence; moderator SS58 list                                 | Snapshot written atomically, mode 600                                                   |
+| `SEAM_SIGNER`, `SEAM_SIGNER_PASSWORD`                                                  | testnet scripts only                        | funded testnet runs                                                       | Local keystore path; never used by any server                                           |
 
 ## Behavior guarantees
 
@@ -27,5 +29,9 @@ All provider keys are **server-side only** (never shipped to the browser, never 
 
 ## Not yet integrated
 
-On-chain intelligence providers, derivatives data, news sources and LLM providers. Each needs an owner decision on
-provider and plan before keys are requested.
+On-chain intelligence providers, derivatives data and news sources. Each needs an owner decision on provider and plan
+before keys are requested.
+
+LLM providers (`@seam/agent`: OpenAI, xAI Grok, Anthropic, Gemini, local OpenAI-compatible) are implemented but
+optional. Keys are supplied by the user or operator at runtime, are sent only in headers, and the agent works without
+any of them.

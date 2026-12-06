@@ -1,6 +1,9 @@
 # SEAM 2.0 test report
 
-Run on 2026-12-06 (IST) on branch `seam2/foundation`, Node 24.22.1, with the same steps as `.github/workflows/ci.yml`.
+Latest run: 2026-12-07 01:40 IST, clean clone of `seam2/strategies` (d6217c5), Node 24.22.1, with the same steps as
+`.github/workflows/ci.yml`: audit, lint, format, build, quickstart check, tests, control plane, and pack smoke all
+pass. `npm test`: **2,378 passed, 16 skipped, 0 failed**. The first SEAM 2.0 run (2026-12-06, `seam2/foundation`) is
+below.
 
 | Step                            | Result                                                             |
 | ------------------------------- | ------------------------------------------------------------------ |
@@ -26,7 +29,10 @@ Baseline on `main` before SEAM 2.0 work: 2,129 passed, 13 skipped.
 | `@seam/notifications`     | 5                   | rules, cooldown, dedup, quiet hours, outbox retries                                                                                                     |
 | `@seam/protocol-adapters` | 8 (+2 live, opt-in) | registry promotion gates, kill switch, audit chain, bridge states                                                                                       |
 | `@seam/worker`            | 10                  | durable queue (dedup, leases, fencing, backoff, dead-letter, restart), file ledger, slot scheduler, crash-after-submit never double-spends, kill switch |
-| `@seam/api`               | 7                   | real HTTP server: wallet sign-in, replay, CSRF, body limits, per-user intents, calculators, prices, rate limits                                         |
+| `@seam/credit`            | 37                  | Yul contract and Solidity reference run through the same suite on Anvil: lifecycles, adversarial tokens, reentrancy, overflow bounds, deployment pin    |
+| `@seam/strategies`        | 22                  | interpreter (no look-ahead), malicious-strategy review, SEAM-run backtests, forward-only paper, verified live, activation, moderation, ranking          |
+| `@seam/agent`             | 27                  | deterministic router for every example query, tool figures, modes, unsigned repayment, LLM output rejection, provider request shapes                    |
+| `@seam/api`               | 12 (was 7)          | real HTTP server: wallet sign-in, replay, CSRF, body limits, per-user intents, calculators, prices, rate limits                                         |
 
 ## Live tests (opt-in)
 

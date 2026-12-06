@@ -1,0 +1,29 @@
+{
+  "name": "@seam/agent",
+  "version": "0.1.0",
+  "description": "SEAM Agent: deterministic financial tools behind a provider-agnostic, routing-only LLM layer with a non-AI fallback",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run --maxWorkers 1",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@seam/credit": "file:../credit",
+    "@seam/finance": "file:../finance",
+    "@seam/intents": "file:../intents",
+    "zod": "4.6.7"
+  }
+}
