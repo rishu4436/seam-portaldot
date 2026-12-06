@@ -25,3 +25,22 @@ ends BLOCKED by the spend ledger before signing. A dry run (no broadcast) is kep
 
 Files: `evidence/testnet-v3/seam2/engine-swap-forward-1796576720.json`, `engine-swap-reverse-1796576829.json`.
 Explorer: `https://node-console.portaldot.dev/#/explorer/query/<block hash>`.
+
+## 2026-12-06 23:27–23:30 IST: Shield, approval management and liquidity (Portaldot V3 testnet, spec 3002)
+
+Command: `SEAM_SIGNER=<keystore> SEAM_SIGNER_PASSWORD=… node packages/protocol-adapters/scripts/v3-shield-liquidity.mjs --submit`
+Every call was encoded, decoded back from its SCALE bytes (`decodeCallForShield`), analyzed by `@seam/shield`, then
+signed through SEAM's signing path (signature verified on assembly), passed a signed `system_dryRun`, the 2 tPOT spend
+cap and finality. The delegate was a freshly generated address (only its public key was used).
+
+| Step                                                         | Tx hash                                                              | Block                      | Shield                                  | Verified outcome                                                                                             |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- | -------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `Assets.approve_transfer(8801000, delegate, u128::MAX)`      | not signed                                                           | —                          | BLOCK: `UNLIMITED_APPROVAL`             | nothing signed                                                                                               |
+| `Assets.approve_transfer(8801000, delegate, 1 DUCAT)`        | `0x881f596297d9639821fa87e7f8ec46b92801fc82f5fc9fc9ae3e35b3b1a3abc1` | 781633 (`0xda2f3326…e270`) | WARN: `UNKNOWN_DELEGATE` (acknowledged) | `Assets.ApprovedTransfer`; approval discovered on chain: amount 10000000000, deposit 0.1 tPOT reserved       |
+| `Assets.cancel_approval(8801000, delegate)`                  | `0xd69d69cbc0076005282d42c2a8ceed0175c2c89ed25b39cf538e141a9cd457be` | 781639 (`0xdf102f93…4e86`) | allow                                   | `Assets.ApprovalCancelled`, 0.1 tPOT unreserved; discovery finds no approval                                 |
+| `AssetConversion.add_liquidity(Native, DUCAT, 0.05 tPOT, …)` | `0xdde02cfbc06f978f69a2108e3cceb6994ca4f15325e411ed9d77fdf9db61d4d9` | 781649 (`0x75a4dfcd…7e9`)  | allow                                   | `LiquidityAdded`: 0.05 tPOT + 47.510624789 DUCAT -> 1541184437012 LP (token 11); portfolio shows the LP legs |
+| `AssetConversion.remove_liquidity(… all LP …)`               | `0x72f0dc230391db8f0262a4cffb9ba850855feef19adaf0632f48d7fe91fe9150` | 781658 (`0x219daf48…7438`) | allow                                   | `LiquidityRemoved`: 0.04999999999994 tPOT + 47.5106247889 DUCAT returned, withdrawal fee 0; LP gone          |
+
+Net change: tPOT −0.07041163393805 = the four fees (0.07041163393799) + 6 plancks of LP rounding; DUCAT −1 base unit
+(rounding); reserved unchanged. File: `evidence/testnet-v3/seam2/shield-liquidity-1796580052.json` (dry run:
+`shield-liquidity-dry-1796579826.json`).
