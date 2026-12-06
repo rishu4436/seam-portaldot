@@ -8,11 +8,19 @@
  * The agent never signs. Transaction tools return unsigned exact-amount steps that require user approval.
  */
 import { z } from "zod";
-import { MODE_RANK, TOOLS, toolByName, type AgentData, type AgentMode, type ToolResult } from "./tools.js";
+import {
+  MODE_RANK,
+  TOOLS,
+  toolByName,
+  type AgentData,
+  type AgentMode,
+  type ToolResult,
+} from "./tools.js";
 import { deterministicRoute } from "./router.js";
 import type { LlmProvider } from "./providers.js";
 
-const FORBIDDEN = /^(mode|authorization|permissions?|limits?|policy|allowed\w*|spender|recipient|to|calldata|data|approve|signer|privateKey|seed)$/i;
+const FORBIDDEN =
+  /^(mode|authorization|permissions?|limits?|policy|allowed\w*|spender|recipient|to|calldata|data|approve|signer|privateKey|seed)$/i;
 function forbiddenKeys(v: unknown, p = ""): string[] {
   if (!v || typeof v !== "object") return [];
   return Object.entries(v as Record<string, unknown>).flatMap(([k, x]) => [
@@ -39,7 +47,10 @@ export interface AuditEntry {
 }
 
 export function systemPrompt(): string {
-  const catalog = TOOLS.map((t) => `- ${t.name}: ${t.description} Args JSON schema: ${JSON.stringify(z.toJSONSchema(t.args, { io: "input", unrepresentable: "any" }))}`).join("\n");
+  const catalog = TOOLS.map(
+    (t) =>
+      `- ${t.name}: ${t.description} Args JSON schema: ${JSON.stringify(z.toJSONSchema(t.args, { io: "input", unrepresentable: "any" }))}`,
+  ).join("\n");
   return [
     "You route a user's question about their finances to exactly one tool.",
     'Reply with JSON only, no prose: {"tool": "<name>", "args": {...}} or {"tool": null} if none fits.',
@@ -52,13 +63,20 @@ export function systemPrompt(): string {
 export class SeamAgent {
   readonly audit: AuditEntry[] = [];
   constructor(
-    private readonly o: { data: AgentData; mode?: AgentMode; provider?: LlmProvider; now?: () => number },
+    private readonly o: {
+      data: AgentData;
+      mode?: AgentMode;
+      provider?: LlmProvider;
+      now?: () => number;
+    },
   ) {}
   get mode(): AgentMode {
     return this.o.mode ?? "read-only";
   }
 
-  private async llmRoute(question: string): Promise<{ tool: string; args: Record<string, unknown> } | { reject: string } | null> {
+  private async llmRoute(
+    question: string,
+  ): Promise<{ tool: string; args: Record<string, unknown> } | { reject: string } | null> {
     if (!this.o.provider) return null;
     let text: string;
     try {
@@ -76,7 +94,8 @@ export class SeamAgent {
     }
     const r = j as { tool?: unknown; args?: unknown };
     if (r.tool === null) return null;
-    if (typeof r.tool !== "string" || !toolByName(r.tool)) return { reject: "unknown tool from provider" };
+    if (typeof r.tool !== "string" || !toolByName(r.tool))
+      return { reject: "unknown tool from provider" };
     const extra = Object.keys(j as object).filter((k) => k !== "tool" && k !== "args");
     const bad = [...extra, ...forbiddenKeys(r.args ?? {})];
     if (bad.length) return { reject: `provider output tried to set ${bad.join(", ")}` };
@@ -96,9 +115,16 @@ export class SeamAgent {
         route = { tool: t.name, args: parsed.data as Record<string, unknown> };
         router = `llm:${this.o.provider!.id}`;
       } else notes.push("The model's arguments were invalid; used the built-in router.");
-    } else if (viaLlm && "reject" in viaLlm) notes.push(`Model routing refused (${viaLlm.reject}); used the built-in router.`);
+    } else if (viaLlm && "reject" in viaLlm)
+      notes.push(`Model routing refused (${viaLlm.reject}); used the built-in router.`);
     if (!route) route = deterministicRoute(question);
-    const base = { router, mode: this.mode, notes, warnings: [] as string[], requiresUserApproval: false };
+    const base = {
+      router,
+      mode: this.mode,
+      notes,
+      warnings: [] as string[],
+      requiresUserApproval: false,
+    };
     if (!route) {
       this.audit.push({ at, question, router, tool: null, mode: this.mode, outcome: "no-route" });
       return {
@@ -106,29 +132,72 @@ export class SeamAgent {
         tool: null,
         title: "What I can help with",
         lines: [
-          "Portfolio today, where your capital is, interest you pay or earn, position risk, what-if moves (\"what if DUCAT falls 20%\"), borrowing options, yield risks, drafting a recurring buy, and preparing a loan repayment.",
+          'Portfolio today, where your capital is, interest you pay or earn, position risk, what-if moves ("what if DUCAT falls 20%"), borrowing options, yield risks, drafting a recurring buy, and preparing a loan repayment.',
         ],
       };
     }
     const t = toolByName(route.tool)!;
     if (MODE_RANK[this.mode] < MODE_RANK[t.minMode]) {
       const blocked = `"${t.name}" needs ${t.minMode} mode; this session is ${this.mode}. Change the mode yourself in Settings to allow it.`;
-      this.audit.push({ at, question, router, tool: t.name, mode: this.mode, outcome: "blocked", detail: blocked });
-      return { ...base, tool: t.name, title: "Not allowed in this mode", lines: [blocked], blocked };
+      this.audit.push({
+        at,
+        question,
+        router,
+        tool: t.name,
+        mode: this.mode,
+        outcome: "blocked",
+        detail: blocked,
+      });
+      return {
+        ...base,
+        tool: t.name,
+        title: "Not allowed in this mode",
+        lines: [blocked],
+        blocked,
+      };
     }
     const args = t.args.safeParse(route.args);
     if (!args.success) {
-      this.audit.push({ at, question, router, tool: t.name, mode: this.mode, outcome: "error", detail: "bad arguments" });
-      return { ...base, tool: t.name, title: "I couldn't read that request", lines: ["Please restate the amounts and names."] };
+      this.audit.push({
+        at,
+        question,
+        router,
+        tool: t.name,
+        mode: this.mode,
+        outcome: "error",
+        detail: "bad arguments",
+      });
+      return {
+        ...base,
+        tool: t.name,
+        title: "I couldn't read that request",
+        lines: ["Please restate the amounts and names."],
+      };
     }
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const r = await (t.run as (a: any, d: AgentData) => Promise<ToolResult>)(args.data, this.o.data);
+      const r = await (t.run as (a: any, d: AgentData) => Promise<ToolResult>)(
+        args.data,
+        this.o.data,
+      );
       this.audit.push({ at, question, router, tool: t.name, mode: this.mode, outcome: "answered" });
       return { ...r, tool: t.name, router, mode: this.mode, notes, warnings: [...r.warnings] };
     } catch {
-      this.audit.push({ at, question, router, tool: t.name, mode: this.mode, outcome: "error", detail: "data source failed" });
-      return { ...base, tool: t.name, title: "Data unavailable", lines: ["A data source failed; try again shortly."] };
+      this.audit.push({
+        at,
+        question,
+        router,
+        tool: t.name,
+        mode: this.mode,
+        outcome: "error",
+        detail: "data source failed",
+      });
+      return {
+        ...base,
+        tool: t.name,
+        title: "Data unavailable",
+        lines: ["A data source failed; try again shortly."],
+      };
     }
   }
 }

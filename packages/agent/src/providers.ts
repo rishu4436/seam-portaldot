@@ -57,14 +57,31 @@ export function openAiCompatible(o: {
 
 export const providerPresets = {
   openai: (apiKey: string, model = "gpt-4o-mini", fetchFn?: FetchFn) =>
-    openAiCompatible({ id: `openai:${model}`, baseUrl: "https://api.openai.com/v1", model, apiKey, fetch: fetchFn }),
+    openAiCompatible({
+      id: `openai:${model}`,
+      baseUrl: "https://api.openai.com/v1",
+      model,
+      apiKey,
+      fetch: fetchFn,
+    }),
   grok: (apiKey: string, model = "grok-3-mini", fetchFn?: FetchFn) =>
-    openAiCompatible({ id: `xai:${model}`, baseUrl: "https://api.x.ai/v1", model, apiKey, fetch: fetchFn }),
+    openAiCompatible({
+      id: `xai:${model}`,
+      baseUrl: "https://api.x.ai/v1",
+      model,
+      apiKey,
+      fetch: fetchFn,
+    }),
   local: (baseUrl = "http://127.0.0.1:11434/v1", model = "llama3.1", fetchFn?: FetchFn) =>
     openAiCompatible({ id: `local:${model}`, baseUrl, model, fetch: fetchFn }),
 };
 
-export function anthropic(o: { apiKey: string; model: string; fetch?: FetchFn; timeoutMs?: number }): LlmProvider {
+export function anthropic(o: {
+  apiKey: string;
+  model: string;
+  fetch?: FetchFn;
+  timeoutMs?: number;
+}): LlmProvider {
   const f = o.fetch ?? (fetch as FetchFn);
   return {
     id: `anthropic:${o.model}`,
@@ -91,7 +108,12 @@ export function anthropic(o: { apiKey: string; model: string; fetch?: FetchFn; t
   };
 }
 
-export function gemini(o: { apiKey: string; model: string; fetch?: FetchFn; timeoutMs?: number }): LlmProvider {
+export function gemini(o: {
+  apiKey: string;
+  model: string;
+  fetch?: FetchFn;
+  timeoutMs?: number;
+}): LlmProvider {
   const f = o.fetch ?? (fetch as FetchFn);
   return {
     id: `gemini:${o.model}`,

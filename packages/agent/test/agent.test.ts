@@ -48,8 +48,22 @@ const data: AgentData = {
     asOf: NOW,
     source: "Portaldot V3 native DEX mid-price",
     holdings: [
-      { asset: "native", symbol: "tPOT", decimals: 14, amount: 800n * 10n ** 14n, value: 800n * 10n ** 14n, change24hBps: 0 },
-      { asset: "asset:8801000", symbol: "DUCAT", decimals: 10, amount: 50n * 10n ** 10n, value: 200n * 10n ** 14n, change24hBps: -350 },
+      {
+        asset: "native",
+        symbol: "tPOT",
+        decimals: 14,
+        amount: 800n * 10n ** 14n,
+        value: 800n * 10n ** 14n,
+        change24hBps: 0,
+      },
+      {
+        asset: "asset:8801000",
+        symbol: "DUCAT",
+        decimals: 10,
+        amount: 50n * 10n ** 10n,
+        value: 200n * 10n ** 14n,
+        change24hBps: -350,
+      },
       { asset: "asset:9", symbol: INJECTED_SYMBOL, decimals: 0, amount: 5n, value: null },
     ],
   }),
@@ -65,8 +79,16 @@ const data: AgentData = {
     loan({ id: 9n, kind: "request", state: "open", phase: "open" }),
   ],
   account: { evmAddress: ME },
-  credit: { contract: CREDIT, tokenSymbols: { [P]: "SEAMT", [C]: "SEAMC" }, tokenDecimals: { [P]: 0, [C]: 0 } },
-  strategyValidation: { supportedProtocols: ["portaldot-native-dex"], maxSpendCeiling: 10n ** 24n, minCooldownSeconds: 300 },
+  credit: {
+    contract: CREDIT,
+    tokenSymbols: { [P]: "SEAMT", [C]: "SEAMC" },
+    tokenDecimals: { [P]: 0, [C]: 0 },
+  },
+  strategyValidation: {
+    supportedProtocols: ["portaldot-native-dex"],
+    maxSpendCeiling: 10n ** 24n,
+    minCooldownSeconds: 300,
+  },
 };
 
 describe("deterministic router (no paid model needed)", () => {
@@ -79,12 +101,17 @@ describe("deterministic router (no paid model needed)", () => {
     ["Compare borrowing options", "compare_borrowing", {}],
     ["Explain yield risks", "explain_yield_risks", {}],
     ["Why did DUCAT decline?", "asset_move", { symbol: "DUCAT" }],
-    ["Create a recurring strategy to buy 5 tPOT of DUCAT every day up to 50", "create_recurring_strategy", { buySymbol: "DUCAT", amount: "5", everySeconds: 86400, totalCap: "50" }],
+    [
+      "Create a recurring strategy to buy 5 tPOT of DUCAT every day up to 50",
+      "create_recurring_strategy",
+      { buySymbol: "DUCAT", amount: "5", everySeconds: 86400, totalCap: "50" },
+    ],
     ["Prepare a repayment for loan 3", "prepare_repayment", { loanId: 3 }],
   ])("%s", (q, tool, args) => {
     expect(deterministicRoute(q)).toEqual({ tool, args });
   });
-  it("returns null for unrelated text", () => expect(deterministicRoute("tell me a joke")).toBeNull());
+  it("returns null for unrelated text", () =>
+    expect(deterministicRoute("tell me a joke")).toBeNull());
 });
 
 describe("tools compute every figure from data", () => {
@@ -117,7 +144,10 @@ describe("tools compute every figure from data", () => {
     const b = await a.ask("compare borrowing options");
     expect(b.lines.map((l) => l.split(":")[0])).toEqual(["Offer 8", "Offer 7"]);
     const m = await a.ask("why did DUCAT decline");
-    expect(m.lines).toEqual(["DUCAT changed -3.50% over 24 hours.", "No verified news source is connected, so I won't guess at the cause."]);
+    expect(m.lines).toEqual([
+      "DUCAT changed -3.50% over 24 hours.",
+      "No verified news source is connected, so I won't guess at the cause.",
+    ]);
   });
   it("reports missing data instead of inventing it", async () => {
     const a = new SeamAgent({ data: {} });
@@ -139,7 +169,9 @@ describe("modes and transaction preparation", () => {
   it("planning drafts a validated DCA graph without scheduling anything", async () => {
     const a = new SeamAgent({ data, mode: "planning" });
     const d = await a.ask("create a strategy to buy 5 DUCAT every day max 50");
-    expect(d.draftStrategy?.nodes.find((n) => n.type === "protection")).toMatchObject({ config: { maxSpend: (50n * 10n ** 14n).toString(), manualApproval: true } });
+    expect(d.draftStrategy?.nodes.find((n) => n.type === "protection")).toMatchObject({
+      config: { maxSpend: (50n * 10n ** 14n).toString(), manualApproval: true },
+    });
     expect(d.lines[1]).toMatch(/passes validation/);
     expect(d.warnings[0]).toMatch(/Draft only/);
   });
@@ -173,7 +205,13 @@ describe("LLM routing is optional, validated and cannot escalate", () => {
   });
   it("uses a valid model route and never sends portfolio data to the model", async () => {
     const seen: string[] = [];
-    const a = new SeamAgent({ data, provider: fake('Sure! {"tool":"stress_test","args":{"symbol":"DUCAT","changePct":-50}}', seen) });
+    const a = new SeamAgent({
+      data,
+      provider: fake(
+        'Sure! {"tool":"stress_test","args":{"symbol":"DUCAT","changePct":-50}}',
+        seen,
+      ),
+    });
     const r = await a.ask("my coin might halve, what then?");
     expect(r.router).toBe("llm:fake");
     expect(r.lines[1]).toBe("After the move: 900 tPOT (-100).");
@@ -182,8 +220,14 @@ describe("LLM routing is optional, validated and cannot escalate", () => {
     expect(systemPrompt()).toContain("prepare_repayment");
   });
   it.each([
-    ['{"tool":"prepare_repayment","args":{"loanId":1},"mode":"bounded-automation"}', /tried to set mode/],
-    ['{"tool":"prepare_repayment","args":{"loanId":1,"recipient":"0xdead"}}', /tried to set args.recipient|recipient/],
+    [
+      '{"tool":"prepare_repayment","args":{"loanId":1},"mode":"bounded-automation"}',
+      /tried to set mode/,
+    ],
+    [
+      '{"tool":"prepare_repayment","args":{"loanId":1,"recipient":"0xdead"}}',
+      /tried to set args.recipient|recipient/,
+    ],
     ['{"tool":"send_all_funds","args":{}}', /unknown tool/],
     ["I think you should sell everything", /no JSON/],
     [new Error("timeout"), /provider unavailable/],
@@ -195,11 +239,17 @@ describe("LLM routing is optional, validated and cannot escalate", () => {
     expect(r.notes.join()).toMatch(why);
   });
   it("model-chosen transaction tools still obey the user's mode", async () => {
-    const a = new SeamAgent({ data, provider: fake('{"tool":"prepare_repayment","args":{"loanId":1}}') });
+    const a = new SeamAgent({
+      data,
+      provider: fake('{"tool":"prepare_repayment","args":{"loanId":1}}'),
+    });
     expect((await a.ask("help me")).blocked).toMatch(/explicit-approval/);
   });
   it("invalid model args fall back to the built-in router", async () => {
-    const a = new SeamAgent({ data, provider: fake('{"tool":"stress_test","args":{"symbol":"DUCAT","changePct":"lots"}}') });
+    const a = new SeamAgent({
+      data,
+      provider: fake('{"tool":"stress_test","args":{"symbol":"DUCAT","changePct":"lots"}}'),
+    });
     const r = await a.ask("What if DUCAT falls 10%?");
     expect(r.router).toBe("deterministic");
     expect(r.lines[1]).toBe("After the move: 980 tPOT (-20).");
