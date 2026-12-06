@@ -305,3 +305,81 @@ describe("portfolio route", () => {
     expect((await fetch(`${base}/v1/portfolio/v3/${alice.address}`)).status).toBe(503);
   });
 });
+
+describe("credit routes", () => {
+  it("lists deployments, builds exact unsigned calls, reads loans and fails closed", async () => {
+    let fail = false;
+    const view = { id: 7n, state: "active", phase: "current", principal: 1000n };
+    const { server } = createApi({
+      domain: "x.test",
+      origin: ORIGIN,
+      chainId: CHAIN,
+      sessionSecret: "s".repeat(40),
+      rateLimit: { perMinute: 1000 },
+      now: () => 1_800_000_000_000,
+      credit: {
+        chainId: 420420777,
+        loan: async (id) => {
+          if (fail) throw new Error("rpc down");
+          return (id === 7n ? view : { id, state: "none" }) as never;
+        },
+        loansOf: async () => [view as never],
+      },
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const b = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const p = (body: unknown) =>
+      fetch(`${b}/v1/credit/build`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify(body),
+      });
+
+    const deps = await (await fetch(`${b}/v1/credit/deployments`)).json();
+    expect(deps.deployments[0].credit).toBe("0x635c63e571ed25dd498582cf3a7b6e6214616764");
+
+    const good = {
+      chainId: 420420777,
+      kind: "request",
+      principalAssetId: 806707,
+      collateralAssetId: 806708,
+      principal: "1000",
+      interest: "25",
+      collateral: "1500",
+      durationSec: "3600",
+      gracePeriodSec: "600",
+      openForSec: "3600",
+    };
+    const r = await p(good);
+    expect(r.status).toBe(200);
+    const { build } = await r.json();
+    expect(build.unsigned).toBe(true);
+    expect(build.steps).toHaveLength(2);
+    // exact approval of the collateral (1500 = 0x5dc) to the credit contract, on the collateral precompile
+    expect(build.steps[0].to).toBe("0x000c4f3400000000000000000000000000010000");
+    expect(build.steps[0].data.endsWith("5dc")).toBe(true);
+    expect(build.steps[1].data.slice(0, 10)).toBe("0x4d371af2");
+    expect(build.terms.openUntil).toBe(String(1_800_000_000n + 3600n));
+
+    expect((await p({ ...good, chainId: 1 })).status).toBe(422); // no deployment: fail closed
+    expect((await p({ ...good, principalAssetId: 8801000 })).status).toBe(422); // unverified asset
+    expect((await p({ ...good, collateralAssetId: 806707 })).status).toBe(422); // same token
+    expect((await p({ ...good, durationSec: "5" })).status).toBe(422);
+    expect((await p({ ...good, extra: 1 })).status).toBe(422); // strict schema
+    expect((await p({ ...good, principal: "-1" })).status).toBe(422);
+
+    const l = await (await fetch(`${b}/v1/credit/loans/7`)).json();
+    expect(l.loan.principal).toBe("1000");
+    expect((await fetch(`${b}/v1/credit/loans/8`)).status).toBe(404);
+    expect((await fetch(`${b}/v1/credit/loans/0`)).status).toBe(404);
+    const mine = await (
+      await fetch(`${b}/v1/credit/accounts/0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec/loans`)
+    ).json();
+    expect(mine.loans).toHaveLength(1);
+    fail = true;
+    expect((await fetch(`${b}/v1/credit/loans/7`)).status).toBe(502);
+    server.close();
+    // the shared server has no credit reader configured
+    expect((await fetch(`${base}/v1/credit/loans/7`)).status).toBe(503);
+  });
+});

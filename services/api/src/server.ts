@@ -31,6 +31,7 @@ import {
   yieldCalculator,
 } from "./calculators.js";
 import { MemoryIntentStore, type IntentStore } from "./store.js";
+import { creditRoute, type CreditReadOptions } from "./credit.js";
 
 export interface ApiOptions {
   domain: string;
@@ -49,6 +50,8 @@ export interface ApiOptions {
   portfolio?: (address: string) => Promise<unknown>;
   /** Seconds a portfolio read is reused for the same address. */
   portfolioCacheSeconds?: number;
+  /** Read-only SEAM P2P credit reader. Deployment list and the unsigned builder work without it. */
+  credit?: CreditReadOptions;
 }
 
 /** bigint -> decimal string, recursively, so chain values survive JSON. */
@@ -316,6 +319,17 @@ export function createApi(o: ApiOptions): {
           { prices: assets.map((a) => formatPrice(assetKey(a), result.get(assetKey(a))!)) },
           extra,
         );
+      }
+
+      if (path.startsWith("/v1/credit/")) {
+        const out = await creditRoute(
+          method,
+          path,
+          o.credit,
+          () => readJson(req),
+          () => BigInt(Math.floor(now() / 1000)),
+        );
+        if (out !== undefined) return send(res, 200, jsonSafe(out), extra);
       }
 
       throw new HttpError(404, "Route not found.", "not-found");
