@@ -56,7 +56,8 @@ export class SpendLedger {
     nowSeconds: number,
   ): ReserveResult {
     const existing = this.store.get(idempotencyKey);
-    if (existing) {
+    // A released reservation never reached the chain, so the same run may try again.
+    if (existing && existing.status !== "released") {
       if (existing.strategyId !== intent.strategyId || existing.amount !== amount) {
         throw new Error(`idempotency key ${idempotencyKey} reused with different parameters`);
       }

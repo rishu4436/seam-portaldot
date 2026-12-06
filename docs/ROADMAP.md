@@ -6,7 +6,7 @@ Ordered by what is achievable next without external dependencies, then by what n
 
 1. ~~**API service**~~ done in `services/api` (in-memory store, not deployed): wallet sign-in endpoints on `@seam/identity`, read-only portfolio and market
    endpoints on `@seam/finance` and `@seam/market-data`, intent CRUD and validation, per-user isolation, rate limits.
-2. **Worker** (`services/worker`): durable scheduler for intents and notifications (locks, retries, idempotency, crash
+2. ~~**Worker**~~ done in `services/worker` (file-backed, single host; Postgres/multi-host locks still open): durable scheduler for intents and notifications (locks, retries, idempotency, crash
    recovery), using the existing control-plane persistence pattern; kill switch wired to the adapter registry.
 3. **Consumer web app** inside `packages/console` or `apps/web`: Overview, Markets, Trade (native DEX), Portfolio,
    Strategies (graph builder + backtests), Shield (approvals, alerts), Settings; guest mode for research and

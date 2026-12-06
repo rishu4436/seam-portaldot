@@ -9,7 +9,7 @@ Run on 2026-12-06 (IST) on branch `seam2/foundation`, Node 24.22.1, with the sam
 | `npm run format:check`          | pass                                                               |
 | `npm run build`                 | pass                                                               |
 | `npm run docs:quickstart-check` | pass                                                               |
-| `npm test`                      | 2,251 passed, 15 skipped, 0 failed (13 vitest suites)              |
+| `npm test`                      | 2,261 passed, 15 skipped, 0 failed (14 vitest suites)              |
 | `npm run test:control-plane`    | 13 passed                                                          |
 | `npm run smoke:pack`            | pass                                                               |
 
@@ -17,15 +17,16 @@ Baseline on `main` before SEAM 2.0 work: 2,129 passed, 13 skipped.
 
 ## New suites
 
-| Package                   | Tests               | Notes                                                                                                           |
-| ------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `@seam/finance`           | 35                  | exact bigint decimals, half-even rounding, credit, yield, IL, refinance, fees, portfolio                        |
-| `@seam/market-data`       | 25                  | provider adapters with mocked HTTP, resilience, aggregator, indicators                                          |
-| `@seam/intents`           | 37                  | schema, plan binding, spend ledger, engine states, strategies, backtest, agent guard                            |
-| `@seam/identity`          | 5                   | real sr25519 and ethereum keys, replay, domain/chain binding, sessions                                          |
-| `@seam/notifications`     | 5                   | rules, cooldown, dedup, quiet hours, outbox retries                                                             |
-| `@seam/protocol-adapters` | 8 (+2 live, opt-in) | registry promotion gates, kill switch, audit chain, bridge states                                               |
-| `@seam/api`               | 7                   | real HTTP server: wallet sign-in, replay, CSRF, body limits, per-user intents, calculators, prices, rate limits |
+| Package                   | Tests               | Notes                                                                                                                                                   |
+| ------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@seam/finance`           | 35                  | exact bigint decimals, half-even rounding, credit, yield, IL, refinance, fees, portfolio                                                                |
+| `@seam/market-data`       | 25                  | provider adapters with mocked HTTP, resilience, aggregator, indicators                                                                                  |
+| `@seam/intents`           | 37                  | schema, plan binding, spend ledger, engine states, strategies, backtest, agent guard                                                                    |
+| `@seam/identity`          | 5                   | real sr25519 and ethereum keys, replay, domain/chain binding, sessions                                                                                  |
+| `@seam/notifications`     | 5                   | rules, cooldown, dedup, quiet hours, outbox retries                                                                                                     |
+| `@seam/protocol-adapters` | 8 (+2 live, opt-in) | registry promotion gates, kill switch, audit chain, bridge states                                                                                       |
+| `@seam/worker`            | 10                  | durable queue (dedup, leases, fencing, backoff, dead-letter, restart), file ledger, slot scheduler, crash-after-submit never double-spends, kill switch |
+| `@seam/api`               | 7                   | real HTTP server: wallet sign-in, replay, CSRF, body limits, per-user intents, calculators, prices, rate limits                                         |
 
 ## Live tests (opt-in)
 

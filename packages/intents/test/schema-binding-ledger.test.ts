@@ -197,6 +197,10 @@ describe("SpendLedger", () => {
     l.reserve(intent, "x", 50n, NOW);
     l.release("x");
     expect(l.spent("dca-wpot")).toBe(0n);
+    // A released run may retry under the same key; it is a fresh reservation, not a duplicate.
+    const retry = l.reserve(intent, "x", 50n, NOW + 1);
+    expect(retry).toMatchObject({ ok: true, duplicate: false, record: { status: "reserved" } });
+    l.release("x");
     l.reserve(intent, "y", 50n, NOW);
     l.commit("y");
     expect(() => l.release("y")).toThrow(/committed/);
