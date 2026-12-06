@@ -32,6 +32,8 @@ import {
 } from "./calculators.js";
 import { MemoryIntentStore, type IntentStore } from "./store.js";
 import { creditRoute, type CreditReadOptions } from "./credit.js";
+import { strategyRoute } from "./strategies.js";
+import type { StrategyMarketplace } from "@seam/strategies";
 
 export interface ApiOptions {
   domain: string;
@@ -52,6 +54,8 @@ export interface ApiOptions {
   portfolioCacheSeconds?: number;
   /** Read-only SEAM P2P credit reader. Deployment list and the unsigned builder work without it. */
   credit?: CreditReadOptions;
+  /** Strategy marketplace (in-memory or restored from a snapshot). Routes answer 503 when absent. */
+  strategies?: StrategyMarketplace;
 }
 
 /** bigint -> decimal string, recursively, so chain values survive JSON. */
@@ -321,6 +325,22 @@ export function createApi(o: ApiOptions): {
         );
       }
 
+      if (path.startsWith("/v1/strategies") || path.startsWith("/v1/activations")) {
+        const out = await strategyRoute(
+          method,
+          path,
+          url.searchParams,
+          o.strategies,
+          () => requireUser(req).sub,
+          () => {
+            const s = session(req);
+            return s && s.scope === "signed-in" ? s.sub : null;
+          },
+          () => readJson(req),
+          () => Math.floor(now() / 1000),
+        );
+        if (out !== undefined) return send(res, 200, jsonSafe(out), extra);
+      }
       if (path.startsWith("/v1/credit/")) {
         const out = await creditRoute(
           method,

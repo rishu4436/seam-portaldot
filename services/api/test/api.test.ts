@@ -5,6 +5,7 @@ import { cryptoWaitReady } from "@polkadot/util-crypto";
 import { stringToU8a, u8aToHex } from "@polkadot/util";
 import type { MarketDataProvider } from "@seam/market-data";
 import { createApi } from "../src/index.js";
+import { StrategyMarketplace } from "@seam/strategies";
 
 const ORIGIN = "https://app.seam.test";
 const CHAIN = "polkadot:d4f9acbcf7f52388d8b095abe3c198d1";
@@ -381,5 +382,141 @@ describe("credit routes", () => {
     server.close();
     // the shared server has no credit reader configured
     expect((await fetch(`${base}/v1/credit/loans/7`)).status).toBe(503);
+  });
+});
+
+describe("strategy marketplace routes", () => {
+  it("signed-in writes, private drafts, server-side backtests, ranked discovery, pinned activation", async () => {
+    const m = new StrategyMarketplace({
+      validation: {
+        supportedProtocols: ["portaldot-native-dex"],
+        maxSpendCeiling: 10n ** 24n,
+        minCooldownSeconds: 300,
+      },
+      now: () => 1_700_000_000 + 400 * 3600,
+    });
+    const bars = Array.from({ length: 240 }, (_, i) => {
+      const c = 100 * (1 + 0.05 * Math.sin(i / 12));
+      return { t: 1_700_000_000 + i * 3600, o: c, h: c * 1.001, l: c * 0.999, c };
+    });
+    m.registerDataset({
+      id: "ducat-tpot-1h",
+      source: "fixture",
+      quoteDecimals: 6,
+      barSeconds: 3600,
+      bars,
+    });
+    const { server } = createApi({
+      domain: "app.seam.test",
+      origin: ORIGIN,
+      chainId: CHAIN,
+      sessionSecret: "s".repeat(40),
+      rateLimit: { perMinute: 1000 },
+      strategies: m,
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const b = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const [ta, tb] = [await signIn(alice), await signIn(bob)];
+    const req = (path: string, token?: string, body?: unknown) =>
+      fetch(b + path, {
+        method: body === undefined ? "GET" : "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: ORIGIN,
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    const graph = {
+      nodes: [
+        { id: "t", type: "trigger", kind: "interval", params: { everySeconds: 86400 } },
+        {
+          id: "p",
+          type: "protection",
+          config: {
+            maxSpend: "500000000",
+            maxLossBps: 1000,
+            maxSlippageBps: 50,
+            dailyLimit: 2,
+            cooldownSeconds: 3600,
+            manualApproval: true,
+          },
+        },
+        {
+          id: "a",
+          type: "action",
+          kind: "buy",
+          protocol: "portaldot-native-dex",
+          params: { quoteAmount: "100000000" },
+        },
+      ],
+      edges: [
+        { from: "t", to: "p" },
+        { from: "p", to: "a" },
+      ],
+    };
+    const create = {
+      id: "daily-dca",
+      title: "Daily DCA",
+      description: "Buys daily within a cap.",
+      objective: "accumulate",
+      graph,
+    };
+    expect((await req("/v1/strategies", undefined, create)).status).toBe(401);
+    expect((await req("/v1/strategies", ta, { ...create, extra: 1 })).status).toBe(422);
+    const c = await req("/v1/strategies", ta, create);
+    expect(c.status).toBe(200);
+    expect((await c.json()).strategy.creator).toBe(alice.address);
+    expect((await req("/v1/strategies/daily-dca", tb)).status).toBe(404); // private draft
+    expect(
+      (await req("/v1/strategies/daily-dca/publish", tb, { version: 1, visibility: "public" }))
+        .status,
+    ).toBe(404);
+    expect(
+      (await req("/v1/strategies/daily-dca/publish", ta, { version: 1, visibility: "public" }))
+        .status,
+    ).toBe(200);
+    const bt = await (
+      await req("/v1/strategies/daily-dca/backtests", undefined, {
+        version: 1,
+        datasetId: "ducat-tpot-1h",
+        initialQuote: 1000,
+        feeBps: 30,
+        slippageBps: 20,
+      })
+    ).json();
+    expect(bt.backtest.computedBy).toBe("seam");
+    expect(bt.backtest.result.fills).toHaveLength(5);
+    const list = await (await req("/v1/strategies")).json();
+    expect(list.strategies[0].id).toBe("daily-dca");
+    expect(list.ranking).toMatch(/returns are not a ranking input/);
+    const detail = await (await req("/v1/strategies/daily-dca")).json();
+    expect(detail.trackRecords.note).toMatch(/never combined/);
+    const act = {
+      version: 1,
+      acknowledgeRisk: detail.strategy.versions[0].review.riskLevel,
+      limits: {
+        maxSpendTotal: "200000000",
+        maxSpendPerExecution: "100000000",
+        maxSlippageBps: 50,
+        maxExecutionsPerDay: 1,
+      },
+      durationSeconds: 86400,
+    };
+    const a = await (await req("/v1/strategies/daily-dca/activate", tb, act)).json();
+    expect(a.activation.owner).toBe(bob.address);
+    expect(a.unsigned).toBe(true);
+    expect((await (await req("/v1/activations", ta)).json()).activations).toHaveLength(0);
+    const s = await (await req(`/v1/activations/${a.activation.id}`, tb)).json();
+    expect(s.status.runnable).toBe(true);
+    expect((await req(`/v1/activations/${a.activation.id}/revoke`, ta, {})).status).toBe(404);
+    expect((await req(`/v1/activations/${a.activation.id}/revoke`, tb, {})).status).toBe(200);
+    expect((await req("/v1/strategies/daily-dca/report", ta, { reason: "mine" })).status).toBe(422);
+    expect((await req("/v1/strategies/daily-dca/report", tb, { reason: "looks odd" })).status).toBe(
+      200,
+    );
+    expect((await req("/v1/strategies?sort=highest-return")).status).toBe(400);
+    server.close();
+    expect((await fetch(`${base}/v1/strategies`)).status).toBe(503);
   });
 });

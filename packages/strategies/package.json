@@ -1,0 +1,26 @@
+{
+  "name": "@seam/strategies",
+  "version": "0.1.0",
+  "description": "SEAM Strategy Marketplace: versioned strategies, independent backtests, paper and verified live records, review, ranking and moderation",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run --maxWorkers 1",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@seam/intents": "file:../intents"
+  }
+}

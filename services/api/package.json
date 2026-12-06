@@ -21,6 +21,7 @@
     "@seam/intents": "file:../../packages/intents",
     "@seam/market-data": "file:../../packages/market-data",
     "@seam/protocol-adapters": "file:../../packages/protocol-adapters",
+    "@seam/strategies": "file:../../packages/strategies",
     "viem": "2.58.10",
     "zod": "4.6.7"
   },
