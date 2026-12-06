@@ -2,6 +2,8 @@
 import { AssetRegistry, providersFromEnv, type FetchLike } from "@seam/market-data";
 import { createJsonRpcTransport } from "@seam/chain";
 import { readV3Portfolio } from "@seam/protocol-adapters";
+import { createPublicClient, http } from "viem";
+import { CreditReader, creditDeploymentFor } from "@seam/credit";
 import { createApi } from "./server.js";
 
 const env = process.env;
@@ -17,6 +19,20 @@ const { providers, missing: missingKeys } = providersFromEnv(
   registry,
   fetch as unknown as FetchLike,
 );
+const creditChainId = 420420777;
+const creditDeployment = creditDeploymentFor(creditChainId);
+const creditReader =
+  env.SEAM_V3_CREDIT === "0" || !creditDeployment
+    ? undefined
+    : new CreditReader(
+        createPublicClient({
+          transport: http(env.SEAM_V3_EVM_RPC_URL ?? "https://test-evm-rpc-v3.portaldot.dev", {
+            timeout: 20_000,
+          }),
+        }),
+        creditDeployment.credit,
+      );
+const nowSec = () => BigInt(Math.floor(Date.now() / 1000));
 const { server } = createApi({
   domain: env.SEAM_API_DOMAIN!,
   origin: env.SEAM_API_ORIGIN!,
@@ -25,6 +41,11 @@ const { server } = createApi({
   providers,
   missingProviderKeys: missingKeys,
   secureCookies: env.SEAM_INSECURE_COOKIES !== "1",
+  credit: creditReader && {
+    chainId: creditChainId,
+    loan: (id) => creditReader.loan(id, nowSec()),
+    loansOf: (a) => creditReader.loansOf(a, nowSec(), 200n),
+  },
   portfolio:
     env.SEAM_V3_PORTFOLIO === "0"
       ? undefined

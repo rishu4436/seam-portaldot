@@ -28,3 +28,12 @@ SEAM_SIGNER=<keystore path> SEAM_SIGNER_PASSWORD=... \
 ```
 
 Limitations: a single pool and small amounts; the DUCAT pool's price is not an external market price.
+
+| File                                         | What it shows                                                                         | Tx / block                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `credit-setup-*.json`, `credit-presim-*.json` | Collateral asset 806708 created, test assets minted, lender funded; approval presimulation | see files                                                                |
+| `credit-deploy-1796583704.json`              | SeamP2PCredit deployed; on-chain runtime equals build                                 | `0xdd367dcae38346c6d020295da0693f3b91932c0d5b864dfd52c2fbc01eafe3f3` / #782270 |
+| `credit-request-lifecycle-1796584232.json`   | Request → take → partial + full repay; collateral returned; reconciled                | repay `0xa6b840c9…4f7c` / #782358                                        |
+| `credit-offer-default-lifecycle-1796584533.json` | Offer → EVM borrower accepts → default → lender claims collateral; reconciled    | claim `0xc1b9a4cc…3196` / #782408                                        |
+| `credit-cancel-lifecycle-1796584659.json`    | Request → cancel; collateral returned                                                 | cancel `0xc0fbd21d…ca5a` / #782429                                       |
+| `credit-state.json`                          | Script state (contract, EVM party address, runs)                                      | —                                                                        |

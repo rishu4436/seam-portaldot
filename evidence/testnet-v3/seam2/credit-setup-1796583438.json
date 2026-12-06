@@ -1,0 +1,147 @@
+{
+ "kind": "seam2-credit-setup",
+ "network": "Portaldot V3 testnet",
+ "genesisHash": "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd",
+ "specVersion": 3002,
+ "evmChainId": 420420777,
+ "explorer": "https://node-console.portaldot.dev",
+ "runtimeCodeKeccak": "0xf5eb07f4db651a02b618c2c14501facd6795dfc57afdbd8aa2527ed834e95353",
+ "assets": {
+  "principal": {
+   "assetId": 806707,
+   "precompile": "0x000c4f3300000000000000000000000000010000"
+  },
+  "collateral": {
+   "assetId": 806708,
+   "precompile": "0x000c4f3400000000000000000000000000010000"
+  }
+ },
+ "recordedAt": "2026-12-06T18:57:18.515Z",
+ "steps": [
+  {
+   "what": "Assets.create(806708)",
+   "txHash": "0xba4d15a8aa2775eaae48fcb10ce2d6421a446635d5acbf70370f9b229846315e",
+   "block": {
+    "number": 782211,
+    "hash": "0x464879ba694791b9a6e9d5b76ab0f69b909e14bb685191e6a62986e6fa829621"
+   },
+   "success": true,
+   "events": [
+    "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1620268531805)",
+    "Balances.Reserved(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 100000000000000)",
+    "Assets.Created(806708, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467)",
+    "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 1620268531805)",
+    "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1620268531805, 0)",
+    "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":15859,\"refTime\":1241290000}})"
+   ]
+  },
+  {
+   "what": "fund lender 3 tPOT",
+   "txHash": "0xe2e08fef71df27567c35989282190cad21d2ae7faa9a645cac1ccc537a8d3ec7",
+   "block": {
+    "number": 782214,
+    "hash": "0xc6812d8db1343cfbcf9f83137eee40d177cac745eefcb5bbd234975f8003585f"
+   },
+   "success": true,
+   "events": [
+    "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1500201064408)",
+    "System.NewAccount(0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee)",
+    "Balances.Endowed(0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee, 300000000000000)",
+    "Balances.Transfer(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee, 300000000000000)",
+    "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 1500201064408)",
+    "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1500201064408, 0)",
+    "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":15777,\"refTime\":764602000}})"
+   ]
+  },
+  {
+   "what": "mint 20000 of 806707 to lender",
+   "txHash": "0xba0ea0e1f172b3a6b5169983ec389ae1a35c47e37627148bdae5c29c51de0e1d",
+   "block": {
+    "number": 782218,
+    "hash": "0x5fcddad8a8014423fae7f6c135b09f5dcefab0ab5adf7a1abe4a973849823fb8"
+   },
+   "success": true,
+   "events": [
+    "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1500217122574)",
+    "Assets.Issued(806707, 0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee, 20000)",
+    "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 1500217122574)",
+    "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1500217122574, 0)",
+    "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":15859,\"refTime\":878070000}})"
+   ]
+  },
+  {
+   "what": "mint 20000 of 806708 to borrower",
+   "txHash": "0x1752c94b68da642ac6d87bd699022933cbb42a6c8ae49f214b00d1ff57e5ae5d",
+   "block": {
+    "number": 782222,
+    "hash": "0x770f489919c08ff19deccfd15e47c57ca1b528d46e4f63f1a9682e11282a0e1c"
+   },
+   "success": true,
+   "events": [
+    "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1500217121484)",
+    "Assets.Issued(806708, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 20000)",
+    "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 1500217121484)",
+    "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1500217121484, 0)",
+    "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":15859,\"refTime\":878070000}})"
+   ]
+  },
+  {
+   "what": "mint 1 of 806708 to lender (asset account)",
+   "txHash": "0xb17ddd2207e04348dd48598bf1d9b1b7dd8e494c1e5b2ac945d95b4837f39c87",
+   "block": {
+    "number": 782226,
+    "hash": "0xbb8b15175ad264de08e9a1789d803f2027a26598c4a5a8e169a30fd4f40e9032"
+   },
+   "success": true,
+   "events": [
+    "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1470217120395)",
+    "Assets.Issued(806708, 0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee, 1)",
+    "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 1470217120395)",
+    "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1470217120395, 0)",
+    "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":15859,\"refTime\":878070000}})"
+   ]
+  }
+ ],
+ "before": {
+  "finalizedBlock": 782207,
+  "borrower": {
+   "address": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+   "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+   "free": "97884239237771621",
+   "reserved": "240000000000000"
+  },
+  "assets": {
+   "806707:borrower": "999997188",
+   "806707:lender": "0",
+   "806708:borrower": "0",
+   "806708:lender": "0"
+  },
+  "lender": {
+   "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+   "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+   "free": "0",
+   "reserved": "0"
+  }
+ },
+ "after": {
+  "finalizedBlock": 782226,
+  "borrower": {
+   "address": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+   "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+   "free": "97476648116810955",
+   "reserved": "340000000000000"
+  },
+  "assets": {
+   "806707:borrower": "999997188",
+   "806707:lender": "20000",
+   "806708:borrower": "20000",
+   "806708:lender": "1"
+  },
+  "lender": {
+   "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+   "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+   "free": "300000000000000",
+   "reserved": "0"
+  }
+ }
+}

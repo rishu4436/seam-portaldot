@@ -15,11 +15,13 @@
   "dependencies": {
     "@polkadot/util-crypto": "^14.0.3",
     "@seam/chain": "file:../../packages/chain",
+    "@seam/credit": "file:../../packages/credit",
     "@seam/finance": "file:../../packages/finance",
     "@seam/identity": "file:../../packages/identity",
     "@seam/intents": "file:../../packages/intents",
     "@seam/market-data": "file:../../packages/market-data",
     "@seam/protocol-adapters": "file:../../packages/protocol-adapters",
+    "viem": "2.58.10",
     "zod": "4.6.7"
   },
   "license": "Apache-2.0",
