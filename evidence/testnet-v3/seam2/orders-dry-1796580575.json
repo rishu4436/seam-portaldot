@@ -1,0 +1,245 @@
+{
+ "kind": "seam2-advanced-orders",
+ "network": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1",
+ "account": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+ "asset": 8801000,
+ "submit": false,
+ "startedAt": "2026-12-06T18:07:14.380Z",
+ "orders": [
+  {
+   "owner": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+   "base": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1/asset:8801000",
+   "quote": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1/native:0",
+   "createdAt": 1796580444,
+   "expiresAt": 1796584049,
+   "maxSlippageBps": 100,
+   "id": "A-limit-buy-1796580449",
+   "execution": "keeper",
+   "kind": "limit",
+   "side": "buy",
+   "limitPriceWad": "1078243603434133",
+   "amountIn": "3000000000000"
+  },
+  {
+   "owner": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+   "base": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1/asset:8801000",
+   "quote": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1/native:0",
+   "createdAt": 1796580444,
+   "expiresAt": 1796584049,
+   "maxSlippageBps": 100,
+   "id": "B-limit-buy-low-1796580449",
+   "execution": "keeper",
+   "kind": "limit",
+   "side": "buy",
+   "limitPriceWad": "528550785997124",
+   "amountIn": "3000000000000"
+  },
+  {
+   "owner": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+   "base": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1/asset:8801000",
+   "quote": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1/native:0",
+   "createdAt": 1796580444,
+   "expiresAt": 1796584049,
+   "maxSlippageBps": 100,
+   "id": "C-alert-tp-1796580449",
+   "execution": "alert",
+   "kind": "take-profit",
+   "targetPriceWad": "943832450908800",
+   "amountIn": "100000000000"
+  },
+  {
+   "owner": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+   "base": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1/asset:8801000",
+   "quote": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1/native:0",
+   "createdAt": 1796580444,
+   "expiresAt": 1796584049,
+   "maxSlippageBps": 100,
+   "id": "D-stop-loss-1796580449",
+   "execution": "keeper",
+   "kind": "stop-loss",
+   "stopPriceWad": "524351361616000",
+   "amountIn": "100000000000"
+  }
+ ],
+ "checks": [
+  {
+   "round": 1,
+   "at": "2026-12-06T18:08:33.914Z",
+   "results": [
+    {
+     "orderId": "A-limit-buy-1796580449",
+     "decision": "execute",
+     "reason": "price 1057101571994249 crossed limit 1078243603434133",
+     "runState": "FAILED"
+    },
+    {
+     "orderId": "B-limit-buy-low-1796580449",
+     "decision": "wait",
+     "reason": "limit not reached"
+    },
+    {
+     "orderId": "C-alert-tp-1796580449",
+     "decision": "alert",
+     "reason": "target reached"
+    },
+    {
+     "orderId": "D-stop-loss-1796580449",
+     "decision": "wait",
+     "reason": "stop not reached"
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "at": "2026-12-06T18:09:28.986Z",
+   "results": [
+    {
+     "orderId": "A-limit-buy-1796580449",
+     "decision": "execute",
+     "reason": "price 1057101571994249 crossed limit 1078243603434133",
+     "runState": "FAILED"
+    },
+    {
+     "orderId": "B-limit-buy-low-1796580449",
+     "decision": "wait",
+     "reason": "limit not reached"
+    },
+    {
+     "orderId": "D-stop-loss-1796580449",
+     "decision": "wait",
+     "reason": "stop not reached"
+    }
+   ]
+  }
+ ],
+ "fills": {
+  "A-limit-buy-1796580449": {
+   "runId": "order:A-limit-buy-1796580449:0",
+   "state": "FAILED",
+   "problems": [
+    "submission failed: dry mode: not broadcasting"
+   ],
+   "events": [
+    {
+     "state": "RECEIVED",
+     "at": 1796580520
+    },
+    {
+     "state": "VALIDATED",
+     "at": 1796580520
+    },
+    {
+     "state": "PLANNED",
+     "at": 1796580532
+    },
+    {
+     "state": "SIMULATED",
+     "at": 1796580537,
+     "detail": "unsigned recheck passed; signed dry run runs at the submit gate"
+    },
+    {
+     "state": "POLICY_PASSED",
+     "at": 1796580537
+    },
+    {
+     "state": "AWAITING_AUTHORIZATION",
+     "at": 1796580537
+    },
+    {
+     "state": "AUTHORIZED",
+     "at": 1796580537
+    },
+    {
+     "state": "REVALIDATED",
+     "at": 1796580540
+    },
+    {
+     "state": "FAILED",
+     "at": 1796580558,
+     "detail": "submission failed: dry mode: not broadcasting"
+    }
+   ],
+   "minOutFloor": "278230261737",
+   "quote": {
+    "quoteId": "0xf0a0223d67991ec3bbb380c266ca8233ad0cd45d2f2b81c4961ca59b7f2d5f4b",
+    "amountIn": "3000000000000",
+    "quotedOut": "283794866972",
+    "minOut": "280956918302",
+    "slippageBps": 100
+   },
+   "signedDryRun": "ok"
+  }
+ },
+ "before": {
+  "block": 781726,
+  "free": "97889049551049348",
+  "asset": "4935894802245"
+ },
+ "pricesAtStart": {
+  "buyPriceWad": "1057101571994249",
+  "sellPriceWad": "1048702723232000"
+ },
+ "finalStates": {
+  "A-limit-buy-1796580449": {
+   "status": "open",
+   "runs": 0,
+   "filledIn": "0",
+   "history": [
+    {
+     "at": 1796580449,
+     "event": "triggered: price 1057101571994249 crossed limit 1078243603434133 (order:A-limit-buy-1796580449:0)"
+    },
+    {
+     "at": 1796580449,
+     "event": "not filled: submission failed: dry mode: not broadcasting"
+    },
+    {
+     "at": 1796580513,
+     "event": "triggered: price 1057101571994249 crossed limit 1078243603434133 (order:A-limit-buy-1796580449:0)"
+    },
+    {
+     "at": 1796580513,
+     "event": "not filled: submission failed: dry mode: not broadcasting"
+    }
+   ]
+  },
+  "B-limit-buy-low-1796580449": {
+   "status": "open",
+   "runs": 0,
+   "filledIn": "0",
+   "history": []
+  },
+  "C-alert-tp-1796580449": {
+   "status": "triggered",
+   "runs": 1,
+   "filledIn": "0",
+   "history": [
+    {
+     "at": 1796580500,
+     "event": "alert: target reached"
+    }
+   ],
+   "lastRunAt": 1796580500
+  },
+  "D-stop-loss-1796580449": {
+   "status": "open",
+   "runs": 0,
+   "filledIn": "0",
+   "history": []
+  }
+ },
+ "notifications": [
+  {
+   "title": "Price alert",
+   "detail": "take-profit alert: target reached. This is an alert, not an executed order.",
+   "severity": "info",
+   "subject": "C-alert-tp-1796580449"
+  }
+ ],
+ "after": {
+  "block": 781748,
+  "free": "97889049551049348",
+  "asset": "4935894802245"
+ },
+ "ok": true
+}

@@ -24,7 +24,8 @@
     "@noble/hashes": "^1.8.0",
     "@seam/chain": "file:../chain",
     "@seam/finance": "file:../finance",
-    "@polkadot/util-crypto": "^14.0.3"
+    "@polkadot/util-crypto": "^14.0.3",
+    "@seam/intents": "file:../intents"
   },
   "devDependencies": {
     "@seam/shield": "file:../shield"
