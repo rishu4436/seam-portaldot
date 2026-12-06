@@ -542,11 +542,12 @@ if (PHASE === "setup") {
       { Id: ADDRESS },
       "20000",
     ]);
-  if ((await assetBal(COLLATERAL_ASSET, lenderAcct)) < 1n)
-    await send(`mint 1 of ${COLLATERAL_ASSET} to lender (asset account)`, "Assets", "mint", [
+  // The EVM key is the borrower in lifecycle B, so it needs collateral of its own.
+  if ((await assetBal(COLLATERAL_ASSET, lenderAcct)) < 1000n)
+    await send(`mint 2000 of ${COLLATERAL_ASSET} to EVM key`, "Assets", "mint", [
       COLLATERAL_ASSET,
       { Id: lenderAcct },
-      "1",
+      "2000",
     ]);
   state.lender = { h160: lender.address, accountId32: lenderAcct };
   saveState();
@@ -732,7 +733,7 @@ if (PHASE === "request") {
       label: "borrower open request",
       contract: credit,
       data: creditCalldata.openRequest(terms, await nowSec()),
-      storageDepositLimit: 20n * UNIT,
+      storageDepositLimit: 30n * UNIT, // measured: ~23.05 tPOT (5 new slots ~4.4 each + 1 tPOT asset account)
     }),
   );
   const id = await reader().loanCount();
@@ -863,7 +864,10 @@ if (PHASE === "request") {
 }
 
 if (PHASE === "offer") {
-  // B: lender offer -> borrower accept -> no repayment -> maturity -> lender claims collateral (default)
+  // B: offer -> accept -> no repayment -> maturity -> lender claims collateral (default).
+  // Roles are swapped against lifecycle A so each signing path plays both sides: the sr25519 account (SEAM
+  // engine) is the LENDER and pays the ~22 tPOT storage deposit of `open`; the EVM key is the BORROWER and
+  // only needs fees (its take writes no new storage slots).
   if (!SUBMIT) throw new Error("--submit required");
   await requireBudget(30n * UNIT, "lifecycle B");
   const steps = [];
@@ -880,61 +884,64 @@ if (PHASE === "offer") {
   };
   const start = await snapshot();
   steps.push(
-    await evmSend({
-      label: "lender approve principal (exact)",
-      to: P,
+    await seamRevive({
+      label: "lender (sr25519) approve principal (exact)",
+      contract: P,
       data: creditCalldata.approve(credit, terms.principal),
+      storageDepositLimit: 5n * UNIT,
     }),
   );
   steps.push(
-    await evmSend({
-      label: "lender open offer",
-      to: credit,
+    await seamRevive({
+      label: "lender (sr25519) open offer",
+      contract: credit,
       data: creditCalldata.openOffer(terms, await nowSec()),
+      storageDepositLimit: 30n * UNIT,
     }),
   );
   const id = await reader().loanCount();
   steps.at(-1).loanAfter = await loanJson(id);
-  probes.selfAccept = await probe(L, credit, creditCalldata.take(id));
+  probes.selfAccept = await probe(B, credit, creditCalldata.take(id));
+  probes.acceptWithoutCollateralApproval = await probe(L, credit, creditCalldata.take(id));
   steps.push(
-    await seamRevive({
-      label: "borrower approve collateral (exact)",
-      contract: C,
+    await evmSend({
+      label: "borrower (EVM) approve collateral (exact)",
+      to: C,
       data: creditCalldata.approve(credit, terms.collateral),
-      storageDepositLimit: 5n * UNIT,
     }),
   );
   steps.push(
-    await seamRevive({
-      label: "borrower accept offer",
-      contract: credit,
+    await evmSend({
+      label: "borrower (EVM) accept offer",
+      to: credit,
       data: creditCalldata.take(id),
-      storageDepositLimit: 5n * UNIT,
     }),
   );
   steps.at(-1).loanAfter = await loanJson(id);
-  probes.claimBeforeMaturity = await probe(L, credit, creditCalldata.claim(id));
-  probes.borrowerCannotClaim = await probe(B, credit, creditCalldata.claim(id));
+  probes.claimBeforeMaturity = await probe(B, credit, creditCalldata.claim(id));
+  probes.borrowerCannotClaim = await probe(L, credit, creditCalldata.claim(id));
   const v = await reader().loan(id, await nowSec());
   while ((await nowSec()) < v.claimableAt) await sleep(6000);
   await sleep(12000);
-  probes.claimAfterMaturityByOther = await probe(B, credit, creditCalldata.claim(id));
+  probes.claimAfterMaturityByBorrower = await probe(L, credit, creditCalldata.claim(id));
   steps.push(
-    await evmSend({
-      label: "lender claim collateral (default)",
-      to: credit,
+    await seamRevive({
+      label: "lender (sr25519) claim collateral (default)",
+      contract: credit,
       data: creditCalldata.claim(id),
+      storageDepositLimit: 5n * UNIT,
     }),
   );
   steps.at(-1).loanAfter = await loanJson(id);
-  probes.repayAfterDefault = await probe(B, credit, creditCalldata.repay(id, 1n));
+  probes.repayAfterDefault = await probe(L, credit, creditCalldata.repay(id, 1n));
   const end = await snapshot();
   const d = (k) => BigInt(end.assets[k]) - BigInt(start.assets[k]);
+  // snapshot keys: "borrower" = sr25519 account (lender here), "lender" = EVM key (borrower here)
   const expected = {
-    [`${PRINCIPAL_ASSET}:borrower`]: terms.principal,
-    [`${PRINCIPAL_ASSET}:lender`]: -terms.principal,
-    [`${COLLATERAL_ASSET}:borrower`]: -terms.collateral,
-    [`${COLLATERAL_ASSET}:lender`]: terms.collateral,
+    [`${PRINCIPAL_ASSET}:borrower`]: -terms.principal,
+    [`${PRINCIPAL_ASSET}:lender`]: terms.principal,
+    [`${COLLATERAL_ASSET}:lender`]: -terms.collateral,
+    [`${COLLATERAL_ASSET}:borrower`]: terms.collateral,
     [`${PRINCIPAL_ASSET}:credit`]: 0n,
     [`${COLLATERAL_ASSET}:credit`]: 0n,
   };
@@ -946,6 +953,7 @@ if (PHASE === "offer") {
   );
   writeRun("offer-default-lifecycle", {
     loanId: id,
+    roles: { lender: "sr25519 account via SEAM engine", borrower: "EVM key via eth_sendRawTransaction" },
     terms,
     steps,
     probes,
@@ -987,7 +995,7 @@ if (PHASE === "cancel") {
       label: "borrower open request",
       contract: credit,
       data: creditCalldata.openRequest(terms, await nowSec()),
-      storageDepositLimit: 20n * UNIT,
+      storageDepositLimit: 30n * UNIT, // measured: ~23.05 tPOT (5 new slots ~4.4 each + 1 tPOT asset account)
     }),
   );
   const id = await reader().loanCount();

@@ -3,7 +3,11 @@
  "runs": [
   "credit-setup-1796583438.json",
   "credit-presim-1796583534.json",
-  "credit-deploy-1796583704.json"
+  "credit-deploy-1796583704.json",
+  "credit-request-lifecycle-1796584232.json",
+  "credit-setup-1796584296.json",
+  "credit-offer-default-lifecycle-1796584533.json",
+  "credit-cancel-lifecycle-1796584659.json"
  ],
  "baseline": {
   "total": "98124239237771621",

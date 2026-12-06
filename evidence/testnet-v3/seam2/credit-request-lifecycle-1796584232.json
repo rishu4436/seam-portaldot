@@ -1,0 +1,588 @@
+{
+ "kind": "seam2-credit-request-lifecycle",
+ "network": "Portaldot V3 testnet",
+ "genesisHash": "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd",
+ "specVersion": 3002,
+ "evmChainId": 420420777,
+ "explorer": "https://node-console.portaldot.dev",
+ "contract": "0x635c63e571ed25dd498582cf3a7b6e6214616764",
+ "runtimeCodeKeccak": "0xd78372fdb401c638e4ce39d9e22384067825ce76d6fdd2a66c594b76e0b6c1b4",
+ "assets": {
+  "principal": {
+   "assetId": 806707,
+   "precompile": "0x000c4f3300000000000000000000000000010000"
+  },
+  "collateral": {
+   "assetId": 806708,
+   "precompile": "0x000c4f3400000000000000000000000000010000"
+  }
+ },
+ "recordedAt": "2026-12-06T19:10:32.939Z",
+ "loanId": "1",
+ "terms": {
+  "principalToken": "0x000c4f3300000000000000000000000000010000",
+  "collateralToken": "0x000c4f3400000000000000000000000000010000",
+  "principal": "1000",
+  "interest": "25",
+  "collateral": "1500",
+  "duration": "3600",
+  "gracePeriod": "600",
+  "openUntil": "1796587590"
+ },
+ "steps": [
+  {
+   "label": "borrower approve collateral (exact)",
+   "path": "SEAM engine (sr25519 signer, Substrate Revive.call)",
+   "policyAllowed": true,
+   "policyBlocks": [],
+   "result": "not_verified",
+   "txHash": "0x9a7edce5289d1b98cd47a30ff915f6a603f8a9806c323ff17f684cc2742249fb",
+   "block": {
+    "number": 782325,
+    "hash": "0x31c50a21225642ac9d6ba333549a78eacec6955debef5b22df81de781fad817a"
+   },
+   "stepStatus": "finalized",
+   "verification": "unknown",
+   "events": [
+    "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 2188739022413)",
+    "Balances.Unreserved(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 10000000000000)",
+    "Assets.ApprovalCancelled(806708, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee)",
+    "Balances.Reserved(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 10000000000000)",
+    "Assets.ApprovedTransfer(806708, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee, 1500)",
+    "Revive.ContractEmitted(0x000c4f3400000000000000000000000000010000, 0x00000000000000000000000000000000000000000000000000000000000005dc, [\"0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925\",\"0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec\",\"0x000000000000000000000000635c63e571ed25dd498582cf3a7b6e6214616764\"])",
+    "Balances.Deposit(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 8400583105)",
+    "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 2180338439308)",
+    "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 2180338439308, 0)",
+    "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":30872,\"refTime\":1735687239}})"
+   ],
+   "creditEvents": [],
+   "success": true,
+   "before": {
+    "finalizedBlock": 782320,
+    "borrower": {
+     "address": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+     "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+     "free": "83789676572135845",
+     "reserved": "350000000000000"
+    },
+    "assets": {
+     "806707:borrower": "999997188",
+     "806707:lender": "20000",
+     "806707:credit": "0",
+     "806708:borrower": "20000",
+     "806708:lender": "1",
+     "806708:credit": "0"
+    },
+    "lender": {
+     "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+     "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+     "free": "300000000000000",
+     "reserved": "0"
+    }
+   }
+  },
+  {
+   "label": "borrower open request",
+   "path": "SEAM engine (sr25519 signer, Substrate Revive.call)",
+   "policyAllowed": true,
+   "policyBlocks": [],
+   "result": "not_verified",
+   "txHash": "0xbe9a4d088d40ea6d8cc75c65d116fb35f70f4afb2d312b46d78c1ead533cee97",
+   "block": {
+    "number": 782331,
+    "hash": "0x3f1966c2359052749792f8487b4fb261f3f623784039893c2120899e6d901bf3"
+   },
+   "stepStatus": "finalized",
+   "verification": "unknown",
+   "events": [
+    "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 4428738893030)",
+    "Revive.ContractEmitted(0x635c63e571ed25dd498582cf3a7b6e6214616764, 0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, [\"0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129\",\"0x0000000000000000000000000000000000000000000000000000000000000001\",\"0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec\"])",
+    "Assets.Transferred(806708, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee, 1500)",
+    "Balances.Unreserved(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 10000000000000)",
+    "Revive.ContractEmitted(0x000c4f3400000000000000000000000000010000, 0x00000000000000000000000000000000000000000000000000000000000005dc, [\"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef\",\"0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec\",\"0x000000000000000000000000635c63e571ed25dd498582cf3a7b6e6214616764\"])",
+    "Balances.TransferAndHold({\"revive\":\"StorageDepositReserve\"}, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee, 2304900000000000)",
+    "Balances.Deposit(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 8233261293)",
+    "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 4420505631737)",
+    "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 4420505631737, 0)",
+    "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":91061,\"refTime\":2917369120}})"
+   ],
+   "creditEvents": [
+    {
+     "id": "1",
+     "actor": "0x81ed1dfbec067703FdcA3DaA7efcbEff4bA101EC",
+     "action": "opened",
+     "value": "0",
+     "total": "0"
+    }
+   ],
+   "success": true,
+   "before": {
+    "finalizedBlock": 782326,
+    "borrower": {
+     "address": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+     "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+     "free": "83787496233696537",
+     "reserved": "350000000000000"
+    },
+    "assets": {
+     "806707:borrower": "999997188",
+     "806707:lender": "20000",
+     "806707:credit": "0",
+     "806708:borrower": "20000",
+     "806708:lender": "1",
+     "806708:credit": "0"
+    },
+    "lender": {
+     "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+     "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+     "free": "300000000000000",
+     "reserved": "0"
+    }
+   },
+   "loanAfter": {
+    "id": "1",
+    "kind": "request",
+    "state": "open",
+    "phase": "open",
+    "borrower": "0x81ed1dfbec067703FdcA3DaA7efcbEff4bA101EC",
+    "lender": null,
+    "principalToken": "0x000C4f3300000000000000000000000000010000",
+    "collateralToken": "0x000C4f3400000000000000000000000000010000",
+    "principal": "1000",
+    "interest": "25",
+    "collateral": "1500",
+    "repaid": "0",
+    "totalDue": "1025",
+    "outstanding": "0",
+    "aprBps": "2190000",
+    "maturity": null,
+    "claimableAt": null,
+    "secondsToMaturity": null
+   }
+  },
+  {
+   "label": "lender approve principal (exact)",
+   "path": "Ethereum JSON-RPC (secp256k1 lender key, eth_sendRawTransaction)",
+   "txHash": "0x05a50bb392b7fecf459e9dca9780e70cb409df097b7dccc75b90d1867f9a6f28",
+   "block": {
+    "number": 782336,
+    "hash": "0x644a062b1f8570941e521ce65bebb2f4099f96318c8529fe235f63a1fa6db3a4"
+   },
+   "status": "success",
+   "finalized": true,
+   "gasUsed": "2588904128907",
+   "effectiveGasPrice": "7070",
+   "feeWei": "18303552191372490",
+   "logs": [
+    {
+     "address": "0x000c4f3300000000000000000000000000010000",
+     "topics": [
+      "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925",
+      "0x0000000000000000000000003ff56307212d525628832b35de2150ac04a0decf",
+      "0x000000000000000000000000635c63e571ed25dd498582cf3a7b6e6214616764"
+     ],
+     "data": "0x00000000000000000000000000000000000000000000000000000000000003e8"
+    }
+   ],
+   "creditEvents": [],
+   "success": true,
+   "before": {
+    "finalizedBlock": 782332,
+    "borrower": {
+     "address": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+     "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+     "free": "81488175728064800",
+     "reserved": "340000000000000"
+    },
+    "assets": {
+     "806707:borrower": "999997188",
+     "806707:lender": "20000",
+     "806707:credit": "0",
+     "806708:borrower": "18500",
+     "806708:lender": "1",
+     "806708:credit": "1500"
+    },
+    "lender": {
+     "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+     "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+     "free": "300000000000000",
+     "reserved": "0"
+    }
+   }
+  },
+  {
+   "label": "lender take (fund request)",
+   "path": "Ethereum JSON-RPC (secp256k1 lender key, eth_sendRawTransaction)",
+   "txHash": "0x9031bf63d4efa5c091f17151f97d4bbf4202236712e4dd9764d441222cf5535b",
+   "block": {
+    "number": 782340,
+    "hash": "0x3c08fcec8034a2841191fde2afbf4fb1cb1fe74ffb725f24b120a2ae9c070e5a"
+   },
+   "status": "success",
+   "finalized": true,
+   "gasUsed": "2122352396572",
+   "effectiveGasPrice": "7070",
+   "feeWei": "15005031443764040",
+   "logs": [
+    {
+     "address": "0x635c63e571ed25dd498582cf3a7b6e6214616764",
+     "topics": [
+      "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+      "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "0x0000000000000000000000003ff56307212d525628832b35de2150ac04a0decf"
+     ],
+     "data": "0x0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000006b15c0b80000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+     "address": "0x000c4f3300000000000000000000000000010000",
+     "topics": [
+      "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+      "0x0000000000000000000000003ff56307212d525628832b35de2150ac04a0decf",
+      "0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec"
+     ],
+     "data": "0x00000000000000000000000000000000000000000000000000000000000003e8"
+    }
+   ],
+   "creditEvents": [
+    {
+     "id": "1",
+     "actor": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+     "action": "activated",
+     "value": "1796587704",
+     "total": "0"
+    }
+   ],
+   "success": true,
+   "before": {
+    "finalizedBlock": 782336,
+    "borrower": {
+     "address": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+     "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+     "free": "81488175728064800",
+     "reserved": "340000000000000"
+    },
+    "assets": {
+     "806707:borrower": "999997188",
+     "806707:lender": "20000",
+     "806707:credit": "0",
+     "806708:borrower": "18500",
+     "806708:lender": "1",
+     "806708:credit": "1500"
+    },
+    "lender": {
+     "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+     "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+     "free": "288169644780862",
+     "reserved": "10000000000000"
+    }
+   },
+   "loanAfter": {
+    "id": "1",
+    "kind": "request",
+    "state": "active",
+    "phase": "current",
+    "borrower": "0x81ed1dfbec067703FdcA3DaA7efcbEff4bA101EC",
+    "lender": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+    "principalToken": "0x000C4f3300000000000000000000000000010000",
+    "collateralToken": "0x000C4f3400000000000000000000000000010000",
+    "principal": "1000",
+    "interest": "25",
+    "collateral": "1500",
+    "repaid": "0",
+    "totalDue": "1025",
+    "outstanding": "1025",
+    "aprBps": "2190000",
+    "maturity": "1796587704",
+    "claimableAt": "1796588305",
+    "secondsToMaturity": "3588"
+   }
+  },
+  {
+   "label": "borrower approve repayment (exact)",
+   "path": "SEAM engine (sr25519 signer, Substrate Revive.call)",
+   "policyAllowed": true,
+   "policyBlocks": [],
+   "result": "not_verified",
+   "txHash": "0x4fc15b3090941cc7ca5a0f49a1afb72ee35c025d7d78293e3478d661cd6a991d",
+   "block": {
+    "number": 782346,
+    "hash": "0x1403db727ae3a31440df9af783de3c20e43f95b04e474c553e6d0d2b41fccbb7"
+   },
+   "stepStatus": "finalized",
+   "verification": "unknown",
+   "events": [
+    "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 2188738569732)",
+    "Balances.Reserved(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 10000000000000)",
+    "Assets.ApprovedTransfer(806707, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee, 1025)",
+    "Revive.ContractEmitted(0x000c4f3300000000000000000000000000010000, 0x0000000000000000000000000000000000000000000000000000000000000401, [\"0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925\",\"0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec\",\"0x000000000000000000000000635c63e571ed25dd498582cf3a7b6e6214616764\"])",
+    "Balances.Deposit(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 8441038443)",
+    "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 2180297531289)",
+    "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 2180297531289, 0)",
+    "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":27197,\"refTime\":1446638239}})"
+   ],
+   "creditEvents": [],
+   "success": true,
+   "before": {
+    "finalizedBlock": 782341,
+    "borrower": {
+     "address": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+     "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+     "free": "81488175728064800",
+     "reserved": "340000000000000"
+    },
+    "assets": {
+     "806707:borrower": "999998188",
+     "806707:lender": "19000",
+     "806707:credit": "0",
+     "806708:borrower": "18500",
+     "806708:lender": "1",
+     "806708:credit": "1500"
+    },
+    "lender": {
+     "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+     "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+     "free": "296669141636486",
+     "reserved": "0"
+    }
+   }
+  },
+  {
+   "label": "borrower partial repay 400",
+   "path": "SEAM engine (sr25519 signer, Substrate Revive.call)",
+   "policyAllowed": true,
+   "policyBlocks": [],
+   "result": "not_verified",
+   "txHash": "0xf9ff6d71a3c42ab62face22fd772989daa10aeac2c026c3409fca0330b96f892",
+   "block": {
+    "number": 782352,
+    "hash": "0x3091b4d6b4535e89957ecb751d80cc8505a2adc53949117fc706fa4f875e85a1"
+   },
+   "stepStatus": "finalized",
+   "verification": "unknown",
+   "events": [
+    "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 2188738440342)",
+    "Revive.ContractEmitted(0x635c63e571ed25dd498582cf3a7b6e6214616764, 0x000000000000000000000000000000000000000000000000000000000000000300000000000000000000000000000000000000000000000000000000000001900000000000000000000000000000000000000000000000000000000000000190, [\"0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129\",\"0x0000000000000000000000000000000000000000000000000000000000000001\",\"0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec\"])",
+    "Assets.Transferred(806707, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee, 400)",
+    "Revive.ContractEmitted(0x000c4f3300000000000000000000000000010000, 0x0000000000000000000000000000000000000000000000000000000000000190, [\"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef\",\"0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec\",\"0x0000000000000000000000003ff56307212d525628832b35de2150ac04a0decf\"])",
+    "Balances.Deposit(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 8295300572)",
+    "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 2180443139770)",
+    "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 2180443139770, 0)",
+    "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":91253,\"refTime\":2475821990}})"
+   ],
+   "creditEvents": [
+    {
+     "id": "1",
+     "actor": "0x81ed1dfbec067703FdcA3DaA7efcbEff4bA101EC",
+     "action": "repayment",
+     "value": "400",
+     "total": "400"
+    }
+   ],
+   "success": true,
+   "before": {
+    "finalizedBlock": 782347,
+    "borrower": {
+     "address": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+     "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+     "free": "81475995430533511",
+     "reserved": "350000000000000"
+    },
+    "assets": {
+     "806707:borrower": "999998188",
+     "806707:lender": "19000",
+     "806707:credit": "0",
+     "806708:borrower": "18500",
+     "806708:lender": "1",
+     "806708:credit": "1500"
+    },
+    "lender": {
+     "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+     "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+     "free": "296669141636486",
+     "reserved": "0"
+    }
+   },
+   "loanAfter": {
+    "id": "1",
+    "kind": "request",
+    "state": "active",
+    "phase": "current",
+    "borrower": "0x81ed1dfbec067703FdcA3DaA7efcbEff4bA101EC",
+    "lender": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+    "principalToken": "0x000C4f3300000000000000000000000000010000",
+    "collateralToken": "0x000C4f3400000000000000000000000000010000",
+    "principal": "1000",
+    "interest": "25",
+    "collateral": "1500",
+    "repaid": "400",
+    "totalDue": "1025",
+    "outstanding": "625",
+    "aprBps": "2190000",
+    "maturity": "1796587704",
+    "claimableAt": "1796588305",
+    "secondsToMaturity": "3510"
+   }
+  },
+  {
+   "label": "borrower repay remainder (overpay capped)",
+   "path": "SEAM engine (sr25519 signer, Substrate Revive.call)",
+   "policyAllowed": true,
+   "policyBlocks": [],
+   "result": "not_verified",
+   "txHash": "0xa6b840c959d8127cc8885a0a9ce9aff9b72ed5bc89b65c5dbac1db4843264f7c",
+   "block": {
+    "number": 782358,
+    "hash": "0xd57a0c51f6f98de50ae0010a3f3ba03c4bf6a9d470927120fb4e1aa7828333da"
+   },
+   "stepStatus": "finalized",
+   "verification": "unknown",
+   "events": [
+    "Balances.Withdraw(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 2188738311001)",
+    "Revive.ContractEmitted(0x635c63e571ed25dd498582cf3a7b6e6214616764, 0x000000000000000000000000000000000000000000000000000000000000000300000000000000000000000000000000000000000000000000000000000002710000000000000000000000000000000000000000000000000000000000000401, [\"0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129\",\"0x0000000000000000000000000000000000000000000000000000000000000001\",\"0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec\"])",
+    "Revive.ContractEmitted(0x635c63e571ed25dd498582cf3a7b6e6214616764, 0x000000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000000, [\"0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129\",\"0x0000000000000000000000000000000000000000000000000000000000000001\",\"0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec\"])",
+    "Assets.Transferred(806707, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee, 625)",
+    "Balances.Unreserved(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 10000000000000)",
+    "Revive.ContractEmitted(0x000c4f3300000000000000000000000000010000, 0x0000000000000000000000000000000000000000000000000000000000000271, [\"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef\",\"0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec\",\"0x0000000000000000000000003ff56307212d525628832b35de2150ac04a0decf\"])",
+    "Assets.Transferred(806708, 0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1500)",
+    "Revive.ContractEmitted(0x000c4f3400000000000000000000000000010000, 0x00000000000000000000000000000000000000000000000000000000000005dc, [\"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef\",\"0x000000000000000000000000635c63e571ed25dd498582cf3a7b6e6214616764\",\"0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec\"])",
+    "Balances.TransferOnHold({\"revive\":\"StorageDepositReserve\"}, 0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee, 0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 1152450000000000)",
+    "Balances.Deposit(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 8171620412)",
+    "Balances.Deposit(0x6d6f646c70792f74727372790000000000000000000000000000000000000000, 2180566690589)",
+    "TransactionPayment.TransactionFeePaid(0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467, 2180566690589, 0)",
+    "System.ExtrinsicSuccess({\"class\":\"Normal\",\"paysFee\":\"Yes\",\"weight\":{\"proofSize\":99281,\"refTime\":3349130242}})"
+   ],
+   "creditEvents": [
+    {
+     "id": "1",
+     "actor": "0x81ed1dfbec067703FdcA3DaA7efcbEff4bA101EC",
+     "action": "repayment",
+     "value": "625",
+     "total": "1025"
+    },
+    {
+     "id": "1",
+     "actor": "0x81ed1dfbec067703FdcA3DaA7efcbEff4bA101EC",
+     "action": "closed",
+     "value": "3",
+     "total": "0"
+    }
+   ],
+   "success": true,
+   "before": {
+    "finalizedBlock": 782353,
+    "borrower": {
+     "address": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+     "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+     "free": "81473814987393741",
+     "reserved": "350000000000000"
+    },
+    "assets": {
+     "806707:borrower": "999997788",
+     "806707:lender": "19400",
+     "806707:credit": "0",
+     "806708:borrower": "18500",
+     "806708:lender": "1",
+     "806708:credit": "1500"
+    },
+    "lender": {
+     "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+     "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+     "free": "296669141636486",
+     "reserved": "0"
+    }
+   },
+   "loanAfter": {
+    "id": "1",
+    "kind": "request",
+    "state": "repaid",
+    "phase": "repaid",
+    "borrower": "0x81ed1dfbec067703FdcA3DaA7efcbEff4bA101EC",
+    "lender": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+    "principalToken": "0x0000000000000000000000000000000000000000",
+    "collateralToken": "0x0000000000000000000000000000000000000000",
+    "principal": "0",
+    "interest": "0",
+    "collateral": "0",
+    "repaid": "0",
+    "totalDue": "0",
+    "outstanding": "0",
+    "aprBps": null,
+    "maturity": "1796587704",
+    "claimableAt": "1796588305",
+    "secondsToMaturity": null
+   }
+  }
+ ],
+ "probes": {
+  "selfTake": "SELF_LOAN",
+  "claimBeforeActive": "WRONG_STATE",
+  "policyBlocksUnlistedSelector": {
+   "allowed": false,
+   "blocks": [
+    "selector_allowed"
+   ]
+  },
+  "claimBeforeMaturity": "NOT_YET_CLAIMABLE"
+ },
+ "start": {
+  "finalizedBlock": 782319,
+  "borrower": {
+   "address": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+   "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+   "free": "83789676572135845",
+   "reserved": "350000000000000"
+  },
+  "assets": {
+   "806707:borrower": "999997188",
+   "806707:lender": "20000",
+   "806707:credit": "0",
+   "806708:borrower": "20000",
+   "806708:lender": "1",
+   "806708:credit": "0"
+  },
+  "lender": {
+   "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+   "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+   "free": "300000000000000",
+   "reserved": "0"
+  }
+ },
+ "end": {
+  "finalizedBlock": 782358,
+  "borrower": {
+   "address": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+   "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+   "free": "82634084420703152",
+   "reserved": "340000000000000"
+  },
+  "assets": {
+   "806707:borrower": "999997163",
+   "806707:lender": "20025",
+   "806707:credit": "0",
+   "806708:borrower": "20000",
+   "806708:lender": "1",
+   "806708:credit": "0"
+  },
+  "lender": {
+   "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+   "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+   "free": "296669141636486",
+   "reserved": "0"
+  }
+ },
+ "expectedAssetDeltas": {
+  "806707:borrower": "-25",
+  "806707:lender": "25",
+  "806708:borrower": "0",
+  "806707:credit": "0",
+  "806708:credit": "0"
+ },
+ "observedAssetDeltas": {
+  "806707:borrower": "-25",
+  "806707:lender": "25",
+  "806708:borrower": "0",
+  "806707:credit": "0",
+  "806708:credit": "0"
+ },
+ "reconciled": true
+}
