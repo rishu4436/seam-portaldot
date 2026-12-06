@@ -9,7 +9,7 @@ Run on 2026-12-06 (IST) on branch `seam2/foundation`, Node 24.22.1, with the sam
 | `npm run format:check`          | pass                                                               |
 | `npm run build`                 | pass                                                               |
 | `npm run docs:quickstart-check` | pass                                                               |
-| `npm test`                      | 2,251 passed, 15 skipped, 0 failed (13 vitest suites)              |
+| `npm test`                      | 2,261 passed, 15 skipped, 0 failed (14 vitest suites)              |
 | `npm run test:control-plane`    | 13 passed                                                          |
 | `npm run smoke:pack`            | pass                                                               |
 
