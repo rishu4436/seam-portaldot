@@ -29,7 +29,8 @@ testnet-verified end to end. `services/api` exposes the new libraries over HTTP 
 | RWA                                                                 | —                            | NOT_STARTED                           | no verified Portaldot RWA asset                                    |
 | Consumer web app (Overview, Markets, ...)                           | —                            | NOT_STARTED                           | console exists for kernel only                                     |
 | API service (sign-in, calculators, intents, prices)                 | services/api                 | LOCAL_VERIFIED                        | 7 HTTP tests on a real server with sr25519 sign-in                 |
-| Worker, Postgres persistence, hosted staging                        | —                            | NOT_STARTED                           | needs hosting budget/approval                                      |
+| Worker: durable queue, leases, retries, crash recovery, scheduling  | services/worker              | LOCAL_VERIFIED                        | 10 tests incl. crash-after-submit (no double spend)                |
+| Postgres persistence, hosted staging                                | —                            | NOT_STARTED                           | needs hosting budget/approval                                      |
 | Browser E2E for new modules                                         | —                            | NOT_STARTED                           |                                                                    |
 
 ## Test totals (branch `seam2/foundation`)

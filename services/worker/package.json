@@ -1,0 +1,22 @@
+{
+  "name": "@seam/worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SEAM worker: durable job queue with leases, retries and crash recovery for scheduled intents and notifications",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run --maxWorkers 1",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@seam/intents": "file:../../packages/intents",
+    "@seam/notifications": "file:../../packages/notifications"
+  },
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@seam/protocol-adapters": "file:../../packages/protocol-adapters"
+  }
+}
