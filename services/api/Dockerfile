@@ -4,7 +4,7 @@ COPY package.json package-lock.json ./
 COPY packages ./packages
 COPY services ./services
 RUN npm ci --no-audit --no-fund
-RUN npm run build -w @seam/finance && npm run build -w @seam/market-data && npm run build -w @seam/intents && npm run build -w @seam/identity && npm run build -w @seam/api
+RUN npm run build -w @seam/compiler && npm run build -w @seam/policy && npm run build -w @seam/chain && npm run build -w @seam/finance && npm run build -w @seam/protocol-adapters && npm run build -w @seam/market-data && npm run build -w @seam/intents && npm run build -w @seam/identity && npm run build -w @seam/api
 RUN npm prune --omit=dev --no-audit --no-fund
 
 FROM node:24.22.2-bookworm-slim

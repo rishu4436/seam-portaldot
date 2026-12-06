@@ -1,5 +1,7 @@
 /** Entry point: configuration from environment only. */
 import { AssetRegistry, providersFromEnv, type FetchLike } from "@seam/market-data";
+import { createJsonRpcTransport } from "@seam/chain";
+import { readV3Portfolio } from "@seam/protocol-adapters";
 import { createApi } from "./server.js";
 
 const env = process.env;
@@ -23,6 +25,16 @@ const { server } = createApi({
   providers,
   missingProviderKeys: missingKeys,
   secureCookies: env.SEAM_INSECURE_COOKIES !== "1",
+  portfolio:
+    env.SEAM_V3_PORTFOLIO === "0"
+      ? undefined
+      : (address) =>
+          readV3Portfolio(
+            createJsonRpcTransport(env.SEAM_V3_RPC_URL ?? "https://test-node-v3.portaldot.dev", {
+              timeoutMs: 20_000,
+            }),
+            address,
+          ),
 });
 const port = Number(env.PORT ?? 8787);
 server.listen(port, () =>

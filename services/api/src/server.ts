@@ -3,6 +3,7 @@
  * market prices through configured providers. JSON only, size-limited, rate-limited, strict CORS,
  * no stack traces in responses. Provider keys and the session secret stay server-side.
  */
+import { decodeAddress } from "@polkadot/util-crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import { ZodError } from "zod";
@@ -44,6 +45,19 @@ export interface ApiOptions {
   rateLimit?: { perMinute: number };
   /** Set false only for local http development. */
   secureCookies?: boolean;
+  /** Read-only Portaldot V3 portfolio reader (address -> valuation). Disabled when absent. */
+  portfolio?: (address: string) => Promise<unknown>;
+  /** Seconds a portfolio read is reused for the same address. */
+  portfolioCacheSeconds?: number;
+}
+
+/** bigint -> decimal string, recursively, so chain values survive JSON. */
+export function jsonSafe(v: unknown): unknown {
+  if (typeof v === "bigint") return v.toString();
+  if (Array.isArray(v)) return v.map(jsonSafe);
+  if (v && typeof v === "object")
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, jsonSafe(x)]));
+  return v;
 }
 
 const COOKIE = "seam_session";
@@ -53,6 +67,7 @@ export function createApi(o: ApiOptions): {
   handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 } {
   const now = o.now ?? Date.now;
+  const portfolioCache = new Map<string, { at: number; value: Promise<unknown> }>();
   const issuer = new ChallengeIssuer({
     domain: o.domain,
     audience: o.origin,
@@ -243,6 +258,34 @@ export function createApi(o: ApiOptions): {
         existing.digest = intentDigest(existing.intent);
         intents.put(existing);
         return send(res, 200, existing, extra);
+      }
+
+      const pm = path.match(/^\/v1\/portfolio\/v3\/([1-9A-HJ-NP-Za-km-z]{46,50})$/);
+      if (method === "GET" && pm) {
+        if (!o.portfolio)
+          throw new HttpError(503, "Portfolio reads are not configured.", "portfolio-unconfigured");
+        const address = pm[1];
+        try {
+          decodeAddress(address);
+        } catch {
+          throw new HttpError(400, "Invalid SS58 address.", "bad-address");
+        }
+        const hit = portfolioCache.get(address);
+        const ttl = (o.portfolioCacheSeconds ?? 30) * 1000;
+        let entry = hit && now() - hit.at < ttl ? hit : undefined;
+        if (!entry) {
+          entry = { at: now(), value: o.portfolio(address).then(jsonSafe) };
+          portfolioCache.set(address, entry);
+          entry.value.catch(() => portfolioCache.delete(address));
+          if (portfolioCache.size > 500) portfolioCache.delete(portfolioCache.keys().next().value!);
+        }
+        let value: unknown;
+        try {
+          value = await entry.value;
+        } catch {
+          throw new HttpError(502, "The Portaldot V3 node could not be read.", "chain-unavailable");
+        }
+        return send(res, 200, { portfolio: value, label: "testnet, read-only" }, extra);
       }
 
       if (method === "GET" && path === "/v1/markets/prices") {

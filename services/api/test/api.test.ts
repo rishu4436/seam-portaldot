@@ -273,3 +273,35 @@ describe("SEAM API", () => {
     server.close();
   });
 });
+
+describe("portfolio route", () => {
+  it("validates addresses, caches reads, serializes bigints and maps chain errors", async () => {
+    let calls = 0;
+    let fail = false;
+    const { server } = createApi({
+      domain: "x.test",
+      origin: ORIGIN,
+      chainId: CHAIN,
+      sessionSecret: "s".repeat(40),
+      rateLimit: { perMinute: 1000 },
+      portfolio: async (address) => {
+        calls += 1;
+        if (fail) throw new Error("node down");
+        return { address, holdings: [{ amount: 12345678901234567890n }] };
+      },
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const b = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const r1 = await (await fetch(`${b}/v1/portfolio/v3/${alice.address}`)).json();
+    expect(r1.portfolio.holdings[0].amount).toBe("12345678901234567890");
+    expect(r1.label).toBe("testnet, read-only");
+    await fetch(`${b}/v1/portfolio/v3/${alice.address}`);
+    expect(calls).toBe(1);
+    const bad = "5" + "1".repeat(47);
+    expect((await fetch(`${b}/v1/portfolio/v3/${bad}`)).status).toBe(400);
+    fail = true;
+    expect((await fetch(`${b}/v1/portfolio/v3/${bob.address}`)).status).toBe(502);
+    server.close();
+    expect((await fetch(`${base}/v1/portfolio/v3/${alice.address}`)).status).toBe(503);
+  });
+});
