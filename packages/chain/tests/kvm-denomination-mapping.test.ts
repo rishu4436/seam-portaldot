@@ -25,9 +25,15 @@ const EVM_KEY = "0x3fF56307212D525628832B35DE2150aC04A0DeCf";
 
 describe("denomination (14 native / 18 EVM, ratio 10^4)", () => {
   it("builds from live values and refuses inconsistent ones", () => {
-    expect(denominationFrom({ tokenDecimals: 14, nativeToEthRatio: "10000" })).toMatchObject({ ratio: 10_000n });
-    expect(() => denominationFrom({ tokenDecimals: 14, nativeToEthRatio: 1000 })).toThrow(DenominationError);
-    expect(() => denominationFrom({ tokenDecimals: 19, nativeToEthRatio: 1 })).toThrow(/tokenDecimals/);
+    expect(denominationFrom({ tokenDecimals: 14, nativeToEthRatio: "10000" })).toMatchObject({
+      ratio: 10_000n,
+    });
+    expect(() => denominationFrom({ tokenDecimals: 14, nativeToEthRatio: 1000 })).toThrow(
+      DenominationError,
+    );
+    expect(() => denominationFrom({ tokenDecimals: 19, nativeToEthRatio: 1 })).toThrow(
+      /tokenDecimals/,
+    );
     expect(() => denominationFrom({ tokenDecimals: Number.NaN, nativeToEthRatio: 1 })).toThrow();
     expect(denominationFrom({ tokenDecimals: 18, nativeToEthRatio: 1 }).ratio).toBe(1n);
   });
@@ -36,7 +42,9 @@ describe("denomination (14 native / 18 EVM, ratio 10^4)", () => {
     expect(evmToNative(10_000n, D)).toBe(1n);
     expect(evmToNative(0n, D)).toBe(0n);
     for (const bad of [1n, 9_999n, 10_001n, 10n ** 18n + 1n])
-      expect(() => evmToNative(bad, D)).toThrow(expect.objectContaining({ code: "NONREPRESENTABLE" }));
+      expect(() => evmToNative(bad, D)).toThrow(
+        expect.objectContaining({ code: "NONREPRESENTABLE" }),
+      );
     expect(() => evmToNative(-10_000n, D)).toThrow(expect.objectContaining({ code: "NEGATIVE" }));
     expect(() => nativeToEvm(-1n, D)).toThrow(expect.objectContaining({ code: "NEGATIVE" }));
     expect(isRepresentableEvmAmount(10n ** 18n, D)).toBe(true);
@@ -49,12 +57,21 @@ describe("denomination (14 native / 18 EVM, ratio 10^4)", () => {
     expect(nativeToEvm(10n ** 14n, D)).toBe(10n ** 18n); // 1 tPOT
   });
   it("parses decimal input exactly and rejects excess precision", () => {
-    expect(parseNative("1.5", D)).toEqual({ planck: 150_000_000_000_000n, wei: 1_500_000_000_000_000_000n });
+    expect(parseNative("1.5", D)).toEqual({
+      planck: 150_000_000_000_000n,
+      wei: 1_500_000_000_000_000_000n,
+    });
     expect(parseNative("0.00000000000001", D).planck).toBe(1n);
-    expect(() => parseNative("0.000000000000001", D)).toThrow(expect.objectContaining({ code: "TOO_PRECISE" }));
+    expect(() => parseNative("0.000000000000001", D)).toThrow(
+      expect.objectContaining({ code: "TOO_PRECISE" }),
+    );
     expect(parseEvm("0.00000000000001", D)).toEqual({ planck: 1n, wei: 10_000n });
-    expect(() => parseEvm("0.000000000000000001", D)).toThrow(expect.objectContaining({ code: "NONREPRESENTABLE" }));
-    expect(() => parseUnitsExact("-1", 14)).toThrow(expect.objectContaining({ code: "BAD_DECIMAL" }));
+    expect(() => parseEvm("0.000000000000000001", D)).toThrow(
+      expect.objectContaining({ code: "NONREPRESENTABLE" }),
+    );
+    expect(() => parseUnitsExact("-1", 14)).toThrow(
+      expect.objectContaining({ code: "BAD_DECIMAL" }),
+    );
     expect(() => parseUnitsExact("1e5", 14)).toThrow();
     expect(parseUnitsExact("2.000", 0)).toBe(2n);
     expect(formatUnitsExact(150_000_000_000_000n, 14)).toBe("1.5");

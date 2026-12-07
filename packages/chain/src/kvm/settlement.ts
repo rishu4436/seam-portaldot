@@ -4,12 +4,7 @@
  * on a finalized block.
  */
 export type SettlementStatus =
-  | "submitted"
-  | "included"
-  | "finalized"
-  | "outcome-verified"
-  | "failed"
-  | "recovery-required";
+  "submitted" | "included" | "finalized" | "outcome-verified" | "failed" | "recovery-required";
 
 export interface SettlementRecord {
   status: SettlementStatus;
@@ -38,15 +33,27 @@ export function judgeSettlement(i: SettlementInputs): SettlementRecord {
   const base = { txHash: i.txHash, finalizedHead: i.finalizedHead };
   if (!i.receipt)
     return i.previouslyIncluded
-      ? { ...base, status: "recovery-required", reason: "receipt disappeared after inclusion (reorg?)" }
+      ? {
+          ...base,
+          status: "recovery-required",
+          reason: "receipt disappeared after inclusion (reorg?)",
+        }
       : { ...base, status: "submitted" };
   const r = { ...base, blockNumber: i.receipt.blockNumber, blockHash: i.receipt.blockHash };
-  if (i.canonicalHashAtBlock && i.canonicalHashAtBlock.toLowerCase() !== i.receipt.blockHash.toLowerCase())
+  if (
+    i.canonicalHashAtBlock &&
+    i.canonicalHashAtBlock.toLowerCase() !== i.receipt.blockHash.toLowerCase()
+  )
     return { ...r, status: "recovery-required", reason: "receipt block is not canonical" };
   if (i.receipt.status === "reverted") return { ...r, status: "failed", reason: "reverted" };
   if (i.receipt.blockNumber > i.finalizedHead) return { ...r, status: "included" };
   if (!i.postcondition) return { ...r, status: "finalized" };
   return i.postcondition.ok
     ? { ...r, status: "outcome-verified", postcondition: i.postcondition }
-    : { ...r, status: "recovery-required", postcondition: i.postcondition, reason: "postcondition failed" };
+    : {
+        ...r,
+        status: "recovery-required",
+        postcondition: i.postcondition,
+        reason: "postcondition failed",
+      };
 }

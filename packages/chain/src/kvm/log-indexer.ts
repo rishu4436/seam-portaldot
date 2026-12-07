@@ -58,7 +58,10 @@ interface RawLog {
 const hx = (v: bigint) => `0x${v.toString(16)}`;
 
 export async function finalizedNumber(rpc: JsonRpc): Promise<bigint> {
-  const b = await rpc.request<{ number: string } | null>("eth_getBlockByNumber", ["finalized", false]);
+  const b = await rpc.request<{ number: string } | null>("eth_getBlockByNumber", [
+    "finalized",
+    false,
+  ]);
   if (!b) throw new Error("finalized block unavailable");
   return BigInt(b.number);
 }
@@ -82,13 +85,18 @@ export async function indexOnce(i: {
   const fin = await finalizedNumber(i.rpc);
   if (from > fin) return null;
   const to = from + maxRange - 1n < fin ? from + maxRange - 1n : fin;
-  const logs = await i.rpc.request<RawLog[]>("eth_getLogs", [{ ...i.filter, fromBlock: hx(from), toBlock: hx(to) }]);
+  const logs = await i.rpc.request<RawLog[]>("eth_getLogs", [
+    { ...i.filter, fromBlock: hx(from), toBlock: hx(to) },
+  ]);
   // Canonical check: every log's block hash must be the canonical hash at its number (finalized => stable).
   const hashes = new Map<string, string>();
   for (const l of logs) {
     if (l.removed) throw new Error(`removed log in finalized range at ${l.blockNumber}`);
     if (!hashes.has(l.blockNumber)) {
-      const b = await i.rpc.request<{ hash: string } | null>("eth_getBlockByNumber", [l.blockNumber, false]);
+      const b = await i.rpc.request<{ hash: string } | null>("eth_getBlockByNumber", [
+        l.blockNumber,
+        false,
+      ]);
       hashes.set(l.blockNumber, (b?.hash ?? "").toLowerCase());
     }
     if (hashes.get(l.blockNumber) !== l.blockHash.toLowerCase())
@@ -113,5 +121,7 @@ export async function indexOnce(i: {
 /** Unfinalized activity for display as "pending"; never committed and never treated as settled. */
 export async function provisionalLogs(rpc: JsonRpc, filter: LogFilter): Promise<RawLog[]> {
   const fin = await finalizedNumber(rpc);
-  return rpc.request<RawLog[]>("eth_getLogs", [{ ...filter, fromBlock: hx(fin + 1n), toBlock: "latest" }]);
+  return rpc.request<RawLog[]>("eth_getLogs", [
+    { ...filter, fromBlock: hx(fin + 1n), toBlock: "latest" },
+  ]);
 }

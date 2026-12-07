@@ -37,7 +37,8 @@ const toHex = (v: bigint) => `0x${v.toString(16)}`;
 
 export class KvmAdapter {
   readonly env = "kvm" as const;
-  readonly feeModel = "gas x gasPrice (revive folds ref_time, proof_size and storage deposit into gas)";
+  readonly feeModel =
+    "gas x gasPrice (revive folds ref_time, proof_size and storage deposit into gas)";
   constructor(
     private readonly rpc: JsonRpc,
     private readonly opts: { expectedChainId: number; denomination: Denomination },
@@ -61,8 +62,15 @@ export class KvmAdapter {
     const from = assertH160(tx.from);
     const value = tx.value ?? 0n;
     if (!isRepresentableEvmAmount(value, this.opts.denomination))
-      reasons.push(`value ${value} wei is not a whole number of native units (ratio ${this.opts.denomination.ratio})`);
-    const call = { from, ...(tx.to ? { to: assertH160(tx.to) } : {}), data: tx.data ?? "0x", value: toHex(value) };
+      reasons.push(
+        `value ${value} wei is not a whole number of native units (ratio ${this.opts.denomination.ratio})`,
+      );
+    const call = {
+      from,
+      ...(tx.to ? { to: assertH160(tx.to) } : {}),
+      data: tx.data ?? "0x",
+      value: toHex(value),
+    };
     const simulation: KvmPreflight["simulation"] = { ok: false };
     try {
       simulation.returnData = await this.rpc.request<`0x${string}`>("eth_call", [call, "latest"]);
@@ -79,10 +87,14 @@ export class KvmAdapter {
       this.rpc.request<string>("eth_gasPrice"),
       this.rpc.request<string>("eth_getBalance", [from, "latest"]),
     ]);
-    const gas = hexBig(gasHex), gasPrice = hexBig(priceHex), balanceWei = hexBig(balHex);
+    const gas = hexBig(gasHex),
+      gasPrice = hexBig(priceHex),
+      balanceWei = hexBig(balHex);
     const feeCeilingWei = gas * gasPrice;
     if (balanceWei < feeCeilingWei + value)
-      reasons.push(`balance ${balanceWei} wei < value + gas x gasPrice ${feeCeilingWei + value} wei`);
+      reasons.push(
+        `balance ${balanceWei} wei < value + gas x gasPrice ${feeCeilingWei + value} wei`,
+      );
     return {
       ok: reasons.length === 0,
       reasons,
@@ -104,12 +116,23 @@ export class KvmAdapter {
   }
 
   /** Signed bytes must carry exactly the approved fee fields and chain id (checked by the caller after signing). */
-  static feeFieldsMatch(approved: NonNullable<KvmPreflight["feeFields"]>, signed: { gas: bigint; gasPrice: bigint; chainId: number; type: string }): boolean {
-    return signed.type === "legacy" && signed.chainId === approved.chainId && signed.gas === approved.gas && signed.gasPrice === approved.gasPrice;
+  static feeFieldsMatch(
+    approved: NonNullable<KvmPreflight["feeFields"]>,
+    signed: { gas: bigint; gasPrice: bigint; chainId: number; type: string },
+  ): boolean {
+    return (
+      signed.type === "legacy" &&
+      signed.chainId === approved.chainId &&
+      signed.gas === approved.gas &&
+      signed.gasPrice === approved.gasPrice
+    );
   }
 
   async finalizedHead(): Promise<bigint> {
-    const b = await this.rpc.request<{ number: string } | null>("eth_getBlockByNumber", ["finalized", false]);
+    const b = await this.rpc.request<{ number: string } | null>("eth_getBlockByNumber", [
+      "finalized",
+      false,
+    ]);
     if (!b) throw new Error("no finalized block");
     return hexBig(b.number);
   }
@@ -120,16 +143,30 @@ export class KvmAdapter {
     postcondition?: () => Promise<{ ok: boolean; detail: string }>,
     previouslyIncluded = false,
   ): Promise<SettlementRecord> {
-    const rc = await this.rpc.request<{ status: string; blockNumber: string; blockHash: `0x${string}` } | null>(
-      "eth_getTransactionReceipt",
-      [txHash],
-    );
+    const rc = await this.rpc.request<{
+      status: string;
+      blockNumber: string;
+      blockHash: `0x${string}`;
+    } | null>("eth_getTransactionReceipt", [txHash]);
     const finalizedHead = await this.finalizedHead();
     if (!rc) return judgeSettlement({ txHash, receipt: null, finalizedHead, previouslyIncluded });
-    const receipt = { status: rc.status === "0x1" ? ("success" as const) : ("reverted" as const), blockNumber: hexBig(rc.blockNumber), blockHash: rc.blockHash };
-    const blk = await this.rpc.request<{ hash: `0x${string}` } | null>("eth_getBlockByNumber", [rc.blockNumber, false]);
+    const receipt = {
+      status: rc.status === "0x1" ? ("success" as const) : ("reverted" as const),
+      blockNumber: hexBig(rc.blockNumber),
+      blockHash: rc.blockHash,
+    };
+    const blk = await this.rpc.request<{ hash: `0x${string}` } | null>("eth_getBlockByNumber", [
+      rc.blockNumber,
+      false,
+    ]);
     const final = receipt.blockNumber <= finalizedHead && receipt.status === "success";
-    return judgeSettlement({ txHash, receipt, canonicalHashAtBlock: blk?.hash ?? null, finalizedHead, postcondition: final && postcondition ? await postcondition() : undefined });
+    return judgeSettlement({
+      txHash,
+      receipt,
+      canonicalHashAtBlock: blk?.hash ?? null,
+      finalizedHead,
+      postcondition: final && postcondition ? await postcondition() : undefined,
+    });
   }
 
   /** wei -> planck for display/reconciliation; throws on dust. */

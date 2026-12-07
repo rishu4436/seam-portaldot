@@ -46,7 +46,8 @@ export function httpJsonRpc(
         error?: { code: number; message: string; data?: unknown };
       } | null;
       if (!body) throw new RpcError(method, "transport", `HTTP ${res.status}: not JSON`);
-      if (body.error) throw new RpcError(method, body.error.code, body.error.message, body.error.data);
+      if (body.error)
+        throw new RpcError(method, body.error.code, body.error.message, body.error.data);
       return body.result as T;
     },
   };

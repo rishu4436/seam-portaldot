@@ -50,21 +50,34 @@ export function h160OfAccountId(id: string): H160 {
 
 export type H160Resolution =
   | { kind: "mapped"; accountId: AccountId32Hex; source: "Revive.OriginalAccount" }
-  | { kind: "fallback"; accountId: AccountId32Hex; source: "0xEE fallback (no OriginalAccount entry)" };
+  | {
+      kind: "fallback";
+      accountId: AccountId32Hex;
+      source: "0xEE fallback (no OriginalAccount entry)";
+    };
 
 /**
  * Resolves an H160 exactly as the runtime does, given the live `Revive.OriginalAccount(h160)` value (null = absent).
  * A mapping entry is only accepted if it hashes back to the same H160 (defends against a wrong storage read).
  */
-export function resolveH160(h160: string, originalAccount: string | null | undefined): H160Resolution {
+export function resolveH160(
+  h160: string,
+  originalAccount: string | null | undefined,
+): H160Resolution {
   const a = assertH160(h160);
   if (originalAccount) {
     const id = assertAccountId32(originalAccount);
     if (h160OfAccountId(id) !== a)
-      throw new Error(`OriginalAccount(${a}) = ${id} does not hash back to ${a}; refusing the mapping`);
+      throw new Error(
+        `OriginalAccount(${a}) = ${id} does not hash back to ${a}; refusing the mapping`,
+      );
     return { kind: "mapped", accountId: id, source: "Revive.OriginalAccount" };
   }
-  return { kind: "fallback", accountId: fallbackAccountId(a), source: "0xEE fallback (no OriginalAccount entry)" };
+  return {
+    kind: "fallback",
+    accountId: fallbackAccountId(a),
+    source: "0xEE fallback (no OriginalAccount entry)",
+  };
 }
 
 /**

@@ -39,7 +39,10 @@ export function denominationFrom(i: {
   const evmDecimals = i.evmDecimals ?? 18;
   const ratio = BigInt(i.nativeToEthRatio);
   if (!Number.isInteger(i.tokenDecimals) || i.tokenDecimals < 0 || i.tokenDecimals > evmDecimals)
-    throw new DenominationError("INCONSISTENT", `tokenDecimals ${i.tokenDecimals} is not in 0..${evmDecimals}`);
+    throw new DenominationError(
+      "INCONSISTENT",
+      `tokenDecimals ${i.tokenDecimals} is not in 0..${evmDecimals}`,
+    );
   if (ratio !== 10n ** BigInt(evmDecimals - i.tokenDecimals))
     throw new DenominationError(
       "INCONSISTENT",
@@ -77,7 +80,8 @@ export function evmToNative(wei: bigint, d: Denomination): bigint {
   return wei / d.ratio;
 }
 
-export const isRepresentableEvmAmount = (wei: bigint, d: Denomination) => wei >= 0n && wei % d.ratio === 0n;
+export const isRepresentableEvmAmount = (wei: bigint, d: Denomination) =>
+  wei >= 0n && wei % d.ratio === 0n;
 
 /** Largest representable wei amount <= wei (for UI suggestions only; never used to silently alter a signed amount). */
 export const floorToRepresentable = (wei: bigint, d: Denomination) => wei - (wei % d.ratio);
@@ -85,7 +89,8 @@ export const floorToRepresentable = (wei: bigint, d: Denomination) => wei - (wei
 /** Parses a decimal string ("1.5") into base units with `decimals`; rejects excess precision instead of rounding. */
 export function parseUnitsExact(text: string, decimals: number): bigint {
   const t = text.trim();
-  if (!/^\d+(\.\d+)?$/.test(t)) throw new DenominationError("BAD_DECIMAL", `not a non-negative decimal: ${text}`);
+  if (!/^\d+(\.\d+)?$/.test(t))
+    throw new DenominationError("BAD_DECIMAL", `not a non-negative decimal: ${text}`);
   const [whole, frac = ""] = t.split(".");
   const trimmed = frac.replace(/0+$/, "");
   if (trimmed.length > decimals)

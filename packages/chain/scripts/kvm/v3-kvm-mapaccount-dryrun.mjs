@@ -16,10 +16,14 @@ const acct = await api.query.system.account(pair.address);
 const rows = {};
 rows.mapAccount = await signedDryRun(api, api.tx.revive.mapAccount(), pair);
 rows.unmapAccount = await signedDryRun(api, api.tx.revive.unmapAccount(), pair);
-rows.dispatchAsFallbackAccount_remark = await signedDryRun(api, api.tx.revive.dispatchAsFallbackAccount(api.tx.system.remark("0x5345414d")), pair);
+rows.dispatchAsFallbackAccount_remark = await signedDryRun(
+  api,
+  api.tx.revive.dispatchAsFallbackAccount(api.tx.system.remark("0x5345414d")),
+  pair,
+);
 for (const [k, v] of Object.entries(rows)) log(k, v.outcome, v.docs ?? "");
 const holds = await api.query.balances.holds(pair.address);
-const file = saveEvidence("mapaccount-dryrun", {
+saveEvidence("mapaccount-dryrun", {
   kind: "seam3-revive-mapaccount-dryrun",
   network: "Portaldot V3 testnet",
   specVersion: api.runtimeVersion.specVersion.toNumber(),

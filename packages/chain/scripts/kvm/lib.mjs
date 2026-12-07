@@ -10,7 +10,10 @@ import { ApiPromise, WsProvider } from "@polkadot/api";
 export const SUBSTRATE_WS = process.env.SEAM_V3_WS ?? "wss://test-node-v3.portaldot.dev";
 export const SUBSTRATE_HTTP = process.env.SEAM_V3_HTTP ?? "https://test-node-v3.portaldot.dev";
 export const EVM_RPC = process.env.SEAM_V3_EVM_RPC ?? "https://test-evm-rpc-v3.portaldot.dev";
-export const EXPECTED = { chainId: 420420777, genesis: "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd" };
+export const EXPECTED = {
+  chainId: 420420777,
+  genesis: "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd",
+};
 export const EXPLORER = "https://node-console.portaldot.dev/#/explorer/query/";
 const here = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(here, "../../../..");
@@ -53,14 +56,20 @@ export async function rawRpc(url, method, params = [], { timeoutMs = 20_000, ret
 }
 export async function evm(method, params = []) {
   const r = await rawRpc(EVM_RPC, method, params);
-  if (r.error || r.transportError || r.httpStatus) throw Object.assign(new Error(`${method}: ${JSON.stringify(r.error ?? r)}`), { rpc: r });
+  if (r.error || r.transportError || r.httpStatus)
+    throw Object.assign(new Error(`${method}: ${JSON.stringify(r.error ?? r)}`), { rpc: r });
   return r.result;
 }
 
 export async function connectApi() {
-  const api = await ApiPromise.create({ provider: new WsProvider(SUBSTRATE_WS, 2500, {}, 60_000), noInitWarn: true, throwOnConnect: true });
+  const api = await ApiPromise.create({
+    provider: new WsProvider(SUBSTRATE_WS, 2500, {}, 60_000),
+    noInitWarn: true,
+    throwOnConnect: true,
+  });
   const genesis = api.genesisHash.toHex();
-  if (genesis !== EXPECTED.genesis) throw new Error(`unexpected genesis ${genesis} (expected the Portaldot V3 testnet)`);
+  if (genesis !== EXPECTED.genesis)
+    throw new Error(`unexpected genesis ${genesis} (expected the Portaldot V3 testnet)`);
   return api;
 }
 
@@ -83,17 +92,37 @@ export async function solc0824() {
   const require = createRequire(import.meta.url);
   const wrapper = require("solc/wrapper");
   const m = { exports: {} };
-  new Function("module", "exports", "require", "__filename", "__dirname", buf.toString())(m, m.exports, require, path, dir);
+  new Function("module", "exports", "require", "__filename", "__dirname", buf.toString())(
+    m,
+    m.exports,
+    require,
+    path,
+    dir,
+  );
   const solc = wrapper(m.exports);
   return { solc, version: solc.version(), soljsonSha256: sha };
 }
 export const COUNTER_SETTINGS = {
   optimizer: { enabled: true, runs: 200 },
   evmVersion: "cancun",
-  outputSelection: { "*": { "*": ["abi", "evm.bytecode.object", "evm.deployedBytecode.object", "evm.deployedBytecode.immutableReferences"] } },
+  outputSelection: {
+    "*": {
+      "*": [
+        "abi",
+        "evm.bytecode.object",
+        "evm.deployedBytecode.object",
+        "evm.deployedBytecode.immutableReferences",
+      ],
+    },
+  },
 };
 export function compileSol(s, files, settings = COUNTER_SETTINGS) {
-  const sources = Object.fromEntries(files.map((f) => [f, { content: readFileSync(resolve(REPO, "contracts/kvm-probes", f), "utf8") }]));
+  const sources = Object.fromEntries(
+    files.map((f) => [
+      f,
+      { content: readFileSync(resolve(REPO, "contracts/kvm-probes", f), "utf8") },
+    ]),
+  );
   const out = JSON.parse(s.compile(JSON.stringify({ language: "Solidity", sources, settings })));
   const errors = (out.errors ?? []).filter((e) => e.severity === "error");
   if (errors.length) throw new Error(errors.map((e) => e.formattedMessage).join("\n"));
@@ -105,7 +134,8 @@ export function saveEvidence(name, record, sub = "kvm") {
   mkdirSync(dir, { recursive: true });
   const file = `${name}-${Math.floor(Date.now() / 1000)}.json`;
   const text = JSON.stringify(record, big, 1);
-  if (/"(privateKey|mnemonic|seed|password)"\s*:/i.test(text)) throw new Error("refusing to write evidence containing secret-looking keys");
+  if (/"(privateKey|mnemonic|seed|password)"\s*:/i.test(text))
+    throw new Error("refusing to write evidence containing secret-looking keys");
   writeFileSync(resolve(dir, file), text + "\n");
   log(`evidence: evidence/testnet-v3/${sub}/${file}`);
   return file;
@@ -118,7 +148,9 @@ export async function loadWalletPair() {
   await cryptoWaitReady();
   const path = process.env.SEAM_SIGNER;
   if (!path || !existsSync(path)) throw new Error("SEAM_SIGNER (keystore path) is not set");
-  const pair = new Keyring({ type: "sr25519", ss58Format: 42 }).createFromJson(JSON.parse(readFileSync(path, "utf8")));
+  const pair = new Keyring({ type: "sr25519", ss58Format: 42 }).createFromJson(
+    JSON.parse(readFileSync(path, "utf8")),
+  );
   pair.unlock(process.env.SEAM_SIGNER_PASSWORD ?? "");
   return pair;
 }
@@ -128,7 +160,12 @@ export async function signedDryRun(api, tx, pair) {
   const signed = await tx.signAsync(pair, { nonce: -1, era: 64 });
   const hex = signed.toHex();
   const r = await api.rpc.system.dryRun(hex);
-  const out = { callHex: tx.method.toHex(), call: `${tx.method.section}.${tx.method.method}`, signedBytes: (hex.length - 2) / 2, raw: r.toJSON() };
+  const out = {
+    callHex: tx.method.toHex(),
+    call: `${tx.method.section}.${tx.method.method}`,
+    signedBytes: (hex.length - 2) / 2,
+    raw: r.toJSON(),
+  };
   if (r.isOk) {
     const inner = r.asOk;
     if (inner.isOk) out.outcome = "ok";
@@ -159,10 +196,21 @@ export async function reviveCallFromWallet(api, pair, { dest, data, value = 0n, 
   const res = dry.result;
   if (res.isErr) return { label, dryRun: j, submitted: false, outcome: "dry-run error" };
   const ok = res.asOk;
-  const fj = ok.flags.toJSON(); const bits = typeof fj === "object" && fj !== null ? Number(fj.bits ?? 0) : Number(fj);
-  if (bits & 1) return { label, dryRun: j, submitted: false, outcome: "dry-run reverted", returnData: ok.data.toHex() };
+  const fj = ok.flags.toJSON();
+  const bits = typeof fj === "object" && fj !== null ? Number(fj.bits ?? 0) : Number(fj);
+  if (bits & 1)
+    return {
+      label,
+      dryRun: j,
+      submitted: false,
+      outcome: "dry-run reverted",
+      returnData: ok.data.toHex(),
+    };
   const w = dry.weightRequired;
-  const weight = { refTime: (w.refTime.toBigInt() * 12n) / 10n, proofSize: (w.proofSize.toBigInt() * 12n) / 10n };
+  const weight = {
+    refTime: (w.refTime.toBigInt() * 12n) / 10n,
+    proofSize: (w.proofSize.toBigInt() * 12n) / 10n,
+  };
   const charge = dry.storageDeposit.isCharge ? dry.storageDeposit.asCharge.toBigInt() : 0n;
   const limit = charge + 10n ** 13n;
   const before = await api.query.system.account(origin);
@@ -172,24 +220,46 @@ export async function reviveCallFromWallet(api, pair, { dest, data, value = 0n, 
     tx.signAndSend(pair, { nonce: -1, era: 64 }, (r) => {
       if (r.status.isInBlock) inBlock = r.status.asInBlock.toHex();
       if (r.status.isFinalized) resolve({ r, blockHash: r.status.asFinalized.toHex(), inBlock });
-      if (r.isError || r.status.isInvalid || r.status.isDropped || r.status.isUsurped) reject(new Error(`tx ${r.status.type}`));
+      if (r.isError || r.status.isInvalid || r.status.isDropped || r.status.isUsurped)
+        reject(new Error(`tx ${r.status.type}`));
     }).catch(reject);
   });
   const { r, blockHash } = result;
   const header = await api.rpc.chain.getHeader(blockHash);
   const after = await api.query.system.account.at(blockHash, origin);
-  const events = r.events.map(({ event }) => ({ section: event.section, method: event.method, data: event.data.toJSON() }));
+  const events = r.events.map(({ event }) => ({
+    section: event.section,
+    method: event.method,
+    data: event.data.toJSON(),
+  }));
   const failed = r.events.find(({ event }) => api.events.system.ExtrinsicFailed.is(event));
   let dispatchError;
   if (failed) {
     const de = failed.event.data[0];
-    dispatchError = de.isModule ? (({ section, name }) => `${section}.${name}`)(api.registry.findMetaError(de.asModule)) : de.toString();
+    dispatchError = de.isModule
+      ? (({ section, name }) => `${section}.${name}`)(api.registry.findMetaError(de.asModule))
+      : de.toString();
   }
   return {
-    label, submitted: true, txHash: tx.hash.toHex(), block: { number: header.number.toNumber(), hash: blockHash }, finalized: true,
-    success: !failed, dispatchError, dryRun: { weightRequired: w.toJSON(), storageDeposit: dry.storageDeposit.toJSON(), returnData: ok.data.toHex() },
-    weightLimit: weight, storageDepositLimit: limit, events,
-    nativeDelta: { free: (after.data.free.toBigInt() - before.data.free.toBigInt()).toString(), reserved: (after.data.reserved.toBigInt() - before.data.reserved.toBigInt()).toString() },
+    label,
+    submitted: true,
+    txHash: tx.hash.toHex(),
+    block: { number: header.number.toNumber(), hash: blockHash },
+    finalized: true,
+    success: !failed,
+    dispatchError,
+    dryRun: {
+      weightRequired: w.toJSON(),
+      storageDeposit: dry.storageDeposit.toJSON(),
+      returnData: ok.data.toHex(),
+    },
+    weightLimit: weight,
+    storageDepositLimit: limit,
+    events,
+    nativeDelta: {
+      free: (after.data.free.toBigInt() - before.data.free.toBigInt()).toString(),
+      reserved: (after.data.reserved.toBigInt() - before.data.reserved.toBigInt()).toString(),
+    },
   };
 }
 
@@ -204,27 +274,64 @@ export async function submitFromWallet(api, pair, tx, label, { expectFailure = f
   const { r, blockHash } = await new Promise((resolve, reject) => {
     tx.signAndSend(pair, { nonce: -1, era: 64 }, (res) => {
       if (res.status.isFinalized) resolve({ r: res, blockHash: res.status.asFinalized.toHex() });
-      if (res.isError || res.status.isInvalid || res.status.isDropped || res.status.isUsurped) reject(new Error(`${label}: tx ${res.status.type}`));
+      if (res.isError || res.status.isInvalid || res.status.isDropped || res.status.isUsurped)
+        reject(new Error(`${label}: tx ${res.status.type}`));
     }).catch(reject);
   });
   const header = await api.rpc.chain.getHeader(blockHash);
   const after = await api.query.system.account.at(blockHash, pair.address);
   const idx = r.txIndex;
-  const evs = r.events.filter(({ phase }) => phase.isApplyExtrinsic && phase.asApplyExtrinsic.toNumber() === idx);
+  const evs = r.events.filter(
+    ({ phase }) => phase.isApplyExtrinsic && phase.asApplyExtrinsic.toNumber() === idx,
+  );
   const failed = evs.find(({ event }) => api.events.system.ExtrinsicFailed.is(event));
   let dispatchError;
   if (failed) {
     const de = failed.event.data[0];
-    dispatchError = de.isModule ? (({ section, name }) => `${section}.${name}`)(api.registry.findMetaError(de.asModule)) : de.toString();
+    dispatchError = de.isModule
+      ? (({ section, name }) => `${section}.${name}`)(api.registry.findMetaError(de.asModule))
+      : de.toString();
   }
   const out = {
-    label, submitted: true, call: `${tx.method.section}.${tx.method.method}`, txHash: tx.hash.toHex(), extrinsicIndex: idx,
-    block: { number: header.number.toNumber(), hash: blockHash }, finalized: true, success: !failed, dispatchError, dryRunOutcome: dry.outcome,
-    events: evs.map(({ event }) => ({ section: event.section, method: event.method, data: event.data.toJSON(), topics: [] })),
-    nativeDelta: { free: (after.data.free.toBigInt() - before.data.free.toBigInt()).toString(), reserved: (after.data.reserved.toBigInt() - before.data.reserved.toBigInt()).toString() },
+    label,
+    submitted: true,
+    call: `${tx.method.section}.${tx.method.method}`,
+    txHash: tx.hash.toHex(),
+    extrinsicIndex: idx,
+    block: { number: header.number.toNumber(), hash: blockHash },
+    finalized: true,
+    success: !failed,
+    dispatchError,
+    dryRunOutcome: dry.outcome,
+    events: evs.map(({ event }) => ({
+      section: event.section,
+      method: event.method,
+      data: event.data.toJSON(),
+      topics: [],
+    })),
+    nativeDelta: {
+      free: (after.data.free.toBigInt() - before.data.free.toBigInt()).toString(),
+      reserved: (after.data.reserved.toBigInt() - before.data.reserved.toBigInt()).toString(),
+    },
   };
   const all = await api.query.system.events.at(blockHash);
-  all.forEach((rec, i) => { if (rec.phase.isApplyExtrinsic && rec.phase.asApplyExtrinsic.toNumber() === idx) { const o = out.events.find((e) => e.section === rec.event.section && e.method === rec.event.method && e.topics.length === 0 && JSON.stringify(e.data) === JSON.stringify(rec.event.data.toJSON())); if (o) { o.topics = rec.topics.map((t) => t.toHex()); o.eventIndex = i; } } });
-  log(`${label}: ${out.success ? "success" : `FAILED ${dispatchError}`} ${out.txHash} #${out.block.number}`);
+  all.forEach((rec, i) => {
+    if (rec.phase.isApplyExtrinsic && rec.phase.asApplyExtrinsic.toNumber() === idx) {
+      const o = out.events.find(
+        (e) =>
+          e.section === rec.event.section &&
+          e.method === rec.event.method &&
+          e.topics.length === 0 &&
+          JSON.stringify(e.data) === JSON.stringify(rec.event.data.toJSON()),
+      );
+      if (o) {
+        o.topics = rec.topics.map((t) => t.toHex());
+        o.eventIndex = i;
+      }
+    }
+  });
+  log(
+    `${label}: ${out.success ? "success" : `FAILED ${dispatchError}`} ${out.txHash} #${out.block.number}`,
+  );
   return out;
 }

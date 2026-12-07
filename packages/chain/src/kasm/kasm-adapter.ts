@@ -40,8 +40,23 @@ export interface KasmUploadDryRun {
 }
 
 export interface KasmRuntime {
-  call(origin: string, dest: string, value: bigint, gasLimit: Weight2D | null, depositLimit: bigint | null, input: Hex): Promise<KasmDryRun>;
-  instantiate(origin: string, value: bigint, gasLimit: Weight2D | null, depositLimit: bigint | null, code: { upload: Hex } | { existing: Hex }, data: Hex, salt: Hex): Promise<KasmDryRun>;
+  call(
+    origin: string,
+    dest: string,
+    value: bigint,
+    gasLimit: Weight2D | null,
+    depositLimit: bigint | null,
+    input: Hex,
+  ): Promise<KasmDryRun>;
+  instantiate(
+    origin: string,
+    value: bigint,
+    gasLimit: Weight2D | null,
+    depositLimit: bigint | null,
+    code: { upload: Hex } | { existing: Hex },
+    data: Hex,
+    salt: Hex,
+  ): Promise<KasmDryRun>;
   uploadCode(origin: string, code: Hex, depositLimit: bigint | null): Promise<KasmUploadDryRun>;
 }
 
@@ -52,7 +67,12 @@ export function inkSelector(label: string): Hex {
 
 /** Encodes `selector ++ SCALE(args)`; args must already be SCALE-encoded byte strings. */
 export function inkInput(selector: Hex, ...scaleArgs: (Uint8Array | Hex)[]): Hex {
-  return u8aToHex(u8aConcat(hexToU8a(selector), ...scaleArgs.map((a) => (typeof a === "string" ? hexToU8a(a) : a))));
+  return u8aToHex(
+    u8aConcat(
+      hexToU8a(selector),
+      ...scaleArgs.map((a) => (typeof a === "string" ? hexToU8a(a) : a)),
+    ),
+  );
 }
 
 export const scaleBool = (b: boolean): Uint8Array => new Uint8Array([b ? 1 : 0]);
@@ -62,13 +82,22 @@ export const scaleBytes = (b: Uint8Array): Uint8Array => u8aConcat(compactToU8a(
  * Decodes an ink! 5 message return `Result<T, LangError>`; T for a fallible message is itself `Result<V, E>`.
  * Returns the outer/inner tags so callers can tell LangError, a returned user Err, and success apart.
  */
-export function decodeInkResult(data: Hex, opts: { fallible?: boolean } = {}): { lang: "ok" | "lang-error"; inner?: "ok" | "err"; payload: Hex } {
+export function decodeInkResult(
+  data: Hex,
+  opts: { fallible?: boolean } = {},
+): { lang: "ok" | "lang-error"; inner?: "ok" | "err"; payload: Hex } {
   const u = hexToU8a(data);
   if (u.length === 0) return { lang: "lang-error", payload: "0x" };
   if (u[0] !== 0) return { lang: "lang-error", payload: u8aToHex(u.slice(1)) };
   const rest = u.slice(1);
   // `inner` only for messages declared to return Result (a plain bool `true` is also byte 0x01).
-  return { lang: "ok", payload: u8aToHex(rest), ...(opts.fallible && rest.length > 0 && (rest[0] === 0 || rest[0] === 1) ? { inner: rest[0] === 0 ? ("ok" as const) : ("err" as const) } : {}) };
+  return {
+    lang: "ok",
+    payload: u8aToHex(rest),
+    ...(opts.fallible && rest.length > 0 && (rest[0] === 0 || rest[0] === 1)
+      ? { inner: rest[0] === 0 ? ("ok" as const) : ("err" as const) }
+      : {}),
+  };
 }
 
 export interface RuntimeEventLike {
@@ -96,28 +125,54 @@ export interface KasmReceipt {
  * (Contracts.ContractReverted), so `dispatchOk` false covers both trap and Err-with-revert.
  */
 export function judgeKasmReceipt(events: RuntimeEventLike[], dispatchError?: string): KasmReceipt {
-  const r: KasmReceipt = { dispatchOk: true, emitted: [], instantiated: [], codeStored: [], terminated: [], called: [], depositEvents: [] };
+  const r: KasmReceipt = {
+    dispatchOk: true,
+    emitted: [],
+    instantiated: [],
+    codeStored: [],
+    terminated: [],
+    called: [],
+    depositEvents: [],
+  };
   for (const e of events) {
     const d = e.data as Record<string, unknown> | unknown[];
-    const pick = (i: number, k: string): unknown => (Array.isArray(d) ? d[i] : (d as Record<string, unknown>)[k]);
+    const pick = (i: number, k: string): unknown =>
+      Array.isArray(d) ? d[i] : (d as Record<string, unknown>)[k];
     if (e.section === "system" && e.method === "ExtrinsicFailed") {
       r.dispatchOk = false;
       r.dispatchError = dispatchError ?? "System.ExtrinsicFailed";
     } else if (e.section === "contracts") {
-      if (e.method === "ContractEmitted") r.emitted.push({ contract: String(pick(0, "contract")), data: pick(1, "data") as Hex, topics: e.topics ?? [] });
-      else if (e.method === "Instantiated") r.instantiated.push({ deployer: String(pick(0, "deployer")), contract: String(pick(1, "contract")) });
+      if (e.method === "ContractEmitted")
+        r.emitted.push({
+          contract: String(pick(0, "contract")),
+          data: pick(1, "data") as Hex,
+          topics: e.topics ?? [],
+        });
+      else if (e.method === "Instantiated")
+        r.instantiated.push({
+          deployer: String(pick(0, "deployer")),
+          contract: String(pick(1, "contract")),
+        });
       else if (e.method === "CodeStored") r.codeStored.push(pick(0, "codeHash") as Hex);
       else if (e.method === "Terminated") r.terminated.push(String(pick(0, "contract")));
-      else if (e.method === "Called") r.called.push({ caller: pick(0, "caller"), contract: String(pick(1, "contract")) });
-      else if (/Deposit|StorageDeposit/i.test(e.method)) r.depositEvents.push({ method: e.method, data: e.data });
-    } else if (e.section === "balances" && /Reserved|Unreserved|ReserveRepatriated|Held|Released|TransferOnHold/.test(e.method)) {
+      else if (e.method === "Called")
+        r.called.push({ caller: pick(0, "caller"), contract: String(pick(1, "contract")) });
+      else if (/Deposit|StorageDeposit/i.test(e.method))
+        r.depositEvents.push({ method: e.method, data: e.data });
+    } else if (
+      e.section === "balances" &&
+      /Reserved|Unreserved|ReserveRepatriated|Held|Released|TransferOnHold/.test(e.method)
+    ) {
       r.depositEvents.push({ method: `balances.${e.method}`, data: e.data });
     }
   }
   return r;
 }
 
-const withMargin = (w: Weight2D, pct = 20n): Weight2D => ({ refTime: (w.refTime * (100n + pct)) / 100n, proofSize: (w.proofSize * (100n + pct)) / 100n });
+const withMargin = (w: Weight2D, pct = 20n): Weight2D => ({
+  refTime: (w.refTime * (100n + pct)) / 100n,
+  proofSize: (w.proofSize * (100n + pct)) / 100n,
+});
 
 export interface KasmPreflight {
   ok: boolean;
@@ -129,7 +184,8 @@ export interface KasmPreflight {
 
 export class KasmAdapter {
   readonly env = "kasm" as const;
-  readonly feeModel = "Weight (ref_time, proof_size) -> transaction fee, plus a separate storage deposit held on the origin";
+  readonly feeModel =
+    "Weight (ref_time, proof_size) -> transaction fee, plus a separate storage deposit held on the origin";
   constructor(private readonly runtime: KasmRuntime) {}
 
   /** Read-only public simulation of a message; nothing is signed or submitted. */
@@ -138,12 +194,23 @@ export class KasmAdapter {
   }
 
   /** Preflight for a state-changing call: refuses when the dry run fails or reverts (Err-with-revert or trap). */
-  async preflightCall(origin: string, contract: string, input: Hex, value = 0n): Promise<KasmPreflight> {
+  async preflightCall(
+    origin: string,
+    contract: string,
+    input: Hex,
+    value = 0n,
+  ): Promise<KasmPreflight> {
     const dryRun = await this.runtime.call(origin, contract, value, null, null, input);
     return this.judge(dryRun);
   }
 
-  async preflightInstantiate(origin: string, code: { upload: Hex } | { existing: Hex }, data: Hex, salt: Hex, value = 0n): Promise<KasmPreflight> {
+  async preflightInstantiate(
+    origin: string,
+    code: { upload: Hex } | { existing: Hex },
+    data: Hex,
+    salt: Hex,
+    value = 0n,
+  ): Promise<KasmPreflight> {
     const dryRun = await this.runtime.instantiate(origin, value, null, null, code, data, salt);
     return this.judge(dryRun);
   }
@@ -158,7 +225,15 @@ export class KasmAdapter {
     if (dryRun.dispatchError) reasons.push(`dispatch error: ${dryRun.dispatchError}`);
     if (dryRun.reverted) reasons.push("contract reverted (REVERT flag)");
     if (reasons.length) return { ok: false, reasons, dryRun };
-    return { ok: true, reasons, dryRun, limits: { gasLimit: withMargin(dryRun.gasRequired), storageDepositLimit: dryRun.storageDeposit > 0n ? dryRun.storageDeposit : 0n } };
+    return {
+      ok: true,
+      reasons,
+      dryRun,
+      limits: {
+        gasLimit: withMargin(dryRun.gasRequired),
+        storageDepositLimit: dryRun.storageDeposit > 0n ? dryRun.storageDeposit : 0n,
+      },
+    };
   }
 }
 
@@ -171,35 +246,75 @@ export function polkadotKasmRuntime(api: any): KasmRuntime {
     const sd = r.storageDeposit;
     const storageDeposit = sd.isCharge ? sd.asCharge.toBigInt() : -sd.asRefund.toBigInt();
     const base = {
-      gasConsumed: { refTime: r.gasConsumed.refTime.toBigInt(), proofSize: r.gasConsumed.proofSize.toBigInt() },
-      gasRequired: { refTime: r.gasRequired.refTime.toBigInt(), proofSize: r.gasRequired.proofSize.toBigInt() },
+      gasConsumed: {
+        refTime: r.gasConsumed.refTime.toBigInt(),
+        proofSize: r.gasConsumed.proofSize.toBigInt(),
+      },
+      gasRequired: {
+        refTime: r.gasRequired.refTime.toBigInt(),
+        proofSize: r.gasRequired.proofSize.toBigInt(),
+      },
       storageDeposit,
-      debugMessage: r.debugMessage ? new TextDecoder().decode(r.debugMessage.toU8a(true)) : undefined,
+      debugMessage: r.debugMessage
+        ? new TextDecoder().decode(r.debugMessage.toU8a(true))
+        : undefined,
     };
     if (r.result.isErr) {
       const e = r.result.asErr;
-      const name = e.isModule ? (({ section, name }: { section: string; name: string }) => `${section}.${name}`)(api.registry.findMetaError(e.asModule)) : e.toString();
+      const name = e.isModule
+        ? (({ section, name }: { section: string; name: string }) => `${section}.${name}`)(
+            api.registry.findMetaError(e.asModule),
+          )
+        : e.toString();
       return { ...base, dispatchError: name, reverted: false, data: "0x" };
     }
     const ok = r.result.asOk;
     const exec = kind === "instantiate" ? ok.result : ok;
     const fj = exec.flags.toJSON();
-    const bits = typeof fj === "object" && fj !== null ? Number((fj as { bits?: number }).bits ?? 0) : Number(fj);
-    return { ...base, reverted: (bits & 1) === 1, data: exec.data.toHex(), ...(kind === "instantiate" ? { account: ok.accountId.toString() } : {}) };
+    const bits =
+      typeof fj === "object" && fj !== null
+        ? Number((fj as { bits?: number }).bits ?? 0)
+        : Number(fj);
+    return {
+      ...base,
+      reverted: (bits & 1) === 1,
+      data: exec.data.toHex(),
+      ...(kind === "instantiate" ? { account: ok.accountId.toString() } : {}),
+    };
   };
   return {
     async call(origin, dest, value, gasLimit, depositLimit, input) {
-      return norm(await api.call.contractsApi.call(origin, dest, value, w(gasLimit), depositLimit, input), "call");
+      return norm(
+        await api.call.contractsApi.call(origin, dest, value, w(gasLimit), depositLimit, input),
+        "call",
+      );
     },
     async instantiate(origin, value, gasLimit, depositLimit, code, data, salt) {
       const c = "upload" in code ? { Upload: code.upload } : { Existing: code.existing };
-      return norm(await api.call.contractsApi.instantiate(origin, value, w(gasLimit), depositLimit, c, data, salt), "instantiate");
+      return norm(
+        await api.call.contractsApi.instantiate(
+          origin,
+          value,
+          w(gasLimit),
+          depositLimit,
+          c,
+          data,
+          salt,
+        ),
+        "instantiate",
+      );
     },
     async uploadCode(origin, code, depositLimit) {
       const r = await api.call.contractsApi.uploadCode(origin, code, depositLimit, "Enforced");
       if (r.isErr) {
         const e = r.asErr;
-        return { dispatchError: e.isModule ? (({ section, name }: { section: string; name: string }) => `${section}.${name}`)(api.registry.findMetaError(e.asModule)) : e.toString() };
+        return {
+          dispatchError: e.isModule
+            ? (({ section, name }: { section: string; name: string }) => `${section}.${name}`)(
+                api.registry.findMetaError(e.asModule),
+              )
+            : e.toString(),
+        };
       }
       const ok = r.asOk;
       return { codeHash: ok.codeHash.toHex(), deposit: ok.deposit.toBigInt() };
