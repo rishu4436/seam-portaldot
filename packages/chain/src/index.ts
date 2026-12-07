@@ -219,3 +219,5 @@ export {
 } from "./recipient-readiness.js";
 export * from "./native-swap.js";
 export * from "./native-approvals.js";
+export * from "./kvm/denomination.js";
+export * from "./kvm/account-mapping.js";

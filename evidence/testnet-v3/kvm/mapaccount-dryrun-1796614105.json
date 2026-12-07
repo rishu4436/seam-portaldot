@@ -1,0 +1,60 @@
+{
+ "kind": "seam3-revive-mapaccount-dryrun",
+ "network": "Portaldot V3 testnet",
+ "specVersion": 3002,
+ "at": 787296,
+ "account": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+ "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+ "originalAccountBefore": "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467",
+ "autoMap": "true",
+ "freeReserved": {
+  "free": "80777581480812819",
+  "reserved": "340000000000000"
+ },
+ "holds": [],
+ "dryRuns": {
+  "mapAccount": {
+   "callHex": "0x5007",
+   "call": "revive.mapAccount",
+   "signedBytes": 110,
+   "raw": {
+    "ok": {
+     "ok": []
+    }
+   },
+   "outcome": "ok",
+   "paymentInfoError": "4003: Client error: Execution failed: Execution aborted due to trap: wasm trap: wasm `unreachable` instruction executed\nWASM backtrace:\nerror while executing at wasm backtrace:\n    0: 0xb05592 - portaldot_v3_runtime.wasm!__rustc[4b1ee1ef74718a7b]::rust_begin_unwind\n    1:  0x1f5f9 - portaldot_v3_runtime.wasm!core[973facb28fb2967]::panicking::panic_fmt\n    2: 0x9468df - portaldot_v3_runtime.wasm!TransactionPaymentApi_query_info"
+  },
+  "unmapAccount": {
+   "callHex": "0x5008",
+   "call": "revive.unmapAccount",
+   "signedBytes": 110,
+   "raw": {
+    "ok": {
+     "err": {
+      "module": {
+       "index": 80,
+       "error": "0x42000000"
+      }
+     }
+    }
+   },
+   "outcome": "revive.AutoMappingEnabled",
+   "docs": "Manual mapping is disabled when auto-mapping is enabled.",
+   "paymentInfoError": "4003: Client error: Execution failed: Execution aborted due to trap: wasm trap: wasm `unreachable` instruction executed\nWASM backtrace:\nerror while executing at wasm backtrace:\n    0: 0xb05592 - portaldot_v3_runtime.wasm!__rustc[4b1ee1ef74718a7b]::rust_begin_unwind\n    1:  0x1f5f9 - portaldot_v3_runtime.wasm!core[973facb28fb2967]::panicking::panic_fmt\n    2: 0x9468df - portaldot_v3_runtime.wasm!TransactionPaymentApi_query_info"
+  },
+  "dispatchAsFallbackAccount_remark": {
+   "callHex": "0x50090000105345414d",
+   "call": "revive.dispatchAsFallbackAccount",
+   "signedBytes": 117,
+   "raw": {
+    "ok": {
+     "ok": []
+    }
+   },
+   "outcome": "ok",
+   "paymentInfoError": "4003: Client error: Execution failed: Execution aborted due to trap: wasm trap: wasm `unreachable` instruction executed\nWASM backtrace:\nerror while executing at wasm backtrace:\n    0: 0xb05592 - portaldot_v3_runtime.wasm!__rustc[4b1ee1ef74718a7b]::rust_begin_unwind\n    1:  0x1f5f9 - portaldot_v3_runtime.wasm!core[973facb28fb2967]::panicking::panic_fmt\n    2: 0x9468df - portaldot_v3_runtime.wasm!TransactionPaymentApi_query_info"
+  }
+ },
+ "note": "unmap_account was dry-run only; it was NOT submitted (the wallet stays mapped)."
+}

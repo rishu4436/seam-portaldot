@@ -1,0 +1,1735 @@
+{
+ "kind": "seam3-kvm-probes",
+ "network": "Portaldot V3 testnet",
+ "startedAt": "2026-12-07T03:25:42.275Z",
+ "endpoints": {
+  "substrate": "https://test-node-v3.portaldot.dev",
+  "evm": "https://test-evm-rpc-v3.portaldot.dev"
+ },
+ "checks": [
+  {
+   "id": "identity.chain-id",
+   "doc": "KVM §2.1 / §37.2",
+   "expected": 420420777,
+   "observed": 420420777,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "identity.revive-chainid-const",
+   "doc": "KVM §2.1",
+   "expected": 420420777,
+   "observed": "420420777",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "identity.genesis",
+   "doc": "§37.7 network identity",
+   "expected": "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd",
+   "observed": "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "identity.net_version",
+   "doc": "KVM §5.2",
+   "expected": "network id string",
+   "observed": "420420777",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "denom.native-decimals",
+   "doc": "§37.2 query live system_properties",
+   "expected": "live value (14 is a historical candidate only)",
+   "observed": 14,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "denom.ratio",
+   "doc": "§37.2 10^4 if 14/18",
+   "expected": "10000",
+   "observed": "10000",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "denom.wallet-symbol",
+   "doc": "KVM §2.1 tPOTv3 is display-only",
+   "expected": "tPOTv3 (wallet) vs tPOT (runtime)",
+   "observed": "tPOT",
+   "verdict": "OBSERVED",
+   "note": "The wallet symbol tPOTv3 in the guide is display-only; the runtime reports tPOT."
+  },
+  {
+   "id": "denom.eth-balance-vs-native",
+   "doc": "KVM ch.5 'Balance is presented with 18 decimals'",
+   "expected": "planck × 10^4",
+   "observed": "eth_getBalance = (free − ED) × ratio + Revive.AccountInfoOf.dust",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "denom.precompile-minimumBalance-unit",
+   "doc": "KVM §6.1 minimumBalance = existential deposit",
+   "expected": "ED 10000000000000 planck (= 100000000000000000 wei)",
+   "observed": "100000000000000000",
+   "verdict": "VERIFIED",
+   "unit": "wei (EVM 18-decimals)"
+  },
+  {
+   "id": "denom.nonrepresentable-value",
+   "doc": "KVM §4.3 'may be rounded or rejected'",
+   "expected": "runtime behaviour for 1 wei and 10^4+1 wei",
+   "observed": {
+    "oneWei": "0x19a18e1bfd2",
+    "onePlanckPlusOne": "0x1a0c387704c"
+   },
+   "verdict": "OBSERVED",
+   "seamRule": "SEAM rejects nonrepresentable amounts before signing (evmToNative throws NONREPRESENTABLE)"
+  },
+  {
+   "id": "denom.seam-rejects-dust",
+   "doc": "§37.2 reject nonrepresentable amounts before signing",
+   "expected": "throws",
+   "observed": "throws",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "denom.revive-dust-api",
+   "doc": "ReviveApi.new_balance_with_dust",
+   "expected": "(planck, dust) split",
+   "observed": {
+    "ok": [
+     10000000000001,
+     1
+    ]
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "id": "mapping.keccak-h160",
+   "doc": "KVM §2.3 last 20 bytes of keccak256(pubkey)",
+   "expected": "ReviveApi.address == keccak H160",
+   "observed": {
+    "wallet": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+    "fresh": "0x517bddd766d99ea907ae1361982996472e200ef1"
+   },
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "mapping.original-account",
+   "doc": "KVM §2.3 OriginalAccount checked first",
+   "expected": "mapped wallet resolves to its own AccountId32",
+   "observed": "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "mapping.unmapped-native",
+   "doc": "§37.2 probe unmapped native accounts",
+   "expected": "fresh sr25519 H160 resolves to the 0xEE fallback, NOT the native account",
+   "observed": "0x517bddd766d99ea907ae1361982996472e200ef1eeeeeeeeeeeeeeeeeeeeeeee",
+   "verdict": "VERIFIED",
+   "implication": "funds sent to an unmapped native account's H160 land on a different (fallback) account"
+  },
+  {
+   "id": "mapping.eth-fallback",
+   "doc": "KVM §2.3 H160 ++ 12×0xEE",
+   "expected": "fallback",
+   "observed": [
+    "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+    "0x3f6c953877e3464b9b87c0500d0c7e734bca1ad0eeeeeeeeeeeeeeeeeeeeeeee"
+   ],
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "mapping.contract-account",
+   "doc": "KVM §6.2 contract assets live on the fallback account",
+   "expected": "fallback",
+   "observed": "0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "mapping.auto-map",
+   "doc": "§37.2 check whether revive.mapAccount is supported",
+   "expected": "documented manual map_account",
+   "observed": "Revive.AutoMap = true",
+   "verdict": "OBSERVED",
+   "note": "Runtime constant autoMap=true and error variant AutoMappingEnabled exist; see the signed dry-run probe in v3-kvm-mapaccount-dryrun.mjs"
+  },
+  {
+   "id": "rpc.baseline",
+   "doc": "§37.3 baseline methods",
+   "expected": "all present",
+   "observed": {
+    "eth_chainId": "ok",
+    "eth_getBalance": "ok",
+    "eth_call": "error 3",
+    "eth_estimateGas": "ok",
+    "eth_gasPrice": "ok",
+    "eth_getCode": "ok",
+    "eth_getTransactionReceipt": "ok",
+    "eth_getLogs": "ok",
+    "eth_getBlockByNumber(latest)": "ok"
+   },
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "rpc.optional",
+   "doc": "§37.3 optional methods probed independently",
+   "expected": "recorded",
+   "observed": {
+    "eth_blockNumber": "ok",
+    "eth_maxPriorityFeePerGas": "ok",
+    "eth_syncing": "ok",
+    "eth_accounts": "ok",
+    "net_version": "ok",
+    "net_listening": "ok",
+    "net_peerCount": "ok",
+    "web3_clientVersion": "ok",
+    "web3_sha3": "not-found",
+    "system_health": "ok",
+    "eth_getTransactionCount": "ok",
+    "eth_getStorageAt": "ok",
+    "eth_getBlockByNumber(finalized)": "ok",
+    "eth_getBlockByNumber(safe)": "ok",
+    "eth_getBlockByNumber(pending)": "ok",
+    "eth_getBlockByNumber(earliest)": "ok",
+    "eth_getBlockTransactionCountByNumber": "ok",
+    "eth_getBlockReceipts": "ok",
+    "eth_feeHistory": "ok",
+    "eth_getTransactionByHash": "ok",
+    "eth_getTransactionReceipt(unknown)": "ok",
+    "eth_call(stateOverride)": "ok",
+    "eth_estimateGas(stateOverride)": "ok",
+    "eth_getLogs(range 1000)": "ok",
+    "eth_newFilter": "not-found",
+    "eth_newBlockFilter": "not-found",
+    "eth_getFilterChanges": "not-found",
+    "eth_uninstallFilter": "not-found",
+    "eth_subscribe": "error -32603",
+    "eth_createAccessList": "not-found",
+    "eth_getProof": "not-found",
+    "eth_protocolVersion": "not-found",
+    "eth_sendTransaction": "error -32000",
+    "eth_sign": "not-found",
+    "eth_signTransaction": "not-found",
+    "eth_getUncleCountByBlockNumber": "not-found",
+    "debug_traceTransaction": "ok",
+    "debug_traceBlockByNumber": "ok",
+    "debug_traceCall": "ok",
+    "txpool_status": "not-found",
+    "rpc_modules": "not-found",
+    "batch(2 requests)": "ok"
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "id": "rpc.errors",
+   "doc": "KVM §5.3 error codes",
+   "expected": "-32601 / -32602 / -32000 ...",
+   "observed": {
+    "invalid address": {
+     "code": -32602,
+     "message": "Invalid params",
+     "data": "invalid length 14, expected a (both 0x-prefixed or not) hex string or byte array containing 20 bytes at line 1 column 16"
+    },
+    "missing params": {
+     "code": -32602,
+     "message": "Invalid params",
+     "data": "No more params"
+    },
+    "unknown selector (revert)": {
+     "code": 3,
+     "message": "execution reverted: ",
+     "data": "0x"
+    },
+    "estimate revert": {
+     "code": 3,
+     "message": "execution reverted: ",
+     "data": "0x"
+    },
+    "huge block number": {
+     "result": "{\"jsonrpc\":\"2.0\",\"id\":70,\"result\":null}"
+    },
+    "malformed raw tx": {
+     "code": -32000,
+     "message": "Invalid transaction"
+    },
+    "wrong-chain signed tx": {
+     "code": 1010,
+     "message": "Invalid Transaction"
+    },
+    "unfunded correct-chain tx": {
+     "code": 1010,
+     "message": "Invalid Transaction"
+    }
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "id": "rpc.wrong-chain-rejected",
+   "doc": "§37.2 replay across chains",
+   "expected": "rejected",
+   "observed": {
+    "code": 1010,
+    "message": "Invalid Transaction"
+   },
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "rpc.transport-failure",
+   "doc": "§37.3 test transport failure",
+   "expected": "surfaced as transportError",
+   "observed": "transportError",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "finality.numbering",
+   "doc": "KVM §4.4/4.5 inclusion vs finality",
+   "expected": "EVM block numbers track substrate block numbers",
+   "observed": {
+    "best": 787274,
+    "ethLatest": 787274
+   },
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "finality.eth-finalized-tag",
+   "doc": "§37.6",
+   "expected": "eth 'finalized' <= substrate finalized",
+   "observed": {
+    "ethFinNum": 787272,
+    "finNum": 787272
+   },
+   "verdict": "VERIFIED",
+   "seamRule": "SEAM uses chain_getFinalizedHead (GRANDPA) as the finality source; confirmation counts are not finality"
+  },
+  {
+   "id": "precompile.std.identity",
+   "doc": "KVM §6.1 built-in",
+   "expected": "correct output",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.std.sha256",
+   "doc": "KVM §6.1 built-in",
+   "expected": "correct output",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.std.ripemd160",
+   "doc": "KVM §6.1 built-in",
+   "expected": "correct output",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.std.ecrecover",
+   "doc": "KVM §6.1 built-in",
+   "expected": "correct output",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.std.modexp",
+   "doc": "KVM §6.1 built-in",
+   "expected": "correct output",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.std.bn128Add",
+   "doc": "KVM §6.1 built-in",
+   "expected": "correct output",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.std.bn128Mul",
+   "doc": "KVM §6.1 built-in",
+   "expected": "correct output",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.std.bn128Pairing",
+   "doc": "KVM §6.1 built-in",
+   "expected": "correct output",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.std.blake2f",
+   "doc": "KVM §6.1 built-in",
+   "expected": "correct output",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.std.pointEvaluation",
+   "doc": "KVM §6.1 built-in",
+   "expected": "correct output",
+   "observed": "{\"code\":-32000,\"message\":\"failed to run contract: Module(ModuleError { index: 80",
+   "verdict": "OBSERVED"
+  },
+  {
+   "id": "precompile.system.hashBlake256",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": "0x6c3e086ffc12a21c3cd179866f421f1e19bf765cc8a70a65998fe40b868cd5fb",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.hashBlake128",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": "0x119bebfe36fd975f63079e23000f5f6300000000000000000000000000000000",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.toAccountId",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.callerIsOrigin",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.callerIsRoot",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": false,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.minimumBalance",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": "100000000000000000",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.ownCodeHash",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470",
+   "verdict": "OBSERVED"
+  },
+  {
+   "id": "precompile.system.weightLeft",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": [
+    "1529901183700",
+    "14111759216387806985"
+   ],
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.terminateFromEoa",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": {
+    "code": -32000,
+    "message": "failed to run contract: Module(ModuleError { index: 80, error: [6, 0, 0, 0], message: Some(\"ContractNotFound\") })"
+   },
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.sr25519Verify_valid",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.sr25519Verify_tampered",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": false,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.sr25519Verify_wrappedSigOverRaw",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": false,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.sr25519Verify_wrappedSigOverWrapped",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": true,
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.ecdsaToEthAddress",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": "0x5c676d6d7e7f9e56cab0f0e77ee283418c965e55",
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.unknownSelector",
+   "doc": "KVM §6.1 System 0x…0900 (conditional per runtime)",
+   "expected": "per guide",
+   "observed": {
+    "code": 3,
+    "message": "execution reverted: panic: memory allocation error (0x41)",
+    "data": "0x4e487b710000000000000000000000000000000000000000000000000000000000000041"
+   },
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.system.callerIsOrigin-semantics",
+   "doc": "KVM §6.2 onlyEOA pattern",
+   "expected": "true when the contract's caller is the EOA; false one level deeper (contract -> contract)",
+   "observed": {
+    "eoaToContract": true,
+    "contractToContract": false
+   },
+   "verdict": "VERIFIED",
+   "note": "callerIsOrigin reports on the CALLING contract's immediate caller (precompiles do not open a frame)"
+  },
+  {
+   "id": "precompile.system.ownCodeHash-from-contract",
+   "doc": "KVM §6.1 says ownCodeHash is BLAKE2-256",
+   "expected": "code hash of the calling contract",
+   "observed": "0xf9c9e6ef81f2c32b32dc8ecb36e15ed7f51d592e169a0152fa6b8a7d941da80b",
+   "verdict": "DISCREPANCY",
+   "keccakOfRuntime": "0xf9c9e6ef81f2c32b32dc8ecb36e15ed7f51d592e169a0152fa6b8a7d941da80b",
+   "note": "compare: pallet-revive code hash is keccak256 of the code"
+  },
+  {
+   "id": "precompile.system.weightLeft-from-contract",
+   "doc": "KVM §6.3 weight not gas",
+   "expected": "(refTime, proofSize)",
+   "observed": [
+    "1529831623792",
+    "14111759216387797362"
+   ],
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.storage.delegatecall",
+   "doc": "KVM §6.1 Storage requires delegatecall",
+   "expected": "contains slot 0 (32 bytes) via delegatecall; plain call fails",
+   "observed": {
+    "delegOk": true,
+    "contained": true,
+    "len": "32",
+    "plainOk": false,
+    "takeOk": true,
+    "afterTake": "0"
+   },
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "precompile.storage.direct-call-from-eoa",
+   "doc": "KVM §6.1",
+   "expected": "fails",
+   "observed": {
+    "code": 3,
+    "message": "execution reverted: revert: Storage precompile can only be called via delegate call",
+    "data": "0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000003753746f7261676520707265636f6d70696c652063616e206f6e6c792062652063616c6c6564207669612064656c65676174652063616c6c000000000000000000"
+   },
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "kvm.counter.creation-on-live-vm",
+   "doc": "§37.3 test bytecode/compiler against the runtime (solc 0.8.24 runs 200)",
+   "expected": "creation returns the build runtime with owner=sender",
+   "observed": {
+    "matches": true,
+    "owner": "0x3ff56307212d525628832b35de2150ac04a0decf"
+   },
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "kvm.counter.estimate",
+   "doc": "KVM §3.4 estimate is conservative",
+   "expected": "estimate × gasPrice",
+   "observed": 52.934988,
+   "verdict": "OBSERVED"
+  },
+  {
+   "id": "kvm.counter.revive-dry-run",
+   "doc": "§37.3 gas is not Weight; storage deposit separate",
+   "expected": "weight (ref_time, proof_size) + storage deposit",
+   "observed": {
+    "weightRequired": {
+     "refTime": 174055292,
+     "proofSize": 10673
+    },
+    "storageDeposit": {
+     "charge": "0x000000000000000000127e0e6cc0ac00"
+    },
+    "ok": true
+   },
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "erc20.address-formula",
+   "doc": "KVM §6.1 asset id in first 4 bytes, index<<16 in last 4",
+   "expected": "index 1 = Assets instance",
+   "observed": [
+    "0x000c4f3300000000000000000000000000010000",
+    "0x000c4f3400000000000000000000000000010000",
+    "0x00864ae800000000000000000000000000010000"
+   ],
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "erc20.totalSupply",
+   "doc": "§37.4 probe totalSupply",
+   "expected": "== Assets.asset.supply",
+   "observed": [
+    [
+     806707,
+     true
+    ],
+    [
+     806708,
+     true
+    ],
+    [
+     8801000,
+     true
+    ]
+   ],
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "erc20.balanceOf",
+   "doc": "§37.4 balanceOf (mapped native + fallback)",
+   "expected": "== Assets.account",
+   "observed": [
+    [
+     806707,
+     true,
+     true
+    ],
+    [
+     806708,
+     true,
+     true
+    ],
+    [
+     8801000,
+     true,
+     true
+    ]
+   ],
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "erc20.allowance",
+   "doc": "§37.4 allowance",
+   "expected": "== Assets.approvals",
+   "observed": [
+    [
+     806707,
+     true
+    ],
+    [
+     806708,
+     true
+    ],
+    [
+     8801000,
+     true
+    ]
+   ],
+   "verdict": "VERIFIED"
+  },
+  {
+   "id": "erc20.metadata-calls",
+   "doc": "KVM §6.2 do not call name/symbol/decimals",
+   "expected": "not part of the interface",
+   "observed": [
+    {
+     "id": 806707,
+     "name": {
+      "error": {
+       "code": 3,
+       "message": "execution reverted: revert: Metadata not found",
+       "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000124d65746164617461206e6f7420666f756e640000000000000000000000000000"
+      }
+     },
+     "decimals": {
+      "error": {
+       "code": 3,
+       "message": "execution reverted: revert: Metadata not found",
+       "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000124d65746164617461206e6f7420666f756e640000000000000000000000000000"
+      }
+     }
+    },
+    {
+     "id": 806708,
+     "name": {
+      "error": {
+       "code": 3,
+       "message": "execution reverted: revert: Metadata not found",
+       "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000124d65746164617461206e6f7420666f756e640000000000000000000000000000"
+      }
+     },
+     "decimals": {
+      "error": {
+       "code": 3,
+       "message": "execution reverted: revert: Metadata not found",
+       "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000124d65746164617461206e6f7420666f756e640000000000000000000000000000"
+      }
+     }
+    },
+    {
+     "id": 8801000,
+     "name": {
+      "value": "Ducat"
+     },
+     "decimals": {
+      "value": 10
+     }
+    }
+   ],
+   "verdict": "OBSERVED",
+   "seamRule": "SEAM reads metadata from Assets.metadata storage only"
+  },
+  {
+   "id": "erc20.permit-surface",
+   "doc": "AssetsPrecompilesPermit pallet (not in guide)",
+   "expected": "nonces/DOMAIN_SEPARATOR?",
+   "observed": [
+    {
+     "id": 806707,
+     "nonces": {
+      "value": "0"
+     },
+     "domain": {
+      "value": "0xf8e2eeac1fc8f041bef8812042f2596b36c7aa016f536d3b6f322e7cb5ee5301"
+     }
+    },
+    {
+     "id": 806708,
+     "nonces": {
+      "value": "0"
+     },
+     "domain": {
+      "value": "0xe75d7dfc8f670e6317035dbab26374f31bc0e0834493734a1234effc928a53ef"
+     }
+    },
+    {
+     "id": 8801000,
+     "nonces": {
+      "value": "0"
+     },
+     "domain": {
+      "value": "0xb7d3d3dae743d62a3f3e07188979ae36d77b74804b4b9e6d8b492b68569678d1"
+     }
+    }
+   ],
+   "verdict": "OBSERVED"
+  },
+  {
+   "id": "erc20.instance-index",
+   "doc": "KVM §6.1 'verify against runtime'",
+   "expected": "only the configured index answers",
+   "observed": {
+    "806707@0": {
+     "empty": true
+    },
+    "806707@2": {
+     "value": "0"
+    },
+    "806707@3": {
+     "empty": true
+    },
+    "806707@288": {
+     "empty": true
+    },
+    "nonexistent 4294967295@1": {
+     "value": "0"
+    }
+   },
+   "verdict": "OBSERVED"
+  },
+  {
+   "id": "erc20.pool-assets",
+   "doc": "§37.4 resolve instance indices from live metadata",
+   "expected": "PoolAssets precompile index?",
+   "observed": [
+    {
+     "id": 0,
+     "supply": "316227766016837933",
+     "totalSupply@1": {
+      "value": "0"
+     },
+     "totalSupply@2": {
+      "value": "316227766016837933"
+     }
+    },
+    {
+     "id": 10,
+     "supply": "0",
+     "totalSupply@1": {
+      "value": "0"
+     },
+     "totalSupply@2": {
+      "value": "0"
+     }
+    },
+    {
+     "id": 4,
+     "supply": "7071067811865475",
+     "totalSupply@1": {
+      "value": "0"
+     },
+     "totalSupply@2": {
+      "value": "7071067811865475"
+     }
+    }
+   ],
+   "verdict": "OBSERVED"
+  }
+ ],
+ "at": {
+  "finalizedHash": "0x0c1a220f927fd2b3ea1f153fd02d955d0525763cf50fc1faadc13f01514c41c8",
+  "finalizedNumber": 787267
+ },
+ "identity": {
+  "genesis": "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd",
+  "specName": "portaldot-v3",
+  "specVersion": 3002,
+  "transactionVersion": 2,
+  "systemProperties": {
+   "ss58Format": 42,
+   "tokenDecimals": 14,
+   "tokenSymbol": "tPOT",
+   "raw": {
+    "isEthereum": false,
+    "ss58Format": 42,
+    "tokenDecimals": [
+     14
+    ],
+    "tokenSymbol": [
+     "tPOT"
+    ]
+   }
+  },
+  "evmChainId": 420420777,
+  "netVersion": "420420777",
+  "clientVersion": "eth-rpc/main-fddd431/x86_64-unknown-linux-gnu/rustc1.98.0",
+  "reviveChainIdConst": "420420777"
+ },
+ "denomination": {
+  "tokenDecimals": 14,
+  "tokenSymbol": "tPOT",
+  "nativeToEthRatio": "10000",
+  "evmDecimals": 18,
+  "existentialDepositPlanck": "10000000000000",
+  "matchesFixture": true,
+  "balances": [
+   {
+    "label": "sr25519 wallet (mapped)",
+    "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+    "accountId32": "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467",
+    "freePlanck": "80777581480812819",
+    "reservedPlanck": "340000000000000",
+    "frozenPlanck": "0",
+    "ethGetBalanceWei": "807675814808128190000",
+    "ethGetBalanceInPlanck": "80767581480812819",
+    "freeMinusEd": "80767581480812819",
+    "equalsFree": false,
+    "equalsFreeMinusEd": true,
+    "equalsFreeMinusFrozen": false,
+    "reviveDustWei": "0",
+    "equalsFreeMinusEdPlusDust": true
+   },
+   {
+    "label": "EVM key (fallback)",
+    "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+    "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+    "freePlanck": "593338201500395",
+    "reservedPlanck": "0",
+    "frozenPlanck": "0",
+    "ethGetBalanceWei": "5833382015003954160",
+    "ethGetBalanceInPlanck": "nonrepresentable remainder 4160",
+    "freeMinusEd": "583338201500395",
+    "equalsFree": false,
+    "equalsFreeMinusEd": false,
+    "equalsFreeMinusFrozen": false,
+    "reviveDustWei": "4160",
+    "equalsFreeMinusEdPlusDust": true
+   },
+   {
+    "label": "credit contract",
+    "h160": "0x635c63e571ed25dd498582cf3a7b6e6214616764",
+    "accountId32": "0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee",
+    "freePlanck": "10000000000000",
+    "reservedPlanck": "6427650000000000",
+    "frozenPlanck": "0",
+    "ethGetBalanceWei": "0",
+    "ethGetBalanceInPlanck": "0",
+    "freeMinusEd": "0",
+    "equalsFree": false,
+    "equalsFreeMinusEd": true,
+    "equalsFreeMinusFrozen": false,
+    "reviveDustWei": "0",
+    "equalsFreeMinusEdPlusDust": true
+   }
+  ],
+  "valueDust": {
+   "oneWei": {
+    "jsonrpc": "2.0",
+    "id": 8,
+    "result": "0x19a18e1bfd2"
+   },
+   "onePlanck": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "result": "0x1a0c3780d42"
+   },
+   "onePlanckPlusOneWei": {
+    "jsonrpc": "2.0",
+    "id": 10,
+    "result": "0x1a0c387704c"
+   }
+  },
+  "newBalanceWithDust": {
+   "ok": [
+    10000000000001,
+    1
+   ]
+  }
+ },
+ "mapping": {
+  "rows": [
+   {
+    "label": "sr25519 SEAM wallet",
+    "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+    "nativeAccountId32": "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467",
+    "keccakH160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+    "originalAccount": "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467",
+    "seamResolution": {
+     "kind": "mapped",
+     "accountId": "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467",
+     "source": "Revive.OriginalAccount"
+    },
+    "precompileToAccountId": "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467",
+    "reviveApiAccountId": "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467",
+    "reviveApiAddress": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+    "reviveAccountInfo": null,
+    "consistent": true
+   },
+   {
+    "label": "fresh sr25519 key (never used)",
+    "h160": "0x517bddd766d99ea907ae1361982996472e200ef1",
+    "nativeAccountId32": "0x3a56b867a9d00b7e8ccec862455ac34c7c94596df35e48c0278c63c5df77c348",
+    "keccakH160": "0x517bddd766d99ea907ae1361982996472e200ef1",
+    "originalAccount": null,
+    "seamResolution": {
+     "kind": "fallback",
+     "accountId": "0x517bddd766d99ea907ae1361982996472e200ef1eeeeeeeeeeeeeeeeeeeeeeee",
+     "source": "0xEE fallback (no OriginalAccount entry)"
+    },
+    "precompileToAccountId": "0x517bddd766d99ea907ae1361982996472e200ef1eeeeeeeeeeeeeeeeeeeeeeee",
+    "reviveApiAccountId": "0x517bddd766d99ea907ae1361982996472e200ef1eeeeeeeeeeeeeeeeeeeeeeee",
+    "reviveApiAddress": "0x517bddd766d99ea907ae1361982996472e200ef1",
+    "reviveAccountInfo": null,
+    "consistent": true
+   },
+   {
+    "label": "SEAM EVM key (secp256k1)",
+    "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+    "nativeAccountId32": null,
+    "keccakH160": null,
+    "originalAccount": null,
+    "seamResolution": {
+     "kind": "fallback",
+     "accountId": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+     "source": "0xEE fallback (no OriginalAccount entry)"
+    },
+    "precompileToAccountId": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+    "reviveApiAccountId": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+    "reviveApiAddress": null,
+    "reviveAccountInfo": [
+     "accountType",
+     "dust"
+    ],
+    "consistent": true
+   },
+   {
+    "label": "fresh secp256k1 key",
+    "h160": "0x3F6c953877e3464b9B87C0500D0C7E734bCA1ad0",
+    "nativeAccountId32": null,
+    "keccakH160": null,
+    "originalAccount": null,
+    "seamResolution": {
+     "kind": "fallback",
+     "accountId": "0x3f6c953877e3464b9b87c0500d0c7e734bca1ad0eeeeeeeeeeeeeeeeeeeeeeee",
+     "source": "0xEE fallback (no OriginalAccount entry)"
+    },
+    "precompileToAccountId": "0x3f6c953877e3464b9b87c0500d0c7e734bca1ad0eeeeeeeeeeeeeeeeeeeeeeee",
+    "reviveApiAccountId": "0x3f6c953877e3464b9b87c0500d0c7e734bca1ad0eeeeeeeeeeeeeeeeeeeeeeee",
+    "reviveApiAddress": null,
+    "reviveAccountInfo": null,
+    "consistent": true
+   },
+   {
+    "label": "credit contract",
+    "h160": "0x635c63e571ed25dd498582cf3a7b6e6214616764",
+    "nativeAccountId32": null,
+    "keccakH160": null,
+    "originalAccount": null,
+    "seamResolution": {
+     "kind": "fallback",
+     "accountId": "0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee",
+     "source": "0xEE fallback (no OriginalAccount entry)"
+    },
+    "precompileToAccountId": "0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee",
+    "reviveApiAccountId": "0x635c63e571ed25dd498582cf3a7b6e6214616764eeeeeeeeeeeeeeeeeeeeeeee",
+    "reviveApiAddress": null,
+    "reviveAccountInfo": [
+     "accountType",
+     "dust"
+    ],
+    "consistent": true
+   }
+  ],
+  "autoMap": "true"
+ },
+ "rpc": {
+  "methods": {
+   "eth_chainId": {
+    "status": "ok",
+    "sample": "\"0x190f1ca9\""
+   },
+   "eth_blockNumber": {
+    "status": "ok",
+    "sample": "\"0xc0347\""
+   },
+   "eth_gasPrice": {
+    "status": "ok",
+    "sample": "\"0x1b49\""
+   },
+   "eth_maxPriorityFeePerGas": {
+    "status": "ok",
+    "sample": "\"0x0\""
+   },
+   "eth_syncing": {
+    "status": "ok",
+    "sample": "false"
+   },
+   "eth_accounts": {
+    "status": "ok",
+    "sample": "[]"
+   },
+   "net_version": {
+    "status": "ok",
+    "sample": "\"420420777\""
+   },
+   "net_listening": {
+    "status": "ok",
+    "sample": "true"
+   },
+   "net_peerCount": {
+    "status": "ok",
+    "sample": "\"0x1\""
+   },
+   "web3_clientVersion": {
+    "status": "ok",
+    "sample": "\"eth-rpc/main-fddd431/x86_64-unknown-linux-gnu/rustc1.98.0\""
+   },
+   "web3_sha3": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "system_health": {
+    "status": "ok",
+    "sample": "{\"peers\":1,\"isSyncing\":false,\"shouldHavePeers\":true}"
+   },
+   "eth_getBalance": {
+    "status": "ok",
+    "sample": "\"0x50f456093b768bf0\""
+   },
+   "eth_getTransactionCount": {
+    "status": "ok",
+    "sample": "\"0x4\""
+   },
+   "eth_getCode": {
+    "status": "ok",
+    "sample": "\"0x34610109575f3560e01c808063ce63094d146100f95763365a5306146100d2575f548060ff1c6100cb57600160ff1b175f90815590634d371af281146100c15780634fd9efc4146100b557806340e"
+   },
+   "eth_getStorageAt": {
+    "status": "ok",
+    "sample": "\"0x0000000000000000000000000000000000000000000000000000000000000003\""
+   },
+   "eth_getBlockByNumber(latest)": {
+    "status": "ok",
+    "sample": "{\"baseFeePerGas\":\"0x1b49\",\"blobGasUsed\":\"0x0\",\"difficulty\":\"0x0\",\"excessBlobGas\":\"0x0\",\"extraData\":\"0x\",\"gasLimit\":\"0xffffffffffffffff\",\"gasUsed\":\"0x0\",\"hash\":\""
+   },
+   "eth_getBlockByNumber(finalized)": {
+    "status": "ok",
+    "sample": "{\"baseFeePerGas\":\"0x1b49\",\"blobGasUsed\":\"0x0\",\"difficulty\":\"0x0\",\"excessBlobGas\":\"0x0\",\"extraData\":\"0x\",\"gasLimit\":\"0xffffffffffffffff\",\"gasUsed\":\"0x0\",\"hash\":\""
+   },
+   "eth_getBlockByNumber(safe)": {
+    "status": "ok",
+    "sample": "{\"baseFeePerGas\":\"0x1b49\",\"blobGasUsed\":\"0x0\",\"difficulty\":\"0x0\",\"excessBlobGas\":\"0x0\",\"extraData\":\"0x\",\"gasLimit\":\"0xffffffffffffffff\",\"gasUsed\":\"0x0\",\"hash\":\""
+   },
+   "eth_getBlockByNumber(pending)": {
+    "status": "ok",
+    "sample": "{\"baseFeePerGas\":\"0x1b49\",\"blobGasUsed\":\"0x0\",\"difficulty\":\"0x0\",\"excessBlobGas\":\"0x0\",\"extraData\":\"0x\",\"gasLimit\":\"0xffffffffffffffff\",\"gasUsed\":\"0x0\",\"hash\":\""
+   },
+   "eth_getBlockByNumber(earliest)": {
+    "status": "ok",
+    "sample": "{\"baseFeePerGas\":\"0xc350\",\"blobGasUsed\":\"0x0\",\"difficulty\":\"0x0\",\"excessBlobGas\":\"0x0\",\"extraData\":\"0x\",\"gasLimit\":\"0xffffffffffffffff\",\"gasUsed\":\"0x0\",\"hash\":\""
+   },
+   "eth_getBlockTransactionCountByNumber": {
+    "status": "ok",
+    "sample": "\"0x0\""
+   },
+   "eth_getBlockReceipts": {
+    "status": "ok",
+    "sample": "[]"
+   },
+   "eth_feeHistory": {
+    "status": "ok",
+    "sample": "{\"oldestBlock\":\"0xc0345\",\"baseFeePerGas\":[\"0x1b49\",\"0x1b49\",\"0x1b49\",\"0x1b49\",\"0x1b49\"],\"gasUsedRatio\":[0,0,0,0],\"reward\":[[\"0x0\",\"0x0\"],[\"0x0\",\"0x0\"],[\"0x0\",\"0"
+   },
+   "eth_getTransactionByHash": {
+    "status": "ok",
+    "sample": "{\"blockHash\":\"0x3c08fcec8034a2841191fde2afbf4fb1cb1fe74ffb725f24b120a2ae9c070e5a\",\"blockNumber\":\"0xbf004\",\"from\":\"0x3ff56307212d525628832b35de2150ac04a0decf\",\"h"
+   },
+   "eth_getTransactionReceipt": {
+    "status": "ok",
+    "sample": "{\"blockHash\":\"0x3c08fcec8034a2841191fde2afbf4fb1cb1fe74ffb725f24b120a2ae9c070e5a\",\"blockNumber\":\"0xbf004\",\"contractAddress\":null,\"cumulativeGasUsed\":\"0x0\",\"effe"
+   },
+   "eth_getTransactionReceipt(unknown)": {
+    "status": "ok",
+    "sample": "null"
+   },
+   "eth_call": {
+    "status": "error 3",
+    "error": {
+     "code": 3,
+     "message": "execution reverted: "
+    }
+   },
+   "eth_call(stateOverride)": {
+    "status": "ok",
+    "sample": "\"0x0000000000000000000000000000000000000000000000000000000000000001\""
+   },
+   "eth_estimateGas": {
+    "status": "ok",
+    "sample": "\"0x19a18d25486\""
+   },
+   "eth_estimateGas(stateOverride)": {
+    "status": "ok",
+    "sample": "\"0x19a18d25486\""
+   },
+   "eth_getLogs": {
+    "status": "ok",
+    "sample": "[]"
+   },
+   "eth_getLogs(range 1000)": {
+    "status": "ok",
+    "sample": "[]"
+   },
+   "eth_newFilter": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "eth_newBlockFilter": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "eth_getFilterChanges": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "eth_uninstallFilter": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "eth_subscribe": {
+    "status": "error -32603",
+    "error": {
+     "code": -32603,
+     "message": "Internal error"
+    }
+   },
+   "eth_createAccessList": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "eth_getProof": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "eth_protocolVersion": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "eth_sendTransaction": {
+    "status": "error -32000",
+    "error": {
+     "code": -32000,
+     "message": "Account not found for address 0x3ff56307212d525628832b35de2150ac04a0decf"
+    }
+   },
+   "eth_sign": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "eth_signTransaction": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "eth_getUncleCountByBlockNumber": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "debug_traceTransaction": {
+    "status": "ok",
+    "sample": "{\"from\":\"0x3ff56307212d525628832b35de2150ac04a0decf\",\"gas\":\"0x26309eadea\",\"gasUsed\":\"0x1edd8b0f003\",\"to\":\"0x635c63e571ed25dd498582cf3a7b6e6214616764\",\"input\":\"0"
+   },
+   "debug_traceBlockByNumber": {
+    "status": "ok",
+    "sample": "[]"
+   },
+   "debug_traceCall": {
+    "status": "ok",
+    "sample": "{\"from\":\"0x0000000000000000000000000000000000000000\",\"gas\":\"0xfffffe660e6923d2\",\"gasUsed\":\"0x199f372a8f6\",\"to\":\"0x635c63e571ed25dd498582cf3a7b6e6214616764\",\"inp"
+   },
+   "txpool_status": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "rpc_modules": {
+    "status": "not-found",
+    "error": {
+     "code": -32601,
+     "message": "Method not found"
+    }
+   },
+   "batch(2 requests)": {
+    "status": "ok",
+    "sample": "[{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"0x190f1ca9\"},{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":\"0xc0349\"}]"
+   }
+  },
+  "errors": {
+   "invalid address": {
+    "code": -32602,
+    "message": "Invalid params",
+    "data": "invalid length 14, expected a (both 0x-prefixed or not) hex string or byte array containing 20 bytes at line 1 column 16"
+   },
+   "missing params": {
+    "code": -32602,
+    "message": "Invalid params",
+    "data": "No more params"
+   },
+   "unknown selector (revert)": {
+    "code": 3,
+    "message": "execution reverted: ",
+    "data": "0x"
+   },
+   "estimate revert": {
+    "code": 3,
+    "message": "execution reverted: ",
+    "data": "0x"
+   },
+   "huge block number": {
+    "result": "{\"jsonrpc\":\"2.0\",\"id\":70,\"result\":null}"
+   },
+   "malformed raw tx": {
+    "code": -32000,
+    "message": "Invalid transaction"
+   },
+   "wrong-chain signed tx": {
+    "code": 1010,
+    "message": "Invalid Transaction"
+   },
+   "unfunded correct-chain tx": {
+    "code": 1010,
+    "message": "Invalid Transaction"
+   }
+  },
+  "transportFailure": {
+   "transportError": "fetch failed"
+  }
+ },
+ "finality": {
+  "substrateBest": 787274,
+  "substrateFinalized": 787272,
+  "ethLatest": 787274,
+  "ethFinalized": 787272,
+  "ethBlockHashAtFinalized_reviveApi": "0x17bf159d48bc3f4809d03fdef7bc3b9e80f46057fdd49ecbbd50cb635c8fe8af",
+  "ethBlockAtFinalized_rpc": "0x17bf159d48bc3f4809d03fdef7bc3b9e80f46057fdd49ecbbd50cb635c8fe8af",
+  "numbersShared": true
+ },
+ "standardPrecompiles": {
+  "identity": {
+   "ok": true,
+   "ret": "0xdeadbeef"
+  },
+  "sha256": {
+   "ok": true,
+   "ret": "0x5f78c33274e43fa9de5659265c1d917e25c03722dcb0b8d27db8d5feaa813953"
+  },
+  "ripemd160": {
+   "ok": true,
+   "ret": "0x000000000000000000000000226821c2f5423e11fe9af68bd285c249db2e4b5a"
+  },
+  "ecrecover": {
+   "ok": true,
+   "ret": "0x000000000000000000000000c7bb5573d5f46ff3a3d7fc6a7bde07e0a102d85e"
+  },
+  "modexp": {
+   "ok": true,
+   "ret": "0x05"
+  },
+  "bn128Add": {
+   "ok": true,
+   "ret": "0x030644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd315ed738c0e0a7c92e7845f96b2ae9c0a68a6a449e3538fc7ff3ebf7a5a18a2c4"
+  },
+  "bn128Mul": {
+   "ok": true,
+   "ret": "0x030644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd315ed738c0e0a7c92e7845f96b2ae9c0a68a6a449e3538fc7ff3ebf7a5a18a2c4"
+  },
+  "bn128Pairing": {
+   "ok": true,
+   "ret": "0x0000000000000000000000000000000000000000000000000000000000000001",
+   "note": "empty input pairing = true"
+  },
+  "blake2f": {
+   "ok": true,
+   "ret": "0xba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923"
+  },
+  "pointEvaluation": {
+   "ok": null,
+   "ret": {
+    "code": -32000,
+    "message": "failed to run contract: Module(ModuleError { index: 80, error: [47, 0, 0, 0], message: Some(\"UnsupportedPrecompileAddress\") })"
+   },
+   "note": "guide marks PointEval 'see note'; bad input must error"
+  }
+ },
+ "systemPrecompile": {
+  "hashBlake256": {
+   "value": "0x6c3e086ffc12a21c3cd179866f421f1e19bf765cc8a70a65998fe40b868cd5fb",
+   "raw": "0x6c3e086ffc12a21c3cd179866f421f1e19bf765cc8a70a65998fe40b868cd5fb",
+   "ok": true
+  },
+  "hashBlake128": {
+   "value": "0x119bebfe36fd975f63079e23000f5f6300000000000000000000000000000000",
+   "raw": "0x119bebfe36fd975f63079e23000f5f6300000000000000000000000000000000",
+   "ok": true
+  },
+  "toAccountId": {
+   "value": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+   "raw": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000203ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+   "ok": true
+  },
+  "callerIsOrigin": {
+   "value": true,
+   "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
+   "ok": true
+  },
+  "callerIsRoot": {
+   "value": false,
+   "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+   "ok": true
+  },
+  "minimumBalance": {
+   "value": "100000000000000000",
+   "raw": "0x000000000000000000000000000000000000000000000000016345785d8a0000",
+   "ok": true
+  },
+  "ownCodeHash": {
+   "value": "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470",
+   "raw": "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470",
+   "ok": null
+  },
+  "weightLeft": {
+   "value": [
+    "1529901183700",
+    "14111759216387806985"
+   ],
+   "raw": "0x00000000000000000000000000000000000000000000000000000164353772d4000000000000000000000000000000000000000000000000c3d70a3d70a3d709",
+   "ok": true
+  },
+  "terminateFromEoa": {
+   "error": {
+    "code": -32000,
+    "message": "failed to run contract: Module(ModuleError { index: 80, error: [6, 0, 0, 0], message: Some(\"ContractNotFound\") })"
+   },
+   "ok": true
+  },
+  "sr25519Verify_valid": {
+   "value": true,
+   "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
+   "ok": true
+  },
+  "sr25519Verify_tampered": {
+   "value": false,
+   "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+   "ok": true
+  },
+  "sr25519Verify_wrappedSigOverRaw": {
+   "value": false,
+   "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+   "ok": true
+  },
+  "sr25519Verify_wrappedSigOverWrapped": {
+   "value": true,
+   "raw": "0x0000000000000000000000000000000000000000000000000000000000000001",
+   "ok": true
+  },
+  "ecdsaToEthAddress": {
+   "value": "0x5c676d6d7e7f9e56cab0f0e77ee283418c965e55",
+   "raw": "0x5c676d6d7e7f9e56cab0f0e77ee283418c965e55000000000000000000000000",
+   "ok": true
+  },
+  "unknownSelector": {
+   "error": {
+    "code": 3,
+    "message": "execution reverted: panic: memory allocation error (0x41)",
+    "data": "0x4e487b710000000000000000000000000000000000000000000000000000000000000041"
+   },
+   "ok": true
+  }
+ },
+ "compiler": {
+  "solc": "0.8.24+commit.e11b9ed9.Emscripten.clang",
+  "soljsonSha256": "11b054b55273ec55f6ab3f445eb0eb2c83a23fed43d10079d34ac3eabe6ed8b1",
+  "settings": "optimizer runs 200, evmVersion cancun"
+ },
+ "nativeProbe": {
+  "viaContract": [
+   true,
+   false,
+   "0xf9c9e6ef81f2c32b32dc8ecb36e15ed7f51d592e169a0152fa6b8a7d941da80b",
+   "1529831623792",
+   "14111759216387797362",
+   "100000000000000000"
+  ],
+  "storageProbe": [
+   true,
+   true,
+   "32",
+   false,
+   true,
+   "0x0000000000000000000000000000000000000000000000000000000000000007",
+   "0"
+  ],
+  "storageDirectFromEoa": {
+   "code": 3,
+   "message": "execution reverted: revert: Storage precompile can only be called via delegate call",
+   "data": "0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000003753746f7261676520707265636f6d70696c652063616e206f6e6c792062652063616c6c6564207669612064656c65676174652063616c6c000000000000000000"
+  },
+  "runtimeKeccak": "0xf9c9e6ef81f2c32b32dc8ecb36e15ed7f51d592e169a0152fa6b8a7d941da80b",
+  "relayedIsOrigin": false
+ },
+ "counter": {
+  "solc": "0.8.24+commit.e11b9ed9.Emscripten.clang",
+  "initcodeBytes": 585,
+  "runtimeBytes": 450,
+  "runtimeKeccak": "0x6e158ec626538261c4eae3fa6ecce62060fa23f8775efdca6b7a8519923d3eb3",
+  "creationOnLiveVmMatchesBuild": true,
+  "ownerImmutable": "0x3ff56307212d525628832b35de2150ac04a0decf",
+  "estimateGas": "7578380622709643",
+  "gasPrice": "6985",
+  "estimateCostWei": "52934988649626856355",
+  "estimateCostTpot": 52.934988,
+  "reviveDryRun": {
+   "weightConsumed": {
+    "refTime": 174055292,
+    "proofSize": 10257
+   },
+   "weightRequired": {
+    "refTime": 174055292,
+    "proofSize": 10673
+   },
+   "storageDeposit": {
+    "charge": "0x000000000000000000127e0e6cc0ac00"
+   },
+   "maxStorageDeposit": {
+    "charge": "0x000000000000000000127e0e6cc0ac00"
+   },
+   "gasConsumed": "0x0000000000000000001a76fa0d1fb4de",
+   "result": {
+    "ok": {
+     "result": {
+      "flags": {
+       "bits": 0
+      },
+      "data": "0x608060405234801561000f575f80fd5b506004361061004a575f3560e01c80633fb5c1cb1461004e5780638381f58a146100635780638da5cb5b1461007e578063d09de08a146100bd575b5f80fd5b61006161005c366004610150565b6100c5565b005b61006b5f5481565b6040519081526020015b60405180910390f35b6100a57f00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec81565b6040516001600160a01b039091168152602001610075565b610061610101565b5f81905560405181815233907f70de8034c31e91b3a30e57eac01ac40396721a8183a159e9a0b324a7188386e49060200160405180910390a250565b60015f808282546101129190610167565b90915550505f5460405190815233907f70de8034c31e91b3a30e57eac01ac40396721a8183a159e9a0b324a7188386e49060200160405180910390a2565b5f60208284031215610160575f80fd5b5035919050565b8082018082111561018657634e487b7160e01b5f52601160045260245ffd5b9291505056fea2646970667358221220912078fccb393e6980ca758bc9cba5bc0aa56a229b5680755b5f44e2e696d43a64736f6c63430008180033"
+     },
+     "addr": "0x1e8aa21021c61b030302e0fc7ce1f14d87e7d503"
+    }
+   }
+  }
+ },
+ "erc20Precompile": {
+  "rows": [
+   {
+    "assetId": 806707,
+    "precompile": "0x000c4f3300000000000000000000000000010000",
+    "palletSupply": 1000020008,
+    "palletMeta": {
+     "deposit": "0",
+     "name": "",
+     "symbol": "",
+     "decimals": "0",
+     "isFrozen": false
+    },
+    "totalSupply": {
+     "value": "1000020008"
+    },
+    "balanceOfWallet": {
+     "value": "999996663"
+    },
+    "palletWallet": 999996663,
+    "balanceOfEvmKey": {
+     "value": "20525"
+    },
+    "palletEvmKey": 20525,
+    "allowanceWalletCredit": {
+     "value": "0"
+    },
+    "palletApproval": 0,
+    "name": {
+     "error": {
+      "code": 3,
+      "message": "execution reverted: revert: Metadata not found",
+      "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000124d65746164617461206e6f7420666f756e640000000000000000000000000000"
+     }
+    },
+    "symbol": {
+     "error": {
+      "code": 3,
+      "message": "execution reverted: revert: Metadata not found",
+      "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000124d65746164617461206e6f7420666f756e640000000000000000000000000000"
+     }
+    },
+    "decimals": {
+     "error": {
+      "code": 3,
+      "message": "execution reverted: revert: Metadata not found",
+      "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000124d65746164617461206e6f7420666f756e640000000000000000000000000000"
+     }
+    },
+    "nonces": {
+     "value": "0"
+    },
+    "domainSeparator": {
+     "value": "0xf8e2eeac1fc8f041bef8812042f2596b36c7aa016f536d3b6f322e7cb5ee5301"
+    },
+    "supplyMatches": true,
+    "walletMatches": true,
+    "evmKeyMatches": true,
+    "allowanceMatches": true
+   },
+   {
+    "assetId": 806708,
+    "precompile": "0x000c4f3400000000000000000000000000010000",
+    "palletSupply": 22001,
+    "palletMeta": {
+     "deposit": "0",
+     "name": "",
+     "symbol": "",
+     "decimals": "0",
+     "isFrozen": false
+    },
+    "totalSupply": {
+     "value": "22001"
+    },
+    "balanceOfWallet": {
+     "value": "20800"
+    },
+    "palletWallet": 20800,
+    "balanceOfEvmKey": {
+     "value": "1201"
+    },
+    "palletEvmKey": 1201,
+    "allowanceWalletCredit": {
+     "value": "0"
+    },
+    "palletApproval": 0,
+    "name": {
+     "error": {
+      "code": 3,
+      "message": "execution reverted: revert: Metadata not found",
+      "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000124d65746164617461206e6f7420666f756e640000000000000000000000000000"
+     }
+    },
+    "symbol": {
+     "error": {
+      "code": 3,
+      "message": "execution reverted: revert: Metadata not found",
+      "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000124d65746164617461206e6f7420666f756e640000000000000000000000000000"
+     }
+    },
+    "decimals": {
+     "error": {
+      "code": 3,
+      "message": "execution reverted: revert: Metadata not found",
+      "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000124d65746164617461206e6f7420666f756e640000000000000000000000000000"
+     }
+    },
+    "nonces": {
+     "value": "0"
+    },
+    "domainSeparator": {
+     "value": "0xe75d7dfc8f670e6317035dbab26374f31bc0e0834493734a1234effc928a53ef"
+    },
+    "supplyMatches": true,
+    "walletMatches": true,
+    "evmKeyMatches": true,
+    "allowanceMatches": true
+   },
+   {
+    "assetId": 8801000,
+    "precompile": "0x00864ae800000000000000000000000000010000",
+    "palletSupply": "0x000000000000000000b1f496f0cca000",
+    "palletMeta": {
+     "deposit": "70,000,000,000,000",
+     "name": "Ducat",
+     "symbol": "DUCAT",
+     "decimals": "10",
+     "isFrozen": false
+    },
+    "totalSupply": {
+     "value": "50090000000000000"
+    },
+    "balanceOfWallet": {
+     "value": "5219689669217"
+    },
+    "palletWallet": 5219689669217,
+    "balanceOfEvmKey": {
+     "value": "0"
+    },
+    "palletEvmKey": 0,
+    "allowanceWalletCredit": {
+     "value": "0"
+    },
+    "palletApproval": 0,
+    "name": {
+     "value": "Ducat"
+    },
+    "symbol": {
+     "value": "DUCAT"
+    },
+    "decimals": {
+     "value": 10
+    },
+    "nonces": {
+     "value": "0"
+    },
+    "domainSeparator": {
+     "value": "0xb7d3d3dae743d62a3f3e07188979ae36d77b74804b4b9e6d8b492b68569678d1"
+    },
+    "supplyMatches": true,
+    "walletMatches": true,
+    "evmKeyMatches": true,
+    "allowanceMatches": true
+   }
+  ],
+  "instanceIndexProbe": {
+   "806707@0": {
+    "empty": true
+   },
+   "806707@2": {
+    "value": "0"
+   },
+   "806707@3": {
+    "empty": true
+   },
+   "806707@288": {
+    "empty": true
+   },
+   "nonexistent 4294967295@1": {
+    "value": "0"
+   }
+  },
+  "poolAssets": [
+   {
+    "id": 0,
+    "supply": "316227766016837933",
+    "totalSupply@1": {
+     "value": "0"
+    },
+    "totalSupply@2": {
+     "value": "316227766016837933"
+    }
+   },
+   {
+    "id": 10,
+    "supply": "0",
+    "totalSupply@1": {
+     "value": "0"
+    },
+    "totalSupply@2": {
+     "value": "0"
+    }
+   },
+   {
+    "id": 4,
+    "supply": "7071067811865475",
+    "totalSupply@1": {
+     "value": "0"
+    },
+    "totalSupply@2": {
+     "value": "7071067811865475"
+    }
+   }
+  ],
+  "assetsPrecompilesNextAssetIndex": "53"
+ },
+ "finishedAt": "2026-12-07T03:26:39.164Z",
+ "summary": {
+  "VERIFIED": 52,
+  "OBSERVED": 13,
+  "DISCREPANCY": 1
+ }
+}
