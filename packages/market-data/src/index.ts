@@ -7,3 +7,4 @@ export * from "./coinmarketcap.js";
 export * from "./aggregator.js";
 export * from "./indicators.js";
 export * from "./config.js";
+export * from "./defaults.js";

@@ -1,5 +1,11 @@
 /** Entry point: configuration from environment only. */
-import { AssetRegistry, providersFromEnv, type FetchLike } from "@seam/market-data";
+import {
+  AssetRegistry,
+  assetKey,
+  providersFromEnv,
+  registerDefaultMappings,
+  type FetchLike,
+} from "@seam/market-data";
 import { createJsonRpcTransport } from "@seam/chain";
 import { readV3Portfolio } from "@seam/protocol-adapters";
 import { createPublicClient, http } from "viem";
@@ -28,7 +34,11 @@ if (missing.length) {
   console.error(`Missing required configuration: ${missing.join(", ")}`);
   process.exit(2);
 }
-const registry = new AssetRegistry();
+const registry = registerDefaultMappings(new AssetRegistry());
+const byAsset = new Map<string, string[]>();
+for (const m of registry.mappings())
+  byAsset.set(assetKey(m.asset), [...(byAsset.get(assetKey(m.asset)) ?? []), m.provider]);
+const marketAssets = [...byAsset].map(([asset, providers]) => ({ asset, providers }));
 const { providers, missing: missingKeys } = providersFromEnv(
   env,
   registry,
@@ -291,6 +301,7 @@ const { server } = createApi({
   sessionSecret: env.SEAM_SESSION_SECRET!,
   providers,
   missingProviderKeys: missingKeys,
+  marketAssets,
   secureCookies: env.SEAM_INSECURE_COOKIES !== "1",
   strategies,
   credit: creditReader && {

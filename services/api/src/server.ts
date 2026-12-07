@@ -65,6 +65,8 @@ export interface ApiOptions {
   afterWrite?: (area: "strategies" | "intents" | "memory") => Promise<void>;
   /** Public, read-only status of the persistence layer and worker (for /v1/health and /v1/status). */
   status?: () => Promise<Record<string, unknown>>;
+  /** Assets with reviewed provider mappings (served by /v1/markets/assets). */
+  marketAssets?: { asset: string; providers: string[] }[];
 }
 
 /** bigint -> decimal string, recursively, so chain values survive JSON. */
@@ -106,6 +108,7 @@ export function createApi(o: ApiOptions): {
         providers: o.providers,
         maxAgeMs: 5 * 60_000,
         maxDeviationBps: 200,
+        crossCheck: o.providers.length > 1,
         now,
       })
     : null;
@@ -342,6 +345,19 @@ export function createApi(o: ApiOptions): {
         return send(res, 200, { portfolio: value, label: "testnet, read-only" }, extra);
       }
 
+      if (method === "GET" && path === "/v1/markets/assets") {
+        return send(
+          res,
+          200,
+          {
+            assets: o.marketAssets ?? [],
+            configuredProviders: (o.providers ?? []).map((p) => p.id),
+            missingProviderKeys: o.missingProviderKeys ?? [],
+            note: "Portaldot assets are not listed by CoinGecko or CoinMarketCap; their prices come only from on-chain venues.",
+          },
+          extra,
+        );
+      }
       if (method === "GET" && path === "/v1/markets/prices") {
         if (!aggregator)
           throw new HttpError(
