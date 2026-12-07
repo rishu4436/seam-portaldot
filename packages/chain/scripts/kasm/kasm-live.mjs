@@ -42,7 +42,11 @@ const art = (n) => ({
 });
 const t0 = await total();
 const steps = [];
-const spent = async () => t0 - (await total());
+// Instance deposits are moved to (and held on) the contract account, not reserved on the origin: count them as
+// parked, not spent, until terminate returns them.
+let parked = null;
+const parkedNow = async () => { if (!parked) return 0n; const a = await api.query.system.account(parked); return a.data.free.toBigInt() + a.data.reserved.toBigInt(); };
+const spent = async () => t0 - (await total()) - (await parkedNow());
 const guard = async (label) => {
   const s = await spent();
   if (s > CAP) throw new Error(`net spend ${s} > cap ${CAP} before ${label}; stopping`);
@@ -230,6 +234,86 @@ if (PHASE === "lifecycle") {
     };
   }
 }
+if (PHASE === "probe") {
+  // Hand-written host-API probe (contracts/kasm-probe/seam_kasm_probe.wat): full instance lifecycle within budget.
+  const wasm = u8aToHex(readFileSync("contracts/kasm-probe/seam_kasm_probe.wasm"));
+  const salt = u8aToHex(new TextEncoder().encode(`seam3-probe-${Date.now()}`));
+  const up = await k.preflightUpload(O, wasm);
+  const pre = await k.preflightInstantiate(O, { upload: wasm }, "0x", salt);
+  const lowDep = await polkadotKasmRuntime(api).instantiate(O, 0n, null, pre.dryRun.storageDeposit - 1n, { upload: wasm }, "0x", salt);
+  record.dryRun = { codeHash: up.codeHash, uploadDeposit: up.deposit?.toString(), instantiateWithCodeDeposit: pre.dryRun.storageDeposit.toString(), gasRequired: pre.dryRun.gasRequired, account: pre.dryRun.account, depositLimitMinus1: lowDep.dispatchError };
+  const free = await freeOf();
+  if (!pre.ok || free < pre.dryRun.storageDeposit + UNIT) throw new Error(`cannot instantiate: ${JSON.stringify(record.dryRun)}`);
+  await guard("instantiate");
+  const r0 = await api.query.system.account(O);
+  let s1, C = arg("contract");
+  if (C) {
+    // resume after an interrupted run: the instance already exists (its instantiate tx is in the earlier evidence)
+    s1 = { label: "instantiate (resumed; see earlier evidence)", resumed: true, success: true, nativeDelta: { reserved: pre.dryRun.storageDeposit.toString() }, receipt: { codeStored: [up.codeHash], instantiated: [{ contract: C }] }, priorTx: arg("instantiate-tx") };
+    record.r0Note = "r0 measured after instantiate on resume; allDepositsReturned compares against reserved before upload = reserved now - upload deposit";
+  } else {
+    s1 = await submitFromWallet(api, pair, api.tx.contracts.instantiateWithCode(0, pre.limits.gasLimit, pre.dryRun.storageDeposit, wasm, "0x", salt), "instantiate_with_code(seam_kasm_probe)");
+    s1.receipt = judgeKasmReceipt(s1.events, s1.dispatchError);
+    C = s1.receipt.instantiated[0]?.contract;
+  }
+  steps.push(s1);
+  if (!C) throw new Error("no Instantiated event");
+  parked = C;
+  s1.contractInfo = (await api.query.contracts.contractInfoOf(C)).unwrap().toJSON();
+  s1.contractAccount = (await api.query.system.account(C)).toJSON();
+  const reservedBefore = arg("contract") ? r0.data.reserved.toBigInt() - up.deposit : r0.data.reserved.toBigInt();
+  const get = async () => (await k.query(O, C, "0x04")).data;
+  const call = async (label, input, opts = {}) => {
+    const p = await k.preflightCall(O, C, input);
+    const gas = opts.gas ?? p.limits?.gasLimit ?? { refTime: (p.dryRun.gasRequired.refTime * 12n) / 10n, proofSize: (p.dryRun.gasRequired.proofSize * 12n) / 10n };
+    const tx = api.tx.contracts.call(C, 0, gas, opts.depositLimit ?? null, input);
+    const s = await submitFromWallet(api, pair, tx, label, { expectFailure: !!opts.expectFailure });
+    s.preflight = { ok: p.ok, reasons: p.reasons, reverted: p.dryRun.reverted, data: p.dryRun.data, gasRequired: p.dryRun.gasRequired, gasLimitUsed: gas, storageDeposit: p.dryRun.storageDeposit.toString() };
+    s.receipt = judgeKasmReceipt(s.events, s.dispatchError); s.valueAfter = await get(); steps.push(s); return { s, tx };
+  };
+  record.initial = await get();
+  await guard("flip");
+  const { s: flip, tx: flipTx } = await call("flip [0x01]", "0x01");
+  // duplicate submission of the exact same signed extrinsic after finality
+  let replay;
+  try { replay = { accepted: true, hash: (await api.rpc.author.submitExtrinsic(flipTx)).toHex() }; } catch (e) { replay = { accepted: false, error: e.message.slice(0, 160) }; }
+  record.duplicateSubmission = replay;
+  const { s: rev } = await call("set 0xAA then REVERT flag [0x02]", "0x02", { expectFailure: true });
+  const { s: trap } = await call("set 0xBB then trap [0x03]", "0x03", { expectFailure: true });
+  const { s: unk } = await call("unknown command [0x09]", "0x09", { expectFailure: true });
+  const { s: low } = await call("flip with ref_time = required/4 [0x01]", "0x01", { expectFailure: true, gas: { refTime: flip.preflight.gasRequired.refTime / 4n, proofSize: flip.preflight.gasRequired.proofSize * 2n } });
+  const other = "5DLidqGMmT1jz3EUe12TU3tAfooTQPgbh3nRCNFMSFombcVs";
+  const unauth = await k.query(other, C, "0x05");
+  record.unauthorizedTerminate = { origin: other, reverted: unauth.reverted, data: unauth.data };
+  const { s: term } = await call("terminate by owner [0x05]", "0x05");
+  term.contractInfoAfter = (await api.query.contracts.contractInfoOf(C)).isSome;
+  const rc = await submitFromWallet(api, pair, api.tx.contracts.removeCode(up.codeHash), "remove_code(seam_kasm_probe)");
+  rc.originDelta = rc.nativeDelta;
+  rc.receipt = judgeKasmReceipt(rc.events, rc.dispatchError); steps.push(rc);
+  const r1 = await api.query.system.account(O);
+  const emitted = flip.receipt.emitted[0];
+  const topic = u8aToHex(new Uint8Array([...new TextEncoder().encode("SEAM-KASM-PROBE-FLIPPED"), ...new Uint8Array(9)]));
+  record.checks = {
+    instantiated: s1.success && !!C && s1.receipt.codeStored.includes(up.codeHash),
+    originHeldEqualsUploadDeposit: s1.resumed ? null : BigInt(s1.nativeDelta.reserved) === up.deposit,
+    contractHoldsInstanceDeposit: s1.contractAccount,
+    depositLimitBelowRequiredRejected: !!lowDep.dispatchError,
+    initialZero: record.initial === "0x00",
+    flipWritesAndEmits: flip.success && flip.valueAfter === "0x01" && emitted?.data === "0x01",
+    eventTopicInSystemEvents: (flip.events.find((e) => e.method === "ContractEmitted")?.topics ?? []).includes(topic),
+    duplicateRejected: replay.accepted === false,
+    revertFlagRollsBack: rev.preflight.reverted === true && rev.success === false && rev.valueAfter === "0x01",
+    trapRollsBack: trap.success === false && trap.valueAfter === "0x01",
+    unknownCommandFails: unk.success === false && unk.valueAfter === "0x01",
+    insufficientWeightFails: low.success === false && low.valueAfter === "0x01",
+    unauthorizedTerminateRefused: unauth.reverted === true && unauth.data === "0x01",
+    ownerTerminate: term.success && term.receipt.terminated.length === 1 && term.contractInfoAfter === false,
+    codeRemoved: rc.success,
+    allDepositsReturned: r1.data.reserved.toBigInt() === reservedBefore && (await parkedNow()) === 0n,
+  };
+  record.dispatchErrors = { revert: rev.dispatchError, trap: trap.dispatchError, unknown: unk.dispatchError, lowWeight: low.dispatchError };
+}
+
 const net = await spent();
 record.netSpendPlanck = net.toString();
 record.netSpendTpot = tpot(net);
