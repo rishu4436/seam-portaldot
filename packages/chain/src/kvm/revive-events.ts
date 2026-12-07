@@ -44,7 +44,9 @@ export function mergeBlockLogs(
   const pool = new Map<string, IndexedLog[]>();
   for (const l of ethLogs) {
     if (l.blockNumber !== block.number || (block.ethHash && lc(l.blockHash) !== lc(block.ethHash)))
-      throw new Error(`eth log from block ${l.blockNumber}/${l.blockHash} merged into ${block.number}/${block.ethHash ?? "?"}`);
+      throw new Error(
+        `eth log from block ${l.blockNumber}/${l.blockHash} merged into ${block.number}/${block.ethHash ?? "?"}`,
+      );
     const k = sig(l);
     pool.set(k, [...(pool.get(k) ?? []), l]);
   }
@@ -52,11 +54,28 @@ export function mergeBlockLogs(
   for (const e of emitted) {
     const k = sig(e);
     const match = pool.get(k)?.shift();
-    if (match) out.push({ ...match, source: "both", substrateBlockHash: block.substrateHash, eventIndex: e.eventIndex, extrinsicIndex: e.extrinsicIndex });
+    if (match)
+      out.push({
+        ...match,
+        source: "both",
+        substrateBlockHash: block.substrateHash,
+        eventIndex: e.eventIndex,
+        extrinsicIndex: e.extrinsicIndex,
+      });
     else
       out.push({
-        key: `${chainId}:substrate:${lc(block.substrateHash)}:e${e.eventIndex}`, chainId, address: lc(e.contract) as `0x${string}`, topics: e.topics, data: e.data,
-        blockNumber: block.number, blockHash: block.ethHash ?? block.substrateHash, substrateBlockHash: block.substrateHash, finalized: true, source: "substrate", eventIndex: e.eventIndex, extrinsicIndex: e.extrinsicIndex,
+        key: `${chainId}:substrate:${lc(block.substrateHash)}:e${e.eventIndex}`,
+        chainId,
+        address: lc(e.contract) as `0x${string}`,
+        topics: e.topics,
+        data: e.data,
+        blockNumber: block.number,
+        blockHash: block.ethHash ?? block.substrateHash,
+        substrateBlockHash: block.substrateHash,
+        finalized: true,
+        source: "substrate",
+        eventIndex: e.eventIndex,
+        extrinsicIndex: e.extrinsicIndex,
       });
   }
   // eth logs with no ContractEmitted counterpart are kept but flagged (should not happen on a consistent node)
