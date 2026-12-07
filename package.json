@@ -46,7 +46,8 @@
     "docs:quickstart-check": "node scripts/quickstart-check.mjs",
     "test:seam2": "npm test -w @seam/finance && npm test -w @seam/market-data && npm test -w @seam/intents && npm test -w @seam/identity && npm test -w @seam/notifications && npm test -w @seam/shield && npm test -w @seam/protocol-adapters && npm test -w @seam/credit && npm test -w @seam/strategies && npm test -w @seam/agent && npm test -w @seam/db && npm test -w @seam/api && npm test -w @seam/worker",
     "test:live-v3": "SEAM_LIVE_V3=1 npm test -w @seam/protocol-adapters",
-    "test:e2e:app": "node tests/e2e-app/app.e2e.mjs"
+    "test:e2e:app": "node tests/e2e-app/app.e2e.mjs",
+    "test:e2e:hosted": "node tests/e2e-hosted/hosted.e2e.mjs"
   },
   "license": "Apache-2.0",
   "dependencies": {
