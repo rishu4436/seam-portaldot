@@ -95,7 +95,7 @@ if (PHASE === "lifecycle") {
     const other = "5DLidqGMmT1jz3EUe12TU3tAfooTQPgbh3nRCNFMSFombcVs";
     const unauth = await k.query(other, C, inkInput(inkSelector("owner_set"), scaleBool(true)));
     const unauthTerm = await k.query(other, C, inkSelector("terminate"));
-    record.unauthorized = { ownerSet: { reverted: unauth.reverted, data: unauth.data, decoded: decodeInkResult(unauth.data) }, terminate: { reverted: unauthTerm.reverted, data: unauthTerm.data } };
+    record.unauthorized = { ownerSet: { reverted: unauth.reverted, data: unauth.data, decoded: decodeInkResult(unauth.data, { fallible: true }) }, terminate: { reverted: unauthTerm.reverted, data: unauthTerm.data } };
     const term = await call("terminate() by owner", inkSelector("terminate"));
     const codeHash = meta.source.hash;
     const rc = await submitFromWallet(api, pair, api.tx.contracts.removeCode(codeHash), "remove_code(seam_flipper)");

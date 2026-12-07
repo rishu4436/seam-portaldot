@@ -226,3 +226,4 @@ export * from "./kvm/kvm-adapter.js";
 export * from "./kvm/log-indexer.js";
 export * from "./kasm/kasm-adapter.js";
 export * from "./runtime-adapters.js";
+export * from "./kvm/revive-events.js";

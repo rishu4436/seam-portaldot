@@ -62,12 +62,13 @@ export const scaleBytes = (b: Uint8Array): Uint8Array => u8aConcat(compactToU8a(
  * Decodes an ink! 5 message return `Result<T, LangError>`; T for a fallible message is itself `Result<V, E>`.
  * Returns the outer/inner tags so callers can tell LangError, a returned user Err, and success apart.
  */
-export function decodeInkResult(data: Hex): { lang: "ok" | "lang-error"; inner?: "ok" | "err"; payload: Hex } {
+export function decodeInkResult(data: Hex, opts: { fallible?: boolean } = {}): { lang: "ok" | "lang-error"; inner?: "ok" | "err"; payload: Hex } {
   const u = hexToU8a(data);
   if (u.length === 0) return { lang: "lang-error", payload: "0x" };
   if (u[0] !== 0) return { lang: "lang-error", payload: u8aToHex(u.slice(1)) };
   const rest = u.slice(1);
-  return { lang: "ok", payload: u8aToHex(rest), ...(rest.length > 0 && (rest[0] === 0 || rest[0] === 1) ? { inner: rest[0] === 0 ? ("ok" as const) : ("err" as const) } : {}) };
+  // `inner` only for messages declared to return Result (a plain bool `true` is also byte 0x01).
+  return { lang: "ok", payload: u8aToHex(rest), ...(opts.fallible && rest.length > 0 && (rest[0] === 0 || rest[0] === 1) ? { inner: rest[0] === 0 ? ("ok" as const) : ("err" as const) } : {}) };
 }
 
 export interface RuntimeEventLike {
