@@ -50,9 +50,13 @@ function storage() {
 }
 export default function NativeSwapWorkspace({
   onBusyChange,
+  embedded = false,
 }: {
   onBusyChange: (busy: boolean) => void;
+  /** Rendered inside the consumer app, which owns the page's h1. */
+  embedded?: boolean;
 }) {
+  const Title = embedded ? "h2" : "h1";
   const [pools, setPools] = useState<NativePool[]>([]),
     [context, setContext] = useState<NativeSwapContext>(),
     [assetId, setAssetId] = useState(8801000);
@@ -381,7 +385,7 @@ export default function NativeSwapWorkspace({
       <header className="defi-heading">
         <div>
           <p className="eyebrow">PORTALDOT V3 · NATIVE DEX</p>
-          <h1>Swap with what you have.</h1>
+          <Title>Swap with what you have.</Title>
           <p>Your native wallet. Existing liquidity. A result you can verify.</p>
         </div>
         <div className="native-connection">

@@ -97,6 +97,39 @@ export interface Preferences {
   note?: string;
 }
 
+export interface Health {
+  ok: boolean;
+  chainId: string;
+  marketData: "configured" | "not-configured";
+  missingProviderKeys: string[];
+}
+export interface CreditBuildInput {
+  chainId: number;
+  kind: "request" | "offer";
+  principalAssetId: number;
+  collateralAssetId: number;
+  principal: string;
+  interest: string;
+  collateral: string;
+  durationSec: string;
+  gracePeriodSec: string;
+  openForSec: string;
+}
+export interface CreditBuildResult {
+  network: string;
+  contract: string;
+  aprBps: string;
+  steps: (UnsignedStep & { storageDepositTpot?: string })[];
+  warnings: string[];
+  unsigned: true;
+}
+export interface StressRow {
+  name: string;
+  before: string;
+  after: string;
+  [k: string]: unknown;
+}
+
 let token: string | null = null;
 export const session = {
   get: () => token,
@@ -184,6 +217,14 @@ export const api = {
     call<{ deployments: Json[]; label: string }>("GET", "/v1/credit/deployments"),
   loansOf: (h160: string) =>
     call<{ loans: LoanView[] }>("GET", `/v1/credit/accounts/${h160}/loans`),
+  loan: (id: string) => call<{ loan: LoanView }>("GET", `/v1/credit/loans/${id}`),
+  creditBuild: (b: CreditBuildInput) =>
+    call<{ build: CreditBuildResult }>("POST", "/v1/credit/build", b).then((r) => r.build),
+  health: () => call<Health>("GET", "/v1/health"),
+  calc: <T = Json>(
+    kind: "yield" | "impermanent-loss" | "stress" | "credit" | "refinance",
+    body: unknown,
+  ) => call<{ result: T; label: string }>("POST", `/v1/calc/${kind}`, body),
   refinance: (id: string) =>
     call<{ comparison: RefinanceComparison; label: string }>(
       "GET",
@@ -191,14 +232,4 @@ export const api = {
     ),
 };
 
-/** Base units -> decimal string, exact (no floats). */
-export function units(v: string | null | undefined, decimals: number): string {
-  if (v == null || !/^-?\d+$/.test(v)) return "—";
-  const neg = v.startsWith("-");
-  const s = (neg ? v.slice(1) : v).padStart(decimals + 1, "0");
-  const i = s.slice(0, s.length - decimals);
-  const f = decimals ? s.slice(-decimals).replace(/0+$/, "") : "";
-  return `${neg ? "-" : ""}${i}${f ? `.${f}` : ""}`;
-}
-export const pct = (bps: string | number | null | undefined) =>
-  bps == null ? "—" : `${(Number(bps) / 100).toFixed(2)}%`;
+export { units, pct } from "./format";

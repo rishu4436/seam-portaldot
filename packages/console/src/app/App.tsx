@@ -1,113 +1,87 @@
-// SEAM consumer app: portfolio, agent, strategies, credit and settings over the SEAM API. Testnet only.
-// Every figure comes from the API (computed by SEAM, never by a model). Transaction steps are shown for review and
-// are signed only in the user's own wallet; this app never signs transactions.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+// SEAM consumer app shell: navigation for every module, wallet sign-in, theme, command palette. Testnet only.
+// Every figure comes from the SEAM API or the Portaldot V3 chain (computed by SEAM, never by a model). Transactions are
+// reviewed in the app and signed only in the user's own wallet; this app never signs and never auto-signs.
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { api, apiBase, session } from "./api";
+import { Ctx, errText } from "./ctx";
+import { MODULES, moduleById, type ModuleId } from "./modules";
+import { short } from "./format";
+import { Dialog, Err, Icon, Loading, StatusBadge } from "./ui";
 import {
-  ApiError,
-  api,
-  apiBase,
-  pct,
-  session,
-  units,
-  type AgentAnswer,
-  type BacktestResult,
-  type AgentMode,
-  type Json,
-  type LoanView,
-  type Preferences,
-  type RefinanceComparison,
-  type StrategySummary,
-  type UnsignedStep,
-} from "./api";
-import { connectWallet, injectedWallets, reviveH160, signMessage } from "./wallet";
+  KVM,
+  connectKvm,
+  evmProvider,
+  extFor,
+  injectedWallets,
+  listAccounts,
+  reviveH160,
+  signMessage,
+  switchToKvm,
+  walletLabel,
+  type KvmConnection,
+  type WalletAccount,
+} from "./wallet";
+import { browserKV } from "../lib/runstore";
+import { readBestBlock } from "./chain";
+import { Overview } from "./views/Overview";
+import { Portfolio } from "./views/Portfolio";
+import { Markets } from "./views/Markets";
+import { Liquidity } from "./views/Liquidity";
+import { Credit } from "./views/Credit";
+import { Strategies } from "./views/Strategies";
+import { Agent } from "./views/Agent";
+import { Settings } from "./views/Settings";
+import { Unavailable } from "./views/Unavailable";
 
-type Tab = "overview" | "agent" | "strategies" | "credit" | "settings";
-const TABS: [Tab, string][] = [
-  ["overview", "Overview"],
-  ["agent", "Agent"],
-  ["strategies", "Strategies"],
-  ["credit", "Credit"],
-  ["settings", "Settings"],
-];
-const readTab = (): Tab => {
+const Swap = lazy(() => import("./views/Swap"));
+
+const THEME_KEY = "seam.app.theme.v1";
+type Theme = "dark" | "light";
+const readTab = (): ModuleId => {
   const t = new URLSearchParams(location.search).get("tab");
-  return TABS.some(([k]) => k === t) ? (t as Tab) : "overview";
+  return moduleById(t ?? "")?.id ?? "overview";
 };
-const errText = (e: unknown) =>
-  e instanceof ApiError
-    ? e.status === 503
-      ? `Not available on this server: ${e.message}`
-      : e.message
-    : e instanceof Error
-      ? e.message
-      : String(e);
-/** Assets-pallet ERC-20 precompile address: 0x{assetId u32 BE}{12 zero bytes}00010000. */
-const precompile = (id: number) => `0x${id.toString(16).padStart(8, "0")}${"0".repeat(24)}00010000`;
-const decimalsByToken = (deps: Json[]) =>
-  Object.fromEntries(
-    deps.flatMap((x) =>
-      ((x.assets as { assetId: number; decimals: number }[] | undefined) ?? []).map((a) => [
-        precompile(a.assetId),
-        a.decimals,
-      ]),
-    ),
-  );
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-
-function Card({
-  title,
-  children,
-  testId,
-}: {
-  title: string;
-  children: ReactNode;
-  testId?: string;
-}) {
-  return (
-    <section className="card" data-testid={testId}>
-      <h2>{title}</h2>
-      {children}
-    </section>
-  );
-}
-function Err({ e }: { e?: string }) {
-  return e ? (
-    <p className="error" role="alert">
-      {e}
-    </p>
-  ) : null;
-}
-function Steps({ steps }: { steps: UnsignedStep[] }) {
-  return (
-    <div className="steps" data-testid="unsigned-steps">
-      <p className="hint">
-        Unsigned. Review each call in your wallet before signing. SEAM never signs for you.
-      </p>
-      <ol>
-        {steps.map((s, i) => (
-          <li key={i}>
-            <b>{s.what}</b>
-            <code title={s.data}>
-              to {short(s.to)} · {s.data.slice(0, 10)}… ({(s.data.length - 2) / 2} bytes)
-            </code>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
+const initialTheme = (): Theme => {
+  const q = new URLSearchParams(location.search).get("theme");
+  if (q === "light" || q === "dark") return q;
+  const saved = browserKV()?.getItem(THEME_KEY);
+  if (saved === "light" || saved === "dark") return saved;
+  return "dark";
+};
 
 export function App() {
-  const [tab, setTab] = useState<Tab>(readTab);
+  const [tab, setTab] = useState<ModuleId>(readTab);
   const [user, setUser] = useState<string | null>(null);
+  const [kvm, setKvm] = useState<KvmConnection | null>(null);
   const [authErr, setAuthErr] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const go = (t: Tab) => {
-    const u = new URL(location.href);
-    u.searchParams.set("tab", t);
-    history.replaceState({}, "", u);
-    setTab(t);
-  };
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [pro, setPro] = useState(false);
+  const [block, setBlock] = useState<number | null>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      browserKV()?.setItem(THEME_KEY, theme);
+    } catch {
+      /* storage unavailable: theme stays in memory */
+    }
+  }, [theme]);
+  useEffect(() => {
+    let live = true;
+    const tick = () =>
+      readBestBlock()
+        .then((n) => live && setBlock(n))
+        .catch(() => live && setBlock(null));
+    tick();
+    const t = setInterval(tick, 30_000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, []);
   useEffect(() => {
     if (!session.get()) return;
     api
@@ -115,550 +89,479 @@ export function App() {
       .then((m) => setUser(m.address))
       .catch(() => session.clear());
   }, []);
-  const signIn = async () => {
-    setBusy(true);
-    setAuthErr(undefined);
-    try {
-      const wallets = injectedWallets();
-      if (!wallets.length)
-        throw new Error(
-          "No wallet extension found. Install a Polkadot wallet (e.g. Talisman, SubWallet).",
-        );
-      const { accounts, ext } = await connectWallet(wallets[0]!);
-      const address = accounts[0]!.address;
-      const { message } = await api.challenge(address);
-      const signature = await signMessage(ext, address, message);
-      const v = await api.verify(message, signature);
-      session.set(v.token);
-      setUser(v.address ?? address);
-    } catch (e) {
-      setAuthErr(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  // MetaMask account/network changes invalidate the KVM connection; the user reconnects explicitly.
+  useEffect(() => {
+    const p = evmProvider();
+    if (!p?.on) return;
+    const reset = () => setKvm(null);
+    p.on("accountsChanged", reset);
+    p.on("chainChanged", reset);
+    return () => {
+      p.removeListener?.("accountsChanged", reset);
+      p.removeListener?.("chainChanged", reset);
+    };
+  }, []);
+
+  const go = useCallback((t: ModuleId) => {
+    const u = new URL(location.href);
+    u.searchParams.set("tab", t);
+    history.replaceState({}, "", u);
+    setTab(t);
+    setNavOpen(false);
+    document.getElementById("main")?.focus({ preventScroll: true });
+    window.scrollTo?.({ top: 0 });
+  }, []);
   const signOut = async () => {
     await api.logout().catch(() => undefined);
     session.clear();
     setUser(null);
   };
+  const h160 = useMemo(() => (user ? reviveH160(user) : null), [user]);
+  const mod = moduleById(tab)!;
+  const groups = useMemo(() => {
+    const g = new Map<string, typeof MODULES>();
+    for (const m of MODULES) g.set(m.group, [...(g.get(m.group) ?? []), m]);
+    return [...g.entries()];
+  }, []);
+
   return (
-    <div className="app">
-      <header className="top">
-        <div className="brand">
-          SEAM <span className="testnet">Portaldot V3 testnet · not audited</span>
-        </div>
-        <nav aria-label="Sections">
-          {TABS.map(([k, label]) => (
-            <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => go(k)}>
-              {label}
+    <Ctx.Provider value={{ user, h160, kvm, pro, go, openWallet: () => setWalletOpen(true) }}>
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      <div className={`shell${navOpen ? " nav-open" : ""}`}>
+        <aside className="side" aria-label="SEAM">
+          <div className="brand">
+            <span className="logo" aria-hidden="true">
+              S
+            </span>
+            <span>
+              SEAM
+              <small>Your entire DeFi world. Unified.</small>
+            </span>
+          </div>
+          <nav aria-label="Sections">
+            {groups.map(([g, mods]) => (
+              <div key={g} className="nav-group">
+                <div className="nav-group-label">{g}</div>
+                {mods.map((m) => (
+                  <button
+                    key={m.id}
+                    className="nav-item"
+                    aria-current={tab === m.id ? "page" : undefined}
+                    onClick={() => go(m.id)}
+                  >
+                    <Icon name={m.id} />
+                    <span>{m.label}</span>
+                    {m.status === "blocked" && (
+                      <span className="nav-lock" aria-hidden="true" title="Not available yet">
+                        <Icon name="lock" size={13} />
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div className="side-foot">
+            <span className="testnet">Portaldot V3 testnet · not audited</span>
+          </div>
+        </aside>
+        <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
+        <div className="body">
+          <header className="top">
+            <button
+              className="btn ghost icon only-mobile"
+              aria-label="Open navigation"
+              aria-expanded={navOpen}
+              onClick={() => setNavOpen((o) => !o)}
+            >
+              <Icon name="menu" />
             </button>
-          ))}
-        </nav>
-        <div className="who">
-          {user ? (
-            <>
-              <span data-testid="signed-in" title={user}>
-                {short(user)}
+            <button className="search" onClick={() => setPaletteOpen(true)}>
+              <Icon name="search" />
+              <span>Search modules and actions</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+            <div className="top-right">
+              <span
+                className={`net${block ? " ok" : ""}`}
+                title="Latest Portaldot V3 block, read from the public node"
+                data-testid="net-status"
+              >
+                <span className="pulse" aria-hidden="true" />
+                {block ? `V3 #${block.toLocaleString("en-US")}` : "V3 node…"}
               </span>
-              <button onClick={signOut}>Sign out</button>
-            </>
-          ) : (
-            <button onClick={signIn} disabled={busy} data-testid="sign-in">
-              {busy ? "Waiting for wallet…" : "Sign in with wallet"}
-            </button>
-          )}
-        </div>
-      </header>
-      <Err e={authErr} />
-      <main>
-        {tab === "overview" && <Overview user={user} />}
-        {tab === "agent" && <Agent user={user} />}
-        {tab === "strategies" && <Strategies />}
-        {tab === "credit" && <Credit user={user} />}
-        {tab === "settings" && <Settings user={user} />}
-      </main>
-      <footer>
-        API: {apiBase() || "same origin"} · Figures are computed by SEAM from chain and provider
-        data, never by an AI model.
-      </footer>
-    </div>
-  );
-}
-
-const needSignIn = <p className="hint">Sign in with your wallet to see this.</p>;
-
-function Overview({ user }: { user: string | null }) {
-  const [p, setP] = useState<Json>();
-  const [e, setE] = useState<string>();
-  useEffect(() => {
-    if (!user) return;
-    api
-      .portfolio(user)
-      .then((r) => setP(r.portfolio))
-      .catch((x) => setE(errText(x)));
-  }, [user]);
-  if (!user) return <Card title="Portfolio">{needSignIn}</Card>;
-  const holdings = (p?.holdings as Json[] | undefined) ?? [];
-  const val = p?.valuation as Json | undefined;
-  return (
-    <Card title="Portfolio" testId="portfolio">
-      <Err e={e} />
-      {!p && !e && <p className="hint">Reading Portaldot V3…</p>}
-      {p && (
-        <>
-          <p className="big" data-testid="net-worth">
-            {units(String(val?.netWorthWad ?? ""), 18)} tPOT
-            {val && val.complete === false && (
-              <small> (lower bound: some holdings have no reliable price)</small>
+              <button
+                className="btn ghost icon"
+                aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              >
+                <Icon name={theme === "dark" ? "sun" : "moon"} />
+              </button>
+              {user ? (
+                <div className="who">
+                  <button
+                    className="btn chip"
+                    data-testid="signed-in"
+                    title={user}
+                    onClick={() => setWalletOpen(true)}
+                  >
+                    <span className="avatar" aria-hidden="true" />
+                    {short(user)}
+                  </button>
+                  <button className="btn ghost" onClick={() => void signOut()}>
+                    Sign out
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="btn primary"
+                  data-testid="sign-in"
+                  onClick={() => setWalletOpen(true)}
+                >
+                  <Icon name="wallet" /> Connect wallet
+                </button>
+              )}
+            </div>
+          </header>
+          <Err e={authErr} />
+          <main id="main" tabIndex={-1} data-module={tab}>
+            {mod.status === "blocked" ? (
+              <Unavailable m={mod} />
+            ) : (
+              <Suspense fallback={<Loading label="Loading…" />}>
+                {tab === "overview" && <Overview />}
+                {tab === "portfolio" && <Portfolio />}
+                {tab === "markets" && <Markets />}
+                {tab === "swap" && <Swap />}
+                {tab === "liquidity" && <Liquidity />}
+                {tab === "credit" && <Credit />}
+                {tab === "strategies" && <Strategies />}
+                {tab === "agent" && <Agent />}
+                {tab === "settings" && (
+                  <Settings pro={pro} setPro={setPro} theme={theme} setTheme={setTheme} />
+                )}
+              </Suspense>
             )}
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Holding</th>
-                <th>Amount</th>
-                <th>Priced</th>
-              </tr>
-            </thead>
-            <tbody>
-              {holdings.map((h) => (
-                <tr key={String(h.id)}>
-                  <td>{String(h.id)}</td>
-                  <td>{units(String(h.amount), Number(h.decimals))}</td>
-                  <td>{h.price ? "yes" : "no price"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="hint">
-            Block #{String((p.block as Json | undefined)?.number ?? "?")} · prices:{" "}
-            {String(p.priceSource ?? "")}
-          </p>
-        </>
-      )}
-    </Card>
+          </main>
+          <footer className="foot">
+            <span>
+              API: {apiBase() || "same origin"} · Figures are computed by SEAM from chain and
+              provider data, never by an AI model.
+            </span>
+            <span>
+              <a href="/console.html">Execution console</a> · <a href="/">About SEAM</a>
+            </span>
+          </footer>
+        </div>
+      </div>
+      <WalletDialog
+        open={walletOpen}
+        onClose={() => setWalletOpen(false)}
+        user={user}
+        kvm={kvm}
+        setKvm={setKvm}
+        onSignedIn={(a) => {
+          setUser(a);
+          setAuthErr(undefined);
+          setWalletOpen(false);
+        }}
+        onSignOut={() => void signOut()}
+      />
+      <Palette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        go={go}
+        actions={[
+          { label: user ? "Wallet and account" : "Connect wallet", run: () => setWalletOpen(true) },
+          {
+            label: `Switch to ${theme === "dark" ? "light" : "dark"} theme`,
+            run: () => setTheme(theme === "dark" ? "light" : "dark"),
+          },
+          {
+            label: pro ? "Switch to beginner mode" : "Switch to professional mode",
+            run: () => setPro(!pro),
+          },
+        ]}
+      />
+    </Ctx.Provider>
   );
 }
 
-const EXAMPLES = [
-  "How is my portfolio today?",
-  "What if DUCAT falls 20%?",
-  "Which positions are at risk?",
-  "Compare borrowing options",
-  "Why did DUCAT decline?",
-  "What do you remember about me?",
-];
-function Agent({ user }: { user: string | null }) {
-  const [q, setQ] = useState("");
-  const [mode, setMode] = useState<AgentMode>("read-only");
-  const [a, setA] = useState<AgentAnswer>();
+function WalletDialog({
+  open,
+  onClose,
+  user,
+  kvm,
+  setKvm,
+  onSignedIn,
+  onSignOut,
+}: {
+  open: boolean;
+  onClose: () => void;
+  user: string | null;
+  kvm: KvmConnection | null;
+  setKvm: (k: KvmConnection | null) => void;
+  onSignedIn: (address: string) => void;
+  onSignOut: () => void;
+}) {
+  const [accounts, setAccounts] = useState<WalletAccount[]>();
+  const [errs, setErrs] = useState<string[]>([]);
+  const [busy, setBusy] = useState<string>();
   const [e, setE] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  if (!user) return <Card title="SEAM Agent">{needSignIn}</Card>;
-  const ask = async (question: string) => {
-    setBusy(true);
+  const [kvmErr, setKvmErr] = useState<string>();
+  const wallets = open ? injectedWallets() : [];
+  useEffect(() => {
+    if (!open || user) return;
+    setE(undefined);
+    if (!injectedWallets().length) return setAccounts([]);
+    listAccounts()
+      .then((r) => (setAccounts(r.accounts), setErrs(r.errors)))
+      .catch((x) => setE(errText(x)));
+  }, [open, user]);
+  const signIn = async (a: WalletAccount) => {
+    setBusy(a.address);
     setE(undefined);
     try {
-      setA((await api.ask(question, mode)).answer);
+      const { message } = await api.challenge(a.address);
+      const signature = await signMessage(extFor(a.source), a.address, message);
+      const v = await api.verify(message, signature);
+      session.set(v.token);
+      onSignedIn(v.address ?? a.address);
     } catch (x) {
       setE(errText(x));
     } finally {
-      setBusy(false);
+      setBusy(undefined);
+    }
+  };
+  const kvmConnect = async () => {
+    setKvmErr(undefined);
+    try {
+      setKvm(await connectKvm());
+    } catch (x) {
+      setKvmErr(errText(x));
+    }
+  };
+  const kvmSwitch = async () => {
+    setKvmErr(undefined);
+    try {
+      await switchToKvm();
+      setKvm(await connectKvm());
+    } catch (x) {
+      setKvmErr(errText(x));
     }
   };
   return (
-    <Card title="SEAM Agent" testId="agent">
-      <form
-        onSubmit={(ev) => {
-          ev.preventDefault();
-          if (q.trim().length >= 2) void ask(q.trim());
-        }}
-      >
-        <input
-          aria-label="Question"
-          value={q}
-          maxLength={1000}
-          onChange={(ev) => setQ(ev.target.value)}
-          placeholder="Ask about your portfolio, loans or strategies"
-        />
-        <label>
-          Mode{" "}
-          <select
-            aria-label="Mode"
-            value={mode}
-            onChange={(ev) => setMode(ev.target.value as AgentMode)}
-          >
-            <option value="read-only">Read-only</option>
-            <option value="planning">Planning (drafts)</option>
-            <option value="explicit-approval">Explicit approval (unsigned steps)</option>
-          </select>
-        </label>
-        <button disabled={busy}>Ask</button>
-      </form>
-      <div className="chips">
-        {EXAMPLES.map((x) => (
-          <button key={x} type="button" onClick={() => (setQ(x), void ask(x))}>
-            {x}
-          </button>
-        ))}
-      </div>
-      <Err e={e} />
-      {a && (
-        <div className="answer" data-testid="answer">
-          <h3>{a.title}</h3>
-          {a.blocked && <p className="warn">{a.blocked}</p>}
-          <ul>
-            {a.lines.map((l, i) => (
-              <li key={i}>{l}</li>
-            ))}
-          </ul>
-          {a.warnings.map((w, i) => (
-            <p className="warn" key={i}>
-              {w}
-            </p>
-          ))}
-          {a.notes.map((n, i) => (
-            <p className="hint" key={i}>
-              {n}
-            </p>
-          ))}
-          {a.unsignedSteps && <Steps steps={a.unsignedSteps} />}
-          <p className="hint">
-            Answered by {a.tool ?? "no tool"} · router {a.router} · mode {a.mode}
-          </p>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function Strategies() {
-  const [list, setList] = useState<StrategySummary[]>();
-  const [ranking, setRanking] = useState("");
-  const [sel, setSel] = useState<{ strategy: Json; trackRecords: Json }>();
-  const [bt, setBt] = useState<BacktestResult>();
-  const [e, setE] = useState<string>();
-  useEffect(() => {
-    api
-      .strategies()
-      .then((r) => (setList(r.strategies), setRanking(r.ranking)))
-      .catch((x) => setE(errText(x)));
-  }, []);
-  const open = async (id: string) => {
-    setBt(undefined);
-    setE(undefined);
-    try {
-      setSel(await api.strategy(id));
-    } catch (x) {
-      setE(errText(x));
-    }
-  };
-  const runBacktest = async () => {
-    if (!sel) return;
-    const s = sel.strategy as { id: string; publishedVersion?: number };
-    const ds = (document.getElementById("dataset") as HTMLInputElement | null)?.value ?? "";
-    setE(undefined);
-    try {
-      setBt(
-        (
-          await api.backtest(s.id, {
-            version: s.publishedVersion ?? 1,
-            datasetId: ds,
-            initialQuote: 1000,
-            feeBps: 30,
-            slippageBps: 50,
-          })
-        ).backtest.result,
-      );
-      setSel(await api.strategy(s.id));
-    } catch (x) {
-      setE(errText(x));
-    }
-  };
-  return (
-    <>
-      <Card title="Strategy marketplace" testId="strategies">
-        <Err e={e} />
-        {ranking && <p className="hint">Ranked by {ranking}.</p>}
-        {list && !list.length && <p>No published strategies yet.</p>}
-        <ul className="list">
-          {list?.map((s) => (
-            <li key={s.id}>
-              <button onClick={() => void open(s.id)}>
-                <b>{s.title}</b> v{s.version} · risk {s.risk ?? "?"} · score {s.score}
-              </button>
-              <small>{s.objective}</small>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      {sel && (
-        <Card title={String((sel.strategy as Json).title)} testId="strategy-detail">
-          <p>{String((sel.strategy as Json).objective)}</p>
-          <p className="hint">{String((sel.trackRecords as Json).note ?? "")}</p>
-          <h3>Backtests (SEAM-run)</h3>
-          <p data-testid="backtest-count">
-            {((sel.trackRecords as Json).backtest as unknown[] | undefined)?.length ?? 0} on record
-          </p>
-          <h3>Live (verified receipts only)</h3>
-          <p>{((sel.trackRecords as Json).live as unknown[] | undefined)?.length ?? 0} on record</p>
-          <label>
-            Dataset <input id="dataset" defaultValue="seam-e2e-daily" aria-label="Dataset" />
-          </label>
-          <button onClick={() => void runBacktest()}>Run backtest on SEAM data</button>
-          {bt && (
-            <div data-testid="backtest-result">
-              <p>
-                Return {(bt.totalReturn * 100).toFixed(2)}% (hold:{" "}
-                {(bt.benchmarkReturn * 100).toFixed(2)}%) · max drawdown{" "}
-                {(bt.maxDrawdown * 100).toFixed(2)}% · {bt.fills.length} fills · fees{" "}
-                {bt.feesPaid.toFixed(2)}
-              </p>
-              {bt.warnings.map((w, i) => (
-                <p className="warn" key={i}>
-                  {w}
-                </p>
-              ))}
-              <p className="warn">
-                Backtests are historical simulations, not a promise of future results.
-              </p>
-            </div>
-          )}
-        </Card>
-      )}
-    </>
-  );
-}
-
-function Credit({ user }: { user: string | null }) {
-  const [loans, setLoans] = useState<LoanView[]>();
-  const [cmp, setCmp] = useState<RefinanceComparison>();
-  const [e, setE] = useState<string>();
-  const [dec, setDec] = useState<Record<string, number>>({});
-  const h160 = user ? reviveH160(user) : null;
-  useEffect(() => {
-    api
-      .creditDeployments()
-      .then((r) => setDec(decimalsByToken(r.deployments)))
-      .catch(() => undefined);
-  }, []);
-  const d = (token: string) => dec[token.toLowerCase()] ?? 0;
-  const load = useCallback(() => {
-    if (!h160) return;
-    api
-      .loansOf(h160)
-      .then((r) => setLoans(r.loans))
-      .catch((x) => setE(errText(x)));
-  }, [h160]);
-  useEffect(load, [load]);
-  if (!user) return <Card title="P2P credit">{needSignIn}</Card>;
-  const principalToken = loans?.find((l) => l.id === cmp?.loanId)?.principalToken ?? "";
-  const refi = async (id: string) => {
-    setE(undefined);
-    try {
-      setCmp((await api.refinance(id)).comparison);
-    } catch (x) {
-      setE(errText(x));
-    }
-  };
-  return (
-    <>
-      <Card title="Your loans" testId="loans">
+    <Dialog open={open} onClose={onClose} title={user ? "Your wallets" : "Connect a wallet"}>
+      <section className="wallet-sec">
+        <h3>Portaldot native account</h3>
         <p className="hint">
-          Revive address {h160}. Fixed interest, due in full even on early repayment. No price
-          liquidation; an unpaid loan after maturity + grace lets the lender claim all collateral.
+          Sign a one-time message to prove you own the account. It is not a transaction, costs
+          nothing and expires. SEAM never asks for your seed phrase or private key.
         </p>
+        {user ? (
+          <div className="acct">
+            <span className="avatar" aria-hidden="true" />
+            <div>
+              <b>Signed in</b>
+              <code>{user}</code>
+              <small>KVM (revive) address derived from this account: {reviveH160(user)}</small>
+            </div>
+            <button className="btn ghost" onClick={onSignOut}>
+              Sign out
+            </button>
+          </div>
+        ) : !wallets.length ? (
+          <div className="empty">
+            <p className="empty-title">No Polkadot wallet extension found</p>
+            <div className="empty-body">
+              Install{" "}
+              <a href="https://polkadot.js.org/extension/" target="_blank" rel="noreferrer">
+                polkadot.js extension
+              </a>{" "}
+              and create or import a Portaldot account, then reload this page. Other Substrate
+              extensions that inject the same interface may work but are not yet tested by SEAM.
+            </div>
+          </div>
+        ) : !accounts ? (
+          <Loading label="Asking your wallet for accounts…" />
+        ) : (
+          <ul className="acct-list">
+            {accounts.map((a) => (
+              <li key={`${a.source}:${a.address}`}>
+                <button
+                  className="acct-btn"
+                  data-testid="account-option"
+                  disabled={!!busy}
+                  onClick={() => void signIn(a)}
+                >
+                  <span className="avatar" aria-hidden="true" />
+                  <span>
+                    <b>{a.name ?? "Account"}</b>
+                    <small>
+                      {short(a.address, 8, 6)} · {walletLabel(a.source)}
+                    </small>
+                  </span>
+                  <span className="go">
+                    {busy === a.address ? "Check your wallet…" : "Sign in"}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {!accounts.length && (
+              <li className="hint">Your wallet shared no Substrate accounts.</li>
+            )}
+          </ul>
+        )}
+        {errs.map((x) => (
+          <p className="hint" key={x}>
+            {x}
+          </p>
+        ))}
         <Err e={e} />
-        {loans && !loans.length && <p>No loans for this account.</p>}
-        <table>
-          <thead>
-            <tr>
-              <th>Loan</th>
-              <th>Role</th>
-              <th>State</th>
-              <th>Outstanding</th>
-              <th>APR</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {loans?.map((l) => {
-              const borrower = l.borrower?.toLowerCase() === h160;
-              return (
-                <tr key={l.id}>
-                  <td>#{l.id}</td>
-                  <td>{borrower ? "borrower" : "lender"}</td>
-                  <td>{l.phase}</td>
-                  <td>{units(l.outstanding, d(l.principalToken))}</td>
-                  <td>{pct(l.aprBps)}</td>
-                  <td>
-                    {borrower && l.state === "active" && (
-                      <button onClick={() => void refi(l.id)}>Compare refinancing</button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Card>
-      {cmp && (
-        <Card title={`Refinancing loan #${cmp.loanId}`} testId="refinance">
-          {cmp.notes.map((n, i) => (
-            <p className="warn" key={i}>
-              {n}
-            </p>
-          ))}
-          {!cmp.options.length && <p>No open offers to refinance with.</p>}
-          <table>
-            <thead>
-              <tr>
-                <th>Offer</th>
-                <th>Possible</th>
-                <th>Extra time</th>
-                <th>APR for extra time</th>
-                <th>Own funds</th>
-                <th>Collateral up front</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cmp.options.map((o) => (
-                <tr key={o.offerId} className={o.recommend ? "best" : ""}>
-                  <td>
-                    #{o.offerId}
-                    {o.recommend ? " (best)" : ""}
-                  </td>
-                  <td title={o.reasons.join("; ")}>
-                    {o.feasible ? "yes" : `no: ${o.reasons[0] ?? ""}`}
-                  </td>
-                  <td>{(Number(o.extensionSeconds) / 86400).toFixed(1)} days</td>
-                  <td>{pct(o.extensionAprBps)}</td>
-                  <td>
-                    {o.cashShortfall === "0" ? "none" : units(o.cashShortfall, d(principalToken))}
-                  </td>
-                  <td>{units(o.collateralNeeded, d(o.collateralToken))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {cmp.options.find((o) => o.recommend)?.steps && (
-            <Steps steps={cmp.options.find((o) => o.recommend)!.steps!} />
-          )}
-        </Card>
-      )}
-    </>
+      </section>
+      <section className="wallet-sec">
+        <h3>
+          KVM (EVM) account <span className="badge badge-read-only">Read-only</span>
+        </h3>
+        <p className="hint">
+          Portaldot documents MetaMask for KVM (chain {KVM.chainId}, {KVM.symbol}, 18 decimals).
+          SEAM can connect, check the network and read the balance. It does not yet send KVM
+          transactions from MetaMask, and it treats this address as a separate account unless an
+          on-chain mapping is proven.
+        </p>
+        {kvm ? (
+          <div className="acct">
+            <span className="avatar evm" aria-hidden="true" />
+            <div>
+              <b>{kvm.isMetaMask ? "MetaMask" : "EVM wallet"}</b>
+              <code>{kvm.address}</code>
+              <small>
+                {kvm.onKvm ? "On Portaldot KVM testnet" : `Wrong network (chain ${kvm.chainId})`}
+              </small>
+            </div>
+            {!kvm.onKvm && (
+              <button className="btn" onClick={() => void kvmSwitch()}>
+                Switch network
+              </button>
+            )}
+          </div>
+        ) : (
+          <button className="btn" onClick={() => void kvmConnect()} disabled={!evmProvider()}>
+            {evmProvider() ? "Connect MetaMask" : "MetaMask not detected"}
+          </button>
+        )}
+        <Err e={kvmErr} />
+      </section>
+    </Dialog>
   );
 }
 
-function Settings({ user }: { user: string | null }) {
-  const [p, setP] = useState<Preferences>();
-  const [e, setE] = useState<string>();
-  const [saved, setSaved] = useState("");
+function Palette({
+  open,
+  onClose,
+  go,
+  actions,
+}: {
+  open: boolean;
+  onClose: () => void;
+  go: (t: ModuleId) => void;
+  actions: { label: string; run: () => void }[];
+}) {
+  const [q, setQ] = useState("");
+  const [i, setI] = useState(0);
   useEffect(() => {
-    if (!user) return;
-    api
-      .memory()
-      .then((r) => setP(r.preferences))
-      .catch((x) => setE(errText(x)));
-  }, [user]);
-  if (!user) return <Card title="What SEAM remembers">{needSignIn}</Card>;
-  const save = async (ev: React.FormEvent<HTMLFormElement>) => {
-    ev.preventDefault();
-    const f = new FormData(ev.currentTarget);
-    const num = (k: string) => {
-      const v = String(f.get(k) ?? "").trim();
-      return v === "" ? null : Math.round(Number(v) * 100);
-    };
-    const wl = String(f.get("watchlist") ?? "")
-      .split(",")
-      .map((x) => x.trim().toUpperCase())
-      .filter(Boolean);
-    setE(undefined);
-    try {
-      const r = await api.saveMemory({
-        riskTolerance: f.get("riskTolerance") || null,
-        maxBorrowAprBps: num("maxBorrowApr"),
-        maxRefinanceAprBps: num("maxRefinanceApr"),
-        watchlist: wl.length ? wl : null,
-        note: String(f.get("note") ?? "").trim() || null,
-      });
-      setP(r.preferences);
-      setSaved("Saved.");
-    } catch (x) {
-      setE(errText(x));
+    if (open) {
+      setQ("");
+      setI(0);
     }
-  };
-  const forgetAll = async () => {
-    try {
-      setP((await api.forget()).preferences);
-      setSaved("Everything deleted.");
-    } catch (x) {
-      setE(errText(x));
-    }
+  }, [open]);
+  const items = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const mods = MODULES.map((m) => ({
+      key: `m:${m.id}`,
+      label: m.label,
+      detail: m.summary,
+      status: m.status,
+      hay: [m.label, m.summary, ...(m.keywords ?? [])].join(" ").toLowerCase(),
+      run: () => go(m.id),
+    }));
+    const acts = actions.map((a) => ({
+      key: `a:${a.label}`,
+      label: a.label,
+      detail: "Action",
+      status: undefined,
+      hay: a.label.toLowerCase(),
+      run: a.run,
+    }));
+    return [...mods, ...acts].filter((x) => !needle || x.hay.includes(needle));
+  }, [q, actions, go]);
+  const pick = (n: number) => {
+    const it = items[n];
+    if (!it) return;
+    onClose();
+    it.run();
   };
   return (
-    <Card title="What SEAM remembers" testId="settings">
-      <p className="hint">
-        Only you write these. The agent reads them; AI models never see them. Delete them any time.
-      </p>
-      <Err e={e} />
-      {p && (
-        <form onSubmit={(ev) => void save(ev)} key={JSON.stringify(p)}>
-          <label>
-            Risk tolerance{" "}
-            <select
-              name="riskTolerance"
-              defaultValue={p.riskTolerance ?? ""}
-              aria-label="Risk tolerance"
-            >
-              <option value="">not set</option>
-              <option value="low">low</option>
-              <option value="medium">medium</option>
-              <option value="high">high</option>
-            </select>
-          </label>
-          <label>
-            Max borrowing APR %{" "}
-            <input
-              name="maxBorrowApr"
-              inputMode="decimal"
-              aria-label="Max borrowing APR"
-              defaultValue={p.maxBorrowAprBps !== undefined ? String(p.maxBorrowAprBps / 100) : ""}
-            />
-          </label>
-          <label>
-            Max refinancing APR %{" "}
-            <input
-              name="maxRefinanceApr"
-              inputMode="decimal"
-              aria-label="Max refinancing APR"
-              defaultValue={
-                p.maxRefinanceAprBps !== undefined ? String(p.maxRefinanceAprBps / 100) : ""
-              }
-            />
-          </label>
-          <label>
-            Watchlist (comma separated){" "}
-            <input
-              name="watchlist"
-              aria-label="Watchlist"
-              defaultValue={(p.watchlist ?? []).join(", ")}
-            />
-          </label>
-          <label>
-            Note (280 max){" "}
-            <textarea name="note" maxLength={280} aria-label="Note" defaultValue={p.note ?? ""} />
-          </label>
-          <button>Save</button>{" "}
-          <button type="button" className="danger" onClick={() => void forgetAll()}>
-            Delete everything
-          </button>
-          <span className="hint" role="status">
-            {saved}
-          </span>
-        </form>
-      )}
-    </Card>
+    <Dialog open={open} onClose={onClose} title="Go to" wide>
+      <input
+        className="palette-input"
+        data-autofocus
+        aria-label="Search modules and actions"
+        placeholder="Type a module or action, e.g. swap, loan, theme"
+        value={q}
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="palette-list"
+        aria-activedescendant={items[i] ? `pal-${i}` : undefined}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setI(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setI((x) => Math.min(items.length - 1, x + 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setI((x) => Math.max(0, x - 1));
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            pick(i);
+          }
+        }}
+      />
+      <ul className="palette" id="palette-list" role="listbox" aria-label="Results">
+        {items.map((it, n) => (
+          <li
+            key={it.key}
+            id={`pal-${n}`}
+            role="option"
+            aria-selected={n === i}
+            className={n === i ? "sel" : ""}
+            onMouseEnter={() => setI(n)}
+            onClick={() => pick(n)}
+          >
+            <span>
+              <b>{it.label}</b>
+              <small>{it.detail}</small>
+            </span>
+            {it.status && <StatusBadge status={it.status} />}
+          </li>
+        ))}
+        {!items.length && <li className="hint">Nothing matches “{q}”.</li>}
+      </ul>
+    </Dialog>
   );
 }

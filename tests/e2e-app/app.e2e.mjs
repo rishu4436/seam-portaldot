@@ -350,6 +350,100 @@ await page.addInitScript((address) => {
     },
   };
 }, ME);
+// Hermetic: the public Portaldot RPCs are answered here. chain_getHeader gets a fixture header; every other method
+// gets a JSON-RPC error, so chain-backed views must show their fail-closed error state (never invented numbers).
+let rpcCalls = 0;
+await page.route(/portaldot\.dev/, async (route) => {
+  rpcCalls += 1;
+  let body = {};
+  try {
+    body = JSON.parse(route.request().postData() ?? "{}");
+  } catch {
+    /* not JSON-RPC */
+  }
+  const reply =
+    body.method === "chain_getHeader"
+      ? { jsonrpc: "2.0", id: body.id, result: { number: "0xbf2b4" } }
+      : { jsonrpc: "2.0", id: body.id, error: { code: -32601, message: "E2E: RPC offline" } };
+  await route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    headers: { "access-control-allow-origin": "*" },
+    body: JSON.stringify(reply),
+  });
+});
+const nav = (label) =>
+  page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("button", { name: label, exact: true });
+// Minimal automated accessibility audit of the current page (names, headings, landmarks, contrast).
+const a11y = () =>
+  page.evaluate(() => {
+    const issues = [];
+    const named = (el) => {
+      const t = (x) => (x ?? "").trim();
+      if (t(el.getAttribute("aria-label")) || el.getAttribute("aria-labelledby")) return true;
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName))
+        return !!(
+          (el.id && document.querySelector(`label[for="${el.id}"]`)) ||
+          t(el.closest("label")?.textContent) ||
+          t(el.getAttribute("title")) ||
+          t(el.getAttribute("placeholder"))
+        );
+      return !!(t(el.textContent) || t(el.getAttribute("title")));
+    };
+    for (const el of document.querySelectorAll("button, a[href], input, select, textarea"))
+      if (!named(el))
+        issues.push(`unnamed ${el.tagName.toLowerCase()} ${el.outerHTML.slice(0, 80)}`);
+    for (const img of document.querySelectorAll("img"))
+      if (!img.hasAttribute("alt")) issues.push("img without alt");
+    if (document.querySelectorAll("main").length !== 1) issues.push("expected one <main>");
+    if (document.querySelectorAll("h1").length !== 1)
+      issues.push(`expected one h1, got ${document.querySelectorAll("h1").length}`);
+    if (!document.querySelector('nav[aria-label="Sections"]')) issues.push("no labelled nav");
+    const ids = [...document.querySelectorAll("[id]")].map((e) => e.id);
+    const dup = ids.filter((x, i) => ids.indexOf(x) !== i);
+    if (dup.length) issues.push(`duplicate ids ${[...new Set(dup)].join(",")}`);
+    const rgb = (c) => (c.match(/[\d.]+/g) ?? []).map(Number);
+    const lum = ([r, g, b]) => {
+      const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const bgOf = (el) => {
+      for (let e = el; e; e = e.parentElement) {
+        const c = rgb(getComputedStyle(e).backgroundColor);
+        if (c.length >= 3 && (c[3] ?? 1) >= 0.99) return c;
+      }
+      return rgb(getComputedStyle(document.body).backgroundColor);
+    };
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const seen = new Set();
+    while (walker.nextNode()) {
+      const el = walker.currentNode.parentElement;
+      if (!el || seen.has(el) || !walker.currentNode.textContent.trim()) continue;
+      seen.add(el);
+      const cs = getComputedStyle(el);
+      if (
+        cs.visibility === "hidden" ||
+        cs.display === "none" ||
+        el.closest(".sr-only,[aria-hidden=true]")
+      )
+        continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const fg = rgb(cs.color);
+      if ((fg[3] ?? 1) < 0.99) continue;
+      const [a, b] = [lum(fg), lum(bgOf(el))].sort((x, y) => y - x);
+      const ratio = (a + 0.05) / (b + 0.05);
+      const size = parseFloat(cs.fontSize);
+      const large = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700);
+      if (ratio < (large ? 3 : 4.5))
+        issues.push(
+          `contrast ${ratio.toFixed(2)} "${walker.currentNode.textContent.trim().slice(0, 40)}"`,
+        );
+    }
+    return issues;
+  });
 const url = (tab) => `${ORIGIN}/app.html?api=${encodeURIComponent(API)}&tab=${tab}`;
 const text = (sel) => page.locator(sel).innerText();
 const shot = (n) => page.screenshot({ path: join(shots, `${n}.png`), fullPage: true });
@@ -366,25 +460,42 @@ try {
     "wallet sign-in: challenge signed by the injected wallet, verified by the API",
     async () => {
       await page.getByTestId("sign-in").click();
+      await page.getByRole("dialog", { name: "Connect a wallet" }).waitFor();
+      await page.getByTestId("account-option").click();
       await page.getByTestId("signed-in").waitFor();
+      assert.equal(await page.getByRole("dialog").count(), 0);
       assert.equal(await page.getByTestId("signed-in").getAttribute("title"), ME);
       assert.equal(signCount, 1);
     },
   );
+  await step("overview: net worth, allocation, lower-bound alert and module statuses", async () => {
+    await page.getByTestId("ov-net-worth").getByText("800").waitFor();
+    assert.match(await text('[data-testid="alerts"]'), /lower bound/);
+    const mods = await text('[data-testid="modules"]');
+    assert.match(mods, /Swap[\s\S]*Testnet live/);
+    assert.match(mods, /Perpetuals[\s\S]*Not available/);
+    await page.getByTestId("net-status").getByText("V3 #783,028").waitFor();
+    await shot("01-overview");
+  });
   await step(
-    "overview shows the V3 portfolio as a lower bound when a holding is unpriced",
+    "portfolio shows the V3 portfolio as a lower bound when a holding is unpriced",
     async () => {
+      await nav("Portfolio").click();
       await page.getByTestId("net-worth").waitFor();
       assert.match(await text('[data-testid="net-worth"]'), /^800 tPOT/);
       assert.match(await text('[data-testid="net-worth"]'), /lower bound/);
-      assert.match(await text('[data-testid="portfolio"]'), /asset:8801000\s+50\s+no price/);
-      await shot("01-overview");
+      assert.match(
+        await text('[data-holding="asset:8801000"]'),
+        /Asset 8801000\s+50\s+—\s+no price/,
+      );
+      assert.match(await text('[data-testid="stress"]'), /need at least one priced non-tPOT asset/);
+      await shot("01b-portfolio");
     },
   );
   await step(
     "agent answers from deterministic tools; read-only blocks transaction tools",
     async () => {
-      await page.getByRole("button", { name: "Agent" }).click();
+      await nav("Agent").click();
       await page.getByRole("button", { name: "What if DUCAT falls 20%?" }).click();
       await page.getByTestId("answer").getByText("After the move: 960 tPOT (-40).").waitFor();
       await page.getByLabel("Question").fill("prepare a repayment for loan 7");
@@ -407,6 +518,7 @@ try {
       assert.match(await text('[data-testid="answer"]'), /Wallet steps are hidden/);
       assert.equal(await page.getByTestId("unsigned-steps").count(), 0);
       await page.getByLabel("Mode").selectOption("explicit-approval");
+      await page.getByLabel("Question").fill("refinance loan 7"); // the composer clears after each question
       await page.getByRole("button", { name: "Ask", exact: true }).click();
       await page.getByTestId("unsigned-steps").waitFor();
       assert.equal(await page.locator('[data-testid="unsigned-steps"] li').count(), 4);
@@ -417,8 +529,11 @@ try {
   await step(
     "strategies: ranked list, hostile text rendered inert, SEAM-run backtest",
     async () => {
-      await page.getByRole("button", { name: "Strategies" }).click();
-      await page.getByText(/returns are not a ranking input/).waitFor();
+      await nav("Strategies").click();
+      await page
+        .getByTestId("strategies")
+        .getByText(/returns are not a ranking input/)
+        .waitFor();
       assert.match(await text('[data-testid="strategies"]'), /<img src=x onerror=/); // shown as text
       assert.equal(await page.locator('[data-testid="strategies"] img').count(), 0);
       await page.getByRole("button", { name: /Daily DCA/ }).click();
@@ -440,7 +555,7 @@ try {
   await step(
     "credit: own loans with roles; refinance table with best option and 4 unsigned steps",
     async () => {
-      await page.getByRole("button", { name: "Credit" }).click();
+      await nav("Credit").click();
       await page.getByRole("button", { name: "Compare refinancing" }).click();
       await page.getByTestId("refinance").waitFor();
       const t = await text('[data-testid="refinance"]');
@@ -457,9 +572,43 @@ try {
     },
   );
   await step(
+    "credit: a request is validated by the API and returned as exact unsigned calls",
+    async () => {
+      await page
+        .getByTestId("credit-open")
+        .getByRole("button", { name: "Prepare unsigned calls" })
+        .click();
+      await page.getByTestId("credit-build").waitFor();
+      const t = await text('[data-testid="credit-build"]');
+      assert.match(t, /approve exact escrow amount/);
+      assert.match(t, /open request/);
+      assert.match(t, /no price liquidation/);
+      assert.equal(
+        await page
+          .locator('[data-testid="credit-build"] [data-testid="unsigned-steps"] li')
+          .count(),
+        2,
+      );
+      await page
+        .getByTestId("credit-open")
+        .getByLabel(/Fixed interest/)
+        .fill("1.5");
+      await page
+        .getByTestId("credit-open")
+        .getByRole("button", { name: "Prepare unsigned calls" })
+        .click();
+      await page
+        .getByTestId("credit-open")
+        .getByRole("alert")
+        .getByText(/whole number/)
+        .waitFor();
+      assert.equal(signCount, 1); // nothing was signed
+    },
+  );
+  await step(
     "settings: save preferences; agent reads them; invalid input refused; delete everything",
     async () => {
-      await page.getByRole("button", { name: "Settings" }).click();
+      await nav("Settings").click();
       await page.getByLabel("Watchlist").fill("ducat, dot");
       await page.getByLabel("Max borrowing APR").fill("12.5");
       await page.getByLabel("Risk tolerance").selectOption("low");
@@ -476,14 +625,105 @@ try {
         .getByRole("alert")
         .getByText(/Invalid preferences/)
         .waitFor();
-      await page.getByRole("button", { name: "Agent" }).click();
+      await nav("Agent").click();
       await page.getByRole("button", { name: "What do you remember about me?" }).click();
       await page.getByTestId("answer").getByText("Watchlist: DUCAT, DOT.").waitFor();
-      await page.getByRole("button", { name: "Settings" }).click();
+      await nav("Settings").click();
       await page.getByRole("button", { name: "Delete everything" }).click();
       await page.getByRole("status").getByText("Everything deleted.").waitFor();
       assert.deepEqual(await memory.get(ME), {});
       await shot("05-settings");
+    },
+  );
+  await step(
+    "markets and liquidity fail closed when the chain cannot be read; calculators work",
+    async () => {
+      await nav("Markets").click();
+      await page.getByTestId("markets").getByRole("alert").waitFor({ timeout: 60_000 });
+      assert.match(await text('[data-testid="markets"]'), /could not be read/);
+      assert.equal(await page.locator('[data-testid="markets"] tbody tr').count(), 0);
+      assert.match(await text("main"), /not configured on the server/);
+      await nav("Liquidity").click();
+      await page.getByTestId("il-calc").getByRole("button", { name: "Calculate" }).click();
+      await page.getByTestId("il-result").getByText("2.0204%").waitFor();
+      await shot("06-liquidity");
+    },
+  );
+  await step("blocked modules render fail-closed pages with no actions", async () => {
+    for (const [label, re] of [
+      ["Earn", /verifiable APY/],
+      ["Pooled lending", /oracle/],
+      ["RWA", /real-world assets/],
+      ["Bridge", /verified end-to-end/],
+      ["Perpetuals", /perpetuals venue/],
+    ]) {
+      await nav(label).click();
+      await page.getByTestId("unavailable").waitFor();
+      const t = await text('[data-testid="unavailable"]');
+      assert.match(t, /Not available yet/);
+      assert.match(t, re);
+      assert.match(await text("main"), /Not available/);
+    }
+    await nav("Earn").click();
+    await page.getByTestId("yield-calc").getByRole("button", { name: "Calculate" }).click();
+    await page
+      .getByTestId("yield-apy")
+      .getByText(/^5\.12\d\d%$/)
+      .waitFor();
+    await shot("07-earn-blocked");
+  });
+  await step(
+    "command palette navigates by keyword; theme toggles; Escape closes dialogs",
+    async () => {
+      await page.keyboard.press("Control+k");
+      await page.getByRole("dialog", { name: "Go to" }).waitFor();
+      await page.keyboard.type("refinance");
+      await page.keyboard.press("Enter");
+      await page.getByTestId("loans").waitFor();
+      assert.match(page.url(), /tab=credit/);
+      await page.getByRole("button", { name: /Switch to light theme/ }).click();
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
+      await shot("08-credit-light");
+      await page.getByRole("button", { name: /Switch to dark theme/ }).click();
+      await page.getByTestId("signed-in").click();
+      await page.getByRole("dialog", { name: "Your wallets" }).waitFor();
+      await page.keyboard.press("Escape");
+      assert.equal(await page.getByRole("dialog").count(), 0);
+    },
+  );
+  await step(
+    "accessibility audit on every module (names, headings, landmarks, contrast) in both themes",
+    async () => {
+      // Signed in, navigating in-app (a reload would drop the in-memory session) so data views are audited too.
+      const all = [];
+      const labels = {
+        overview: "Overview",
+        portfolio: "Portfolio",
+        markets: "Markets",
+        liquidity: "Liquidity",
+        credit: "Credit",
+        strategies: "Strategies",
+        agent: "Agent",
+        settings: "Settings",
+        earn: "Earn",
+        lending: "Pooled lending",
+        rwa: "RWA",
+        bridge: "Bridge",
+        perps: "Perpetuals",
+      };
+      for (const theme of ["dark", "light"]) {
+        if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== theme)
+          await page.getByRole("button", { name: `Switch to ${theme} theme` }).click();
+        for (const [tab, label] of Object.entries(labels)) {
+          await nav(label).click();
+          await page.locator(`main[data-module="${tab}"] h1`).waitFor();
+          await page.waitForTimeout(200);
+          for (const i of await a11y()) all.push(`${theme}/${tab}: ${i}`);
+        }
+      }
+      await page.getByRole("button", { name: "Switch to dark theme" }).click();
+      assert.ok(await page.getByTestId("signed-in").isVisible());
+      assert.deepEqual(all, []);
     },
   );
   await step("sign-out clears the session; data views ask for sign-in again", async () => {
@@ -492,13 +732,40 @@ try {
     await page.goto(url("credit"));
     assert.match(await text("main"), /Sign in with your wallet/);
   });
-  await step("mobile width renders without horizontal overflow", async () => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(url("overview"));
-    const over = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    assert.ok(over <= 1, `horizontal overflow ${over}px`);
+  await step(
+    "mobile width: every module renders without horizontal overflow; drawer navigation",
+    async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      for (const tab of [
+        "overview",
+        "portfolio",
+        "markets",
+        "swap",
+        "liquidity",
+        "credit",
+        "strategies",
+        "agent",
+        "settings",
+        "earn",
+        "bridge",
+      ]) {
+        await page.goto(url(tab));
+        await page.locator("main h1").waitFor();
+        const over = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        assert.ok(over <= 1, `${tab}: horizontal overflow ${over}px`);
+      }
+      await page.goto(url("overview"));
+      await shot("09-mobile-overview");
+      await page.getByRole("button", { name: "Open navigation" }).click();
+      await nav("Credit").click();
+      await page.getByRole("heading", { level: 1, name: "Credit" }).waitFor();
+      assert.match(page.url(), /tab=credit/);
+    },
+  );
+  await step("the public RPC was only read (header and fail-closed reads)", async () => {
+    assert.ok(rpcCalls > 0);
   });
   await step("no page errors, unexpected console errors or dialogs", async () => {
     assert.deepEqual(problems, []);
