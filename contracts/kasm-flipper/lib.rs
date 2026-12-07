@@ -1,6 +1,7 @@
 //! SEAM KASM probe contract: the Portaldot KASM guide's Flipper (ch. 1.2.2) with
 //!  - `Flipped` event (topic: caller) so ContractEmitted decoding can be tested against ink! v5 signature topics,
 //!  - `owner_set` (explicit access control, guide ch. 3.4.1) for the unauthorized-call probe,
+//!  - owner-only `terminate` (guide ch. 3.6.5) so every deposit is recoverable after the probes,
 //!  - `set_then_err` (returns Err after writing: ink! sets the revert flag, state must roll back) and
 //!    `set_then_trap` (writes then traps) for error/rollback semantics on the live runtime (guide ch. 3.4.2, §37.5).
 #![cfg_attr(not(feature = "std"), no_std, no_main)]
@@ -44,12 +45,6 @@ mod seam_flipper {
             self.env().emit_event(Flipped { by: self.env().caller(), value: self.value });
         }
 
-        #[ink(message)]
-        pub fn set(&mut self, new_value: bool) {
-            self.value = new_value;
-            self.env().emit_event(Flipped { by: self.env().caller(), value: new_value });
-        }
-
         /// Writes, then returns Err. ink! 5 sets the revert flag for an Err result, so the write must not persist.
         #[ink(message)]
         pub fn set_then_err(&mut self, new_value: bool) -> Result<(), Error> {
@@ -73,6 +68,16 @@ mod seam_flipper {
             self.value = new_value;
             Ok(())
         }
+
+        /// Owner-only: removes the instance and returns its storage deposit (and the code-hash lockup) to the owner,
+        /// so the code can then be removed with Contracts.remove_code and the upload deposit refunded too.
+        #[ink(message)]
+        pub fn terminate(&mut self) -> Result<(), Error> {
+            if self.env().caller() != self.owner {
+                return Err(Error::NotOwner);
+            }
+            self.env().terminate_contract(self.owner)
+        }
     }
 
     #[cfg(test)]
@@ -89,7 +94,7 @@ mod seam_flipper {
             let mut c = SeamFlipper::new(false);
             c.flip();
             assert!(c.get());
-            c.set(false);
+            c.flip();
             assert!(!c.get());
         }
 

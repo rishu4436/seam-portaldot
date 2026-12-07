@@ -1,0 +1,97 @@
+{
+ "kind": "seam3-kasm-dryrun",
+ "network": "Portaldot V3 testnet",
+ "specVersion": 3002,
+ "origin": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+ "contractsConstants": {
+  "schedule": {
+   "limits": {
+    "eventTopics": 4,
+    "memoryPages": 16,
+    "subjectLen": 32,
+    "payloadLen": 16384,
+    "runtimeMemory": 134217728,
+    "validatorRuntimeMemory": 536870912,
+    "eventRefTime": 60000
+   },
+   "instructionWeights": {
+    "base": 1259
+   }
+  },
+  "depositPerByte": 6000000000000,
+  "defaultDepositLimit": "0x000000000000000057864fbcafc00000",
+  "depositPerItem": 15000000000000,
+  "codeHashLockupDepositPercent": 300000000,
+  "maxCodeLen": 125952,
+  "maxStorageKeyLen": 128,
+  "maxTransientStorageSize": 1048576,
+  "maxDelegateDependencies": 32,
+  "unsafeUnstableInterface": false,
+  "maxDebugBufferLen": 2097152,
+  "environment": {
+   "accountId": null,
+   "balance": null,
+   "hash": null,
+   "hasher": null,
+   "timestamp": null,
+   "blockNumber": null
+  },
+  "apiVersion": 4
+ },
+ "artifacts": [
+  {
+   "name": "seam_flipper",
+   "bytes": 3123,
+   "sha256": "c7861439d7b1d7ebaf98a1b0faa64ae2025919f749dbaf9d685301df8a7a88ba",
+   "codeHash": "0xc8a9a7e00d20405a932bb197809efecbebf71f398467fb908e855d17f3ec43fd",
+   "ink": "ink! 5.1.1",
+   "compiler": "rustc 1.86.0",
+   "cargoContract": "5.0.3",
+   "upload": {
+    "codeHash": "0xc8a9a7e00d20405a932bb197809efecbebf71f398467fb908e855d17f3ec43fd",
+    "deposit": "19134000000000000",
+    "ok": true
+   },
+   "instantiateWithCode": {
+    "ok": true,
+    "reasons": [],
+    "storageDeposit": "25844200000000000",
+    "gasRequired": {
+     "refTime": "188153539",
+     "proofSize": "26547"
+    },
+    "account": "5HNLZbXdvU5ZXgfsfSPXCNL3pVJFFEsydCMnQNLqcizJ2h6U",
+    "debug": ""
+   },
+   "instanceDepositOnly": "6710200000000000",
+   "codeHashMatchesMetadata": true
+  },
+  {
+   "name": "guide_flipper",
+   "bytes": 1702,
+   "sha256": "3174a449c4291213f5314aaee0215a0bd1f57c7a6c831ac0647aaff432b14440",
+   "codeHash": "0xd879f41df2becdcca6e98968aa4cab739f1a002fffc725d245cabcb9de834826",
+   "ink": "ink! 5.1.1",
+   "compiler": "rustc 1.86.0",
+   "cargoContract": "5.0.3",
+   "upload": {
+    "codeHash": "0xd879f41df2becdcca6e98968aa4cab739f1a002fffc725d245cabcb9de834826",
+    "deposit": "10608000000000000",
+    "ok": true
+   },
+   "instantiateWithCode": {
+    "ok": true,
+    "reasons": [],
+    "storageDeposit": "14568400000000000",
+    "gasRequired": {
+     "refTime": "185313890",
+     "proofSize": "26547"
+    },
+    "account": "5DVA4Ho8g19vQju28nprBdbL6dBubUwJ8Bt1NFehz3NJNgg6",
+    "debug": ""
+   },
+   "instanceDepositOnly": "3960400000000000",
+   "codeHashMatchesMetadata": true
+  }
+ ]
+}

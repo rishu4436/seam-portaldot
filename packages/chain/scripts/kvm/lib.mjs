@@ -100,13 +100,14 @@ export function compileSol(s, files, settings = COUNTER_SETTINGS) {
   return out.contracts;
 }
 
-export function saveEvidence(name, record) {
-  mkdirSync(EVIDENCE, { recursive: true });
+export function saveEvidence(name, record, sub = "kvm") {
+  const dir = resolve(EVIDENCE, "..", sub);
+  mkdirSync(dir, { recursive: true });
   const file = `${name}-${Math.floor(Date.now() / 1000)}.json`;
   const text = JSON.stringify(record, big, 1);
   if (/"(privateKey|mnemonic|seed|password)"\s*:/i.test(text)) throw new Error("refusing to write evidence containing secret-looking keys");
-  writeFileSync(resolve(EVIDENCE, file), text + "\n");
-  log(`evidence: evidence/testnet-v3/kvm/${file}`);
+  writeFileSync(resolve(dir, file), text + "\n");
+  log(`evidence: evidence/testnet-v3/${sub}/${file}`);
   return file;
 }
 
@@ -190,4 +191,40 @@ export async function reviveCallFromWallet(api, pair, { dest, data, value = 0n, 
     weightLimit: weight, storageDepositLimit: limit, events,
     nativeDelta: { free: (after.data.free.toBigInt() - before.data.free.toBigInt()).toString(), reserved: (after.data.reserved.toBigInt() - before.data.reserved.toBigInt()).toString() },
   };
+}
+
+/**
+ * Signed system_dryRun, then (only if it passes, unless expectFailure) submit from the wallet and wait for finality.
+ * Returns only this extrinsic's events (by phase), the decoded dispatch error and the wallet's free/reserved deltas.
+ */
+export async function submitFromWallet(api, pair, tx, label, { expectFailure = false } = {}) {
+  const dry = await signedDryRun(api, tx, pair);
+  if (dry.outcome !== "ok" && !expectFailure) return { label, submitted: false, dryRun: dry };
+  const before = await api.query.system.account(pair.address);
+  const { r, blockHash } = await new Promise((resolve, reject) => {
+    tx.signAndSend(pair, { nonce: -1, era: 64 }, (res) => {
+      if (res.status.isFinalized) resolve({ r: res, blockHash: res.status.asFinalized.toHex() });
+      if (res.isError || res.status.isInvalid || res.status.isDropped || res.status.isUsurped) reject(new Error(`${label}: tx ${res.status.type}`));
+    }).catch(reject);
+  });
+  const header = await api.rpc.chain.getHeader(blockHash);
+  const after = await api.query.system.account.at(blockHash, pair.address);
+  const idx = r.txIndex;
+  const evs = r.events.filter(({ phase }) => phase.isApplyExtrinsic && phase.asApplyExtrinsic.toNumber() === idx);
+  const failed = evs.find(({ event }) => api.events.system.ExtrinsicFailed.is(event));
+  let dispatchError;
+  if (failed) {
+    const de = failed.event.data[0];
+    dispatchError = de.isModule ? (({ section, name }) => `${section}.${name}`)(api.registry.findMetaError(de.asModule)) : de.toString();
+  }
+  const out = {
+    label, submitted: true, call: `${tx.method.section}.${tx.method.method}`, txHash: tx.hash.toHex(), extrinsicIndex: idx,
+    block: { number: header.number.toNumber(), hash: blockHash }, finalized: true, success: !failed, dispatchError, dryRunOutcome: dry.outcome,
+    events: evs.map(({ event }) => ({ section: event.section, method: event.method, data: event.data.toJSON(), topics: [] })),
+    nativeDelta: { free: (after.data.free.toBigInt() - before.data.free.toBigInt()).toString(), reserved: (after.data.reserved.toBigInt() - before.data.reserved.toBigInt()).toString() },
+  };
+  const all = await api.query.system.events.at(blockHash);
+  all.forEach((rec, i) => { if (rec.phase.isApplyExtrinsic && rec.phase.asApplyExtrinsic.toNumber() === idx) { const o = out.events.find((e) => e.section === rec.event.section && e.method === rec.event.method && e.topics.length === 0 && JSON.stringify(e.data) === JSON.stringify(rec.event.data.toJSON())); if (o) { o.topics = rec.topics.map((t) => t.toHex()); o.eventIndex = i; } } });
+  log(`${label}: ${out.success ? "success" : `FAILED ${dispatchError}`} ${out.txHash} #${out.block.number}`);
+  return out;
 }
