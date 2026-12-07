@@ -106,3 +106,14 @@ The worker's `PaperFeed` read the DUCAT (asset 8801000) native-DEX mid price in 
 
 File: `evidence/testnet-v3/seam2/paper-feed-1796587547.json` (every sample with block, reserves and `priceWad`; feed
 stats; the paper session's bars and result).
+
+## 2026-12-07 08:58–09:50 IST: KVM/KASM verification, refinancing, ERC-20 precompile, Earn (Portaldot V3 testnet, spec 3002)
+
+See `evidence/testnet-v3/CHAIN_EVIDENCE_REPORT_v1.md` and `docs/PORTALDOT_KVM_KASM_COMPATIBILITY.md`. Highlights:
+
+- Genuine refinancing of a SeamP2PCredit loan (L4 → L5, maturity +3786 s, both repaid), 13 finalized txs, 15.668 tPOT net.
+- ERC-20 precompile write surface (approve / transferFrom / transfer / type-2 tx), reconciled with Assets storage at every step.
+- KASM: ink! 5.1.1 / cargo-contract 5.0.3 builds, plus a live upload/remove cycle. A full instance lifecycle with rollback,
+  OutOfGas, duplicate rejection, terminate and deposit refunds ran on a hand-written host-API probe.
+- Finding: eth_getLogs misses events from Substrate-origin revive calls (6 of 8 credit events). SEAM merges `Revive.ContractEmitted`.
+- Earn: nomination pool join and unbond verified (unbonding 672 eras ≈ 168 days).
