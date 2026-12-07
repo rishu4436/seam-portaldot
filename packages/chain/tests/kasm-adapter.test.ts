@@ -13,8 +13,9 @@ describe("KASM encoding", () => {
     expect(inkInput(inkSelector("new"), scaleBool(true))).toBe("0x9bae9d5e01");
   });
   it("tells LangError, user Err and Ok apart", () => {
-    expect(decodeInkResult("0x0001")).toEqual({ lang: "ok", inner: "err", payload: "0x01" });
-    expect(decodeInkResult("0x0000")).toEqual({ lang: "ok", inner: "ok", payload: "0x00" });
+    expect(decodeInkResult("0x0001", { fallible: true })).toEqual({ lang: "ok", inner: "err", payload: "0x01" });
+    expect(decodeInkResult("0x0000", { fallible: true })).toEqual({ lang: "ok", inner: "ok", payload: "0x00" });
+    expect(decodeInkResult("0x0001")).toEqual({ lang: "ok", payload: "0x01" }); // get() -> true
     expect(decodeInkResult("0x0101").lang).toBe("lang-error");
     expect(decodeInkResult("0x").lang).toBe("lang-error");
   });

@@ -1,0 +1,264 @@
+{
+ "kind": "seam3-kvm-indexer-live",
+ "network": "Portaldot V3 testnet",
+ "note": "MemoryCursorStore stands in for the durable store; the same CursorStore contract is used by the backend",
+ "credit-refinance": {
+  "filter": {
+   "address": "0x635c63e571ed25dd498582cf3a7b6e6214616764"
+  },
+  "range": [
+   "787330",
+   "787450"
+  ],
+  "steps": [
+   {
+    "pass": 0,
+    "from": "787330",
+    "to": "787344",
+    "events": 0
+   },
+   {
+    "pass": 0,
+    "from": "787345",
+    "to": "787359",
+    "events": 1
+   },
+   {
+    "pass": 0,
+    "from": "787360",
+    "to": "787374",
+    "events": 1
+   },
+   {
+    "pass": 0,
+    "from": "787375",
+    "to": "787389",
+    "events": 0
+   },
+   {
+    "pass": 0,
+    "from": "787390",
+    "to": "787404",
+    "events": 0
+   },
+   {
+    "pass": 1,
+    "from": "787405",
+    "to": "787419",
+    "events": 0
+   },
+   {
+    "pass": 1,
+    "from": "787420",
+    "to": "787434",
+    "events": 0
+   },
+   {
+    "pass": 1,
+    "from": "787435",
+    "to": "787449",
+    "events": 0
+   },
+   {
+    "pass": 1,
+    "from": "787450",
+    "to": "787464",
+    "events": 0
+   }
+  ],
+  "indexed": 2,
+  "cursor": "787464",
+  "expectedFromReceipts": 2,
+  "missing": [],
+  "idempotent": true,
+  "sample": [
+   {
+    "key": "420420777:0x10403f10bd61315c480c166fefca47017aa689feba752f2ce93c71d31228b64b:3",
+    "chainId": 420420777,
+    "address": "0x635c63e571ed25dd498582cf3a7b6e6214616764",
+    "topics": [
+     "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+     "0x0000000000000000000000000000000000000000000000000000000000000004",
+     "0x0000000000000000000000003ff56307212d525628832b35de2150ac04a0decf"
+    ],
+    "data": "0x0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000006b16371a0000000000000000000000000000000000000000000000000000000000000000",
+    "blockNumber": "787347",
+    "blockHash": "0x10403f10bd61315c480c166fefca47017aa689feba752f2ce93c71d31228b64b",
+    "txHash": "0x28a6fe08ca909465480b49bf18301a2577133c6e0f54bd16d32fc8808aea0aa2",
+    "logIndex": 3,
+    "finalized": true
+   },
+   {
+    "key": "420420777:0x942cd5b047e35589359e4b3a4d6371e41fb1cdd48ce548a8dab51ff1a35a1e19:3",
+    "chainId": 420420777,
+    "address": "0x635c63e571ed25dd498582cf3a7b6e6214616764",
+    "topics": [
+     "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+     "0x0000000000000000000000000000000000000000000000000000000000000005",
+     "0x0000000000000000000000003ff56307212d525628832b35de2150ac04a0decf"
+    ],
+    "data": "0x000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000",
+    "blockNumber": "787363",
+    "blockHash": "0x942cd5b047e35589359e4b3a4d6371e41fb1cdd48ce548a8dab51ff1a35a1e19",
+    "txHash": "0x91b11f982fac91bdcc64d0eb910fedd1945b7e884322bfc2af6f1266017ccb99",
+    "logIndex": 3,
+    "finalized": true
+   }
+  ]
+ },
+ "erc20-806707": {
+  "filter": {
+   "address": "0x000c4f3300000000000000000000000000010000"
+  },
+  "range": [
+   "787430",
+   "787550"
+  ],
+  "steps": [
+   {
+    "pass": 0,
+    "from": "787430",
+    "to": "787444",
+    "events": 2
+   },
+   {
+    "pass": 0,
+    "from": "787445",
+    "to": "787459",
+    "events": 0
+   },
+   {
+    "pass": 0,
+    "from": "787460",
+    "to": "787474",
+    "events": 0
+   },
+   {
+    "pass": 0,
+    "from": "787475",
+    "to": "787489",
+    "events": 0
+   },
+   {
+    "pass": 0,
+    "from": "787490",
+    "to": "787504",
+    "events": 0
+   },
+   {
+    "pass": 1,
+    "from": "787505",
+    "to": "787519",
+    "events": 0
+   },
+   {
+    "pass": 1,
+    "from": "787520",
+    "to": "787534",
+    "events": 0
+   },
+   {
+    "pass": 1,
+    "from": "787535",
+    "to": "787549",
+    "events": 0
+   },
+   {
+    "pass": 1,
+    "from": "787550",
+    "to": "787564",
+    "events": 0
+   }
+  ],
+  "indexed": 2,
+  "cursor": "787564",
+  "expectedFromReceipts": 2,
+  "missing": [],
+  "idempotent": true,
+  "sample": [
+   {
+    "key": "420420777:0xfc42f242883001082f0ce6d8417122f6a5c401562b611aae8326d200978d27c9:4",
+    "chainId": 420420777,
+    "address": "0x000c4f3300000000000000000000000000010000",
+    "topics": [
+     "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+     "0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+     "0x0000000000000000000000003ff56307212d525628832b35de2150ac04a0decf"
+    ],
+    "data": "0x0000000000000000000000000000000000000000000000000000000000000005",
+    "blockNumber": "787436",
+    "blockHash": "0xfc42f242883001082f0ce6d8417122f6a5c401562b611aae8326d200978d27c9",
+    "txHash": "0xd3aa8b1c3141b17cd4d2577ea841143f7e368fb20cef1c7351a41fc94acdfb57",
+    "logIndex": 4,
+    "finalized": true
+   },
+   {
+    "key": "420420777:0x771648adec85ee0c69050013251331382332d655ad5f415950641bb5cfd2c67c:4",
+    "chainId": 420420777,
+    "address": "0x000c4f3300000000000000000000000000010000",
+    "topics": [
+     "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+     "0x0000000000000000000000003ff56307212d525628832b35de2150ac04a0decf",
+     "0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec"
+    ],
+    "data": "0x0000000000000000000000000000000000000000000000000000000000000005",
+    "blockNumber": "787440",
+    "blockHash": "0x771648adec85ee0c69050013251331382332d655ad5f415950641bb5cfd2c67c",
+    "txHash": "0x82f42ccd75f8b69ad9f99a9c0cc5e86df8ebc56b46fcff51b5459dd5a24a79f6",
+    "logIndex": 4,
+    "finalized": true
+   }
+  ]
+ },
+ "blockHashes": {
+  "number": 787339,
+  "substrate": "0x62a236e914fe968156bc35eec88204002cf11e98197bb658cf584242bdebb24f",
+  "eth": "0xf1f1e20c41724295fcec2057f2374cfe86ba971c8ff32325059bda57b4368545",
+  "equal": false
+ },
+ "mergedCreditRange": {
+  "perBlock": [
+   {
+    "block": 787339,
+    "substrate": 1,
+    "both": 0,
+    "ethOnly": 0
+   },
+   {
+    "block": 787347,
+    "substrate": 0,
+    "both": 1,
+    "ethOnly": 0
+   },
+   {
+    "block": 787363,
+    "substrate": 0,
+    "both": 1,
+    "ethOnly": 0
+   },
+   {
+    "block": 787378,
+    "substrate": 1,
+    "both": 0,
+    "ethOnly": 0
+   },
+   {
+    "block": 787392,
+    "substrate": 2,
+    "both": 0,
+    "ethOnly": 0
+   },
+   {
+    "block": 787407,
+    "substrate": 2,
+    "both": 0,
+    "ethOnly": 0
+   }
+  ],
+  "total": 8,
+  "substrateOnly": 6,
+  "both": 2,
+  "ethOnly": 0,
+  "keysUnique": true
+ }
+}
