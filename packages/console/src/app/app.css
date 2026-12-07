@@ -1466,3 +1466,36 @@ tr.best td {
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+
+/* Paper trading */
+.paper {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.paper h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.paper-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.paper-list li {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+.paper-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.paper-list p {
+  margin: 6px 0 0;
+  font-size: 14px;
+}

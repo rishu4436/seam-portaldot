@@ -89,6 +89,18 @@ export interface BacktestResult {
   fills: unknown[];
   warnings: string[];
 }
+export interface PaperSessionView {
+  id: string;
+  label: "paper";
+  version: number;
+  feed: string;
+  mine: boolean;
+  startedAt: number;
+  stoppedAt: number | null;
+  bars: number;
+  lastBarAt: number | null;
+  result: (BacktestResult & { label: "paper" }) | null;
+}
 export interface Preferences {
   riskTolerance?: "low" | "medium" | "high";
   maxBorrowAprBps?: number;
@@ -217,6 +229,17 @@ export const api = {
       `/v1/strategies/${id}/backtests`,
       b,
     ),
+  paperSessions: (id: string) =>
+    call<{ sessions: PaperSessionView[]; feed: string; note: string }>(
+      "GET",
+      `/v1/strategies/${id}/paper`,
+    ),
+  startPaper: (
+    id: string,
+    b: { version: number; initialQuote: number; feeBps: number; slippageBps: number },
+  ) => call<{ session: PaperSessionView }>("POST", `/v1/strategies/${id}/paper`, b),
+  stopPaper: (sessionId: string) =>
+    call<{ session: PaperSessionView }>("POST", `/v1/paper/${sessionId}/stop`, {}),
   creditDeployments: () =>
     call<{ deployments: Json[]; label: string }>("GET", "/v1/credit/deployments"),
   loansOf: (h160: string) =>

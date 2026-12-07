@@ -483,6 +483,7 @@ describe("strategy marketplace routes", () => {
         minCooldownSeconds: 300,
       },
       now: () => 1_700_000_000 + 400 * 3600,
+      paperFeeds: ["seam-worker"],
     });
     const bars = Array.from({ length: 240 }, (_, i) => {
       const c = 100 * (1 + 0.05 * Math.sin(i / 12));
@@ -605,6 +606,33 @@ describe("strategy marketplace routes", () => {
       200,
     );
     expect((await req("/v1/strategies?sort=highest-return")).status).toBe(400);
+    // Paper trading: sessions are per user; bars come only from the worker feed (no client route).
+    const paper = { version: 1, initialQuote: 1000, feeBps: 30, slippageBps: 20 };
+    expect((await req("/v1/strategies/daily-dca/paper", undefined, paper)).status).toBe(401);
+    expect((await req("/v1/strategies/daily-dca/paper", tb, { ...paper, feed: "x" })).status).toBe(
+      422,
+    );
+    const ps = (await (await req("/v1/strategies/daily-dca/paper", tb, paper)).json()).session;
+    expect(ps).toMatchObject({
+      label: "paper",
+      feed: "seam-worker",
+      mine: true,
+      bars: 0,
+      result: null,
+    });
+    expect((await req("/v1/strategies/daily-dca/paper-bars", tb, { t: 1 })).status).toBe(404);
+    const t0 = 1_700_000_000 + 400 * 3600;
+    for (const [i, c] of [100, 101, 99, 102].entries())
+      m.paperBar("seam-worker", ps.id, { t: t0 + i * 10, o: c, h: c, l: c, c });
+    const pl = await (await req("/v1/strategies/daily-dca/paper", tb)).json();
+    expect(pl.sessions).toHaveLength(1);
+    expect(pl.sessions[0]).toMatchObject({ bars: 4, lastBarAt: t0 + 30, stoppedAt: null });
+    expect(pl.sessions[0].result.label).toBe("paper");
+    expect(pl.note).toMatch(/no real orders/);
+    expect((await req(`/v1/paper/${ps.id}/stop`, ta, {})).status).toBe(404);
+    const stopped = await (await req(`/v1/paper/${ps.id}/stop`, tb, {})).json();
+    expect(stopped.session.stoppedAt).toBe(t0);
+    expect((await req("/v1/strategies/daily-dca/paper")).status).toBe(401);
     server.close();
     expect((await fetch(`${base}/v1/strategies`)).status).toBe(503);
   });

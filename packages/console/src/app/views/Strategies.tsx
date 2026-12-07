@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { api, type BacktestResult, type Json } from "../api";
-import { errText } from "../ctx";
+import { api, type BacktestResult, type Json, type PaperSessionView } from "../api";
+import { errText, useApp } from "../ctx";
+import { ago } from "../format";
 import { useAsync } from "../hooks";
 import { Card, Empty, Err, Notice, PageHead, Provenance, Skeleton, Stat } from "../ui";
 
@@ -170,11 +171,131 @@ export function Strategies() {
               </Notice>
             </div>
           )}
+          <PaperTrading
+            id={String((sel.strategy as Json).id)}
+            version={Number((sel.strategy as Json).publishedVersion ?? 1)}
+          />
           <Provenance>
             Activation creates unsigned steps only; every trade needs your wallet's approval.
           </Provenance>
         </Card>
       )}
     </>
+  );
+}
+
+/** Paper trading: SEAM-run simulation on live prices pushed by the SEAM worker feed. Never places orders. */
+function PaperTrading({ id, version }: { id: string; version: number }) {
+  const { user, openWallet } = useApp();
+  const list = useAsync(() => api.paperSessions(id), [id, user], !!user);
+  const [busy, setBusy] = useState(false);
+  const [e, setE] = useState<string>();
+  const act = async (f: () => Promise<unknown>) => {
+    setBusy(true);
+    setE(undefined);
+    try {
+      await f();
+      list.reload();
+    } catch (x) {
+      setE(errText(x));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const mine = (list.data?.sessions ?? []).filter((s) => s.mine);
+  const running = mine.find((s) => s.stoppedAt === null);
+  return (
+    <section className="paper" data-testid="paper" aria-labelledby={`paper-${id}`}>
+      <h3 id={`paper-${id}`}>Paper trading</h3>
+      {!user ? (
+        <p className="hint">
+          <button type="button" className="link" onClick={openWallet}>
+            Connect your wallet
+          </button>{" "}
+          to paper-trade this strategy on live prices. No real orders are placed.
+        </p>
+      ) : (
+        <>
+          <p className="hint">
+            {list.data?.note ??
+              "Simulated fills on live prices from the SEAM worker feed; no real orders."}
+          </p>
+          <Err e={list.error ?? e} retry={list.error ? list.reload : undefined} />
+          {list.loading && <Skeleton rows={1} />}
+          {list.data && (
+            <div className="form-actions">
+              {running ? (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => void act(() => api.stopPaper(running.id))}
+                >
+                  Stop paper session
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(() =>
+                      api.startPaper(id, {
+                        version,
+                        initialQuote: 1000,
+                        feeBps: 30,
+                        slippageBps: 50,
+                      }),
+                    )
+                  }
+                >
+                  Start paper trading
+                </button>
+              )}
+              <button type="button" className="btn ghost sm" onClick={list.reload}>
+                Refresh
+              </button>
+            </div>
+          )}
+          {mine.length > 0 && (
+            <ul className="paper-list">
+              {mine.map((s) => (
+                <PaperRow key={s.id} s={s} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function PaperRow({ s }: { s: PaperSessionView }) {
+  const started = s.startedAt * 1000;
+  return (
+    <li data-paper-session={s.stoppedAt === null ? "running" : "stopped"}>
+      <div className="paper-head">
+        <span className={`pill ${s.stoppedAt === null ? "pill-current" : ""}`}>
+          {s.stoppedAt === null ? "running" : "stopped"}
+        </span>
+        <small>
+          v{s.version} · started {ago(started)} · {s.bars} price bar{s.bars === 1 ? "" : "s"}
+          {s.lastBarAt ? ` · last ${ago(s.lastBarAt * 1000)}` : ""}
+        </small>
+      </div>
+      {s.result ? (
+        <p data-testid="paper-result">
+          Paper return {pctOf(s.result.totalReturn)} (hold {pctOf(s.result.benchmarkReturn)}) · max
+          drawdown {pctOf(s.result.maxDrawdown)} · {s.result.fills.length} simulated fill
+          {s.result.fills.length === 1 ? "" : "s"}
+        </p>
+      ) : (
+        <p className="hint">
+          {s.bars === 0
+            ? "Waiting for the first live price bars from the SEAM worker feed. Results appear after three bars; nothing is back-filled."
+            : "Collecting price bars; results appear after three."}
+        </p>
+      )}
+    </li>
   );
 }

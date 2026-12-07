@@ -408,7 +408,11 @@ export function createApi(o: ApiOptions): {
           return send(res, 200, jsonSafe(out), extra);
         }
       }
-      if (path.startsWith("/v1/strategies") || path.startsWith("/v1/activations")) {
+      if (
+        path.startsWith("/v1/strategies") ||
+        path.startsWith("/v1/activations") ||
+        path.startsWith("/v1/paper/")
+      ) {
         const out = await strategyRoute(
           method,
           path,
