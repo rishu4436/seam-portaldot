@@ -149,3 +149,45 @@ export async function signedDryRun(api, tx, pair) {
   }
   return out;
 }
+
+/** Dry-runs then submits a revive.call from the sr25519 wallet; waits for finality; returns events and costs. */
+export async function reviveCallFromWallet(api, pair, { dest, data, value = 0n, label }) {
+  const origin = pair.address;
+  const dry = await api.call.reviveApi.call(origin, dest, value, null, null, data);
+  const j = dry.toJSON();
+  const res = dry.result;
+  if (res.isErr) return { label, dryRun: j, submitted: false, outcome: "dry-run error" };
+  const ok = res.asOk;
+  const fj = ok.flags.toJSON(); const bits = typeof fj === "object" && fj !== null ? Number(fj.bits ?? 0) : Number(fj);
+  if (bits & 1) return { label, dryRun: j, submitted: false, outcome: "dry-run reverted", returnData: ok.data.toHex() };
+  const w = dry.weightRequired;
+  const weight = { refTime: (w.refTime.toBigInt() * 12n) / 10n, proofSize: (w.proofSize.toBigInt() * 12n) / 10n };
+  const charge = dry.storageDeposit.isCharge ? dry.storageDeposit.asCharge.toBigInt() : 0n;
+  const limit = charge + 10n ** 13n;
+  const before = await api.query.system.account(origin);
+  const tx = api.tx.revive.call(dest, value, weight, limit, data);
+  const result = await new Promise((resolve, reject) => {
+    let inBlock;
+    tx.signAndSend(pair, { nonce: -1, era: 64 }, (r) => {
+      if (r.status.isInBlock) inBlock = r.status.asInBlock.toHex();
+      if (r.status.isFinalized) resolve({ r, blockHash: r.status.asFinalized.toHex(), inBlock });
+      if (r.isError || r.status.isInvalid || r.status.isDropped || r.status.isUsurped) reject(new Error(`tx ${r.status.type}`));
+    }).catch(reject);
+  });
+  const { r, blockHash } = result;
+  const header = await api.rpc.chain.getHeader(blockHash);
+  const after = await api.query.system.account.at(blockHash, origin);
+  const events = r.events.map(({ event }) => ({ section: event.section, method: event.method, data: event.data.toJSON() }));
+  const failed = r.events.find(({ event }) => api.events.system.ExtrinsicFailed.is(event));
+  let dispatchError;
+  if (failed) {
+    const de = failed.event.data[0];
+    dispatchError = de.isModule ? (({ section, name }) => `${section}.${name}`)(api.registry.findMetaError(de.asModule)) : de.toString();
+  }
+  return {
+    label, submitted: true, txHash: tx.hash.toHex(), block: { number: header.number.toNumber(), hash: blockHash }, finalized: true,
+    success: !failed, dispatchError, dryRun: { weightRequired: w.toJSON(), storageDeposit: dry.storageDeposit.toJSON(), returnData: ok.data.toHex() },
+    weightLimit: weight, storageDepositLimit: limit, events,
+    nativeDelta: { free: (after.data.free.toBigInt() - before.data.free.toBigInt()).toString(), reserved: (after.data.reserved.toBigInt() - before.data.reserved.toBigInt()).toString() },
+  };
+}
