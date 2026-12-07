@@ -1388,3 +1388,59 @@ tr.best td {
     flex-wrap: wrap;
   }
 }
+
+/* Dark theme: the embedded swap workspace was designed light; remap its surfaces and text to app tokens. */
+[data-theme="dark"]
+  .swap-host
+  :is([class*="defi-"], [class*="native-"]):not(.defi-primary):not(.defi-error) {
+  background-color: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+[data-theme="dark"]
+  .swap-host
+  :is(.defi-card, .defi-amount, .defi-output, .defi-notice, .native-review, .native-facts) {
+  background-color: var(--bg-2);
+}
+[data-theme="dark"] .swap-host :is(p, small, span, label, dt, dd, li):not([class]) {
+  color: inherit;
+}
+[data-theme="dark"] .swap-host :is(.defi-small, .eyebrow, .defi-heading p) {
+  color: var(--muted);
+}
+[data-theme="dark"] .swap-host :is(input, select, textarea) {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+}
+[data-theme="dark"] .swap-host button:not(.defi-primary) {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+}
+[data-theme="dark"] .swap-host .defi-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+[data-theme="dark"] .swap-host .defi-environment {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: transparent;
+}
+[data-theme="dark"] .swap-host .defi-environment.ready {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+[data-theme="dark"] .swap-host .defi-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+[data-theme="dark"] .swap-host :is(.defi-amount strong, .defi-output b) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+[data-theme="dark"] .swap-host .defi-amount input {
+  background: transparent;
+  border: 0;
+}

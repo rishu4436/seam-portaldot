@@ -159,11 +159,15 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
   let j: Json = {};
+  const isJson = /json/i.test(r.headers.get("content-type") ?? "");
   try {
-    j = (await r.json()) as Json;
+    j = isJson ? ((await r.json()) as Json) : {};
   } catch {
-    /* empty or non-JSON body */
+    /* empty or malformed JSON body */
   }
+  // A non-JSON 2xx means we reached something that is not the SEAM API (e.g. a static host); fail closed.
+  if (r.ok && !isJson)
+    throw new ApiError(502, "api-unreachable", "The SEAM API is not reachable from this page.");
   if (!r.ok) {
     if (r.status === 401) session.clear();
     throw new ApiError(

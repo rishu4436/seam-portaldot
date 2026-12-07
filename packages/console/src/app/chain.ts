@@ -1,6 +1,6 @@
 // Live Portaldot V3 reads made directly from the browser (public RPC, CORS-enabled). Read-only; nothing is signed.
 import type { NativePool } from "@seam/chain/browser";
-import { httpTransport, transportFor } from "../lib/chainclient";
+import { RpcError, httpTransport } from "../lib/chainclient";
 import { V3_HTTPS_RPC } from "../lib/v3facts";
 import { withReadTimeout } from "../lib/read-timeout";
 
@@ -11,8 +11,38 @@ export interface PoolSnapshot {
   readAt: number;
 }
 
-let send: ReturnType<typeof transportFor> | undefined;
-const rpc = () => (send ??= transportFor(V3_HTTPS_RPC, { readDeadline: 10_000, readRounds: 1 }));
+let send: Send | undefined;
+// Plain HTTPS JSON-RPC to the public V3 node. Reads only; readNativeSwapContext checks the runtime it decodes against.
+// Pool discovery fans out to many reads; the public node drops bursts, so at most 3 run at once and a transport
+// failure is retried with backoff (reads are idempotent).
+const rpc = () => (send ??= limited(httpTransport(V3_HTTPS_RPC, undefined, 20_000), 3));
+type Send = ReturnType<typeof httpTransport>;
+function limited(inner: Send, max: number): Send {
+  let active = 0;
+  const queue: (() => void)[] = [];
+  const acquire = () =>
+    active < max ? (active++, Promise.resolve()) : new Promise<void>((r) => queue.push(r));
+  const release = () => {
+    const next = queue.shift();
+    if (next) next();
+    else active--;
+  };
+  return async (method, params) => {
+    await acquire();
+    try {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await inner(method, params);
+        } catch (e) {
+          if (e instanceof RpcError || attempt >= 3) throw e;
+          await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
+        }
+      }
+    } finally {
+      release();
+    }
+  };
+}
 let head: ReturnType<typeof httpTransport> | undefined;
 let cached: { at: number; p: Promise<PoolSnapshot> } | undefined;
 
