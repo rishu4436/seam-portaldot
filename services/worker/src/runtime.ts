@@ -62,6 +62,8 @@ export interface RuntimeOptions {
   }[];
   idleMs?: number;
   indexerIntervalMs?: number;
+  /** An indexer tick taking longer than this is abandoned and retried with backoff (default 3 min). */
+  indexerTimeoutMs?: number;
   leaseMs?: number;
   halted?: () => boolean;
   log?: (line: string) => void;
@@ -93,10 +95,14 @@ export class WorkerRuntime {
     ix: { tick(): Promise<{ caughtUp: boolean }> };
     nextAt: number;
     failures: number;
+    /** Generation of the in-flight tick (undefined when idle); stale results are ignored. */
+    running?: number;
+    gen: number;
   }[];
   private readonly now: () => number;
   private readonly idleMs: number;
   private readonly indexerMs: number;
+  private readonly indexerTimeoutMs: number;
   private stopping = false;
   private wakeUp: (() => void) | undefined;
   private loopDone: Promise<void> | undefined;
@@ -106,6 +112,7 @@ export class WorkerRuntime {
     this.now = o.now ?? Date.now;
     this.idleMs = o.idleMs ?? 20 * 60_000;
     this.indexerMs = o.indexerIntervalMs ?? 20 * 60_000;
+    this.indexerTimeoutMs = o.indexerTimeoutMs ?? 3 * 60_000;
     const id = o.workerId ?? `worker-${randomUUID().slice(0, 8)}`;
     this.queue = new PgJobQueue(o.db);
     this.claims = new ExecutionClaims(o.db, this.now);
@@ -145,12 +152,14 @@ export class WorkerRuntime {
         ix: new KvmLogIndexer({ ...cfg, store: this.events, provisional: true }),
         nextAt: 0,
         failures: 0,
+        gen: 0,
       })),
       ...(o.customIndexers ?? []).map((c) => ({
         stream: c.stream,
         ix: c.create(this.events),
         nextAt: 0,
         failures: 0,
+        gen: 0,
       })),
     ];
     for (const i of this.indexers) this.status.indexers[i.stream] = {};
@@ -175,35 +184,68 @@ export class WorkerRuntime {
     this.worker.stop();
     this.wake();
     await this.loopDone;
+    await this.indexersIdle();
   }
 
-  private async runIndexers(): Promise<void> {
+  /**
+   * Start due indexer ticks in the background. Indexers never block the job loop: a slow or
+   * hung node connection only delays its own stream. A tick that exceeds `indexerTimeoutMs`
+   * is abandoned (its late result is ignored) and retried with backoff.
+   */
+  private runIndexers(): void {
     for (const i of this.indexers) {
       const s = this.status.indexers[i.stream]!;
-      if (s.halted || this.now() < i.nextAt) continue;
-      try {
-        const r = await i.ix.tick();
-        s.lastResult = r;
-        delete s.lastError;
-        i.failures = 0;
-        // gap backfill: while behind finality, run again on the next loop (jobs still get turns)
-        i.nextAt = r.caughtUp ? this.now() + this.indexerMs : this.now();
-      } catch (e) {
-        s.lastError = (e as Error).message;
-        if (e instanceof RecoveryRequiredError) s.halted = true;
-        i.failures += 1;
-        // retry with capped exponential backoff
-        i.nextAt = this.now() + Math.min(this.indexerMs, 5_000 * 2 ** Math.min(i.failures, 10));
-      }
-      s.lastRunAt = this.now();
+      if (s.halted || i.running !== undefined || this.now() < i.nextAt) continue;
+      const gen = ++i.gen;
+      i.running = gen;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, rej) => {
+        timer = setTimeout(
+          () => rej(new Error(`indexer tick timed out after ${this.indexerTimeoutMs} ms`)),
+          this.indexerTimeoutMs,
+        );
+      });
+      void Promise.race([i.ix.tick(), timeout])
+        .then(
+          (r) => {
+            if (i.running !== gen) return;
+            s.lastResult = r;
+            delete s.lastError;
+            i.failures = 0;
+            // gap backfill: while behind finality, run again right away (jobs keep running)
+            i.nextAt = r.caughtUp ? this.now() + this.indexerMs : this.now();
+          },
+          (e: unknown) => {
+            if (i.running !== gen) return;
+            s.lastError = (e as Error).message;
+            if (e instanceof RecoveryRequiredError) s.halted = true;
+            i.failures += 1;
+            // retry with capped exponential backoff
+            i.nextAt = this.now() + Math.min(this.indexerMs, 5_000 * 2 ** Math.min(i.failures, 10));
+          },
+        )
+        .finally(() => {
+          clearTimeout(timer);
+          if (i.running !== gen) return;
+          i.running = undefined;
+          s.lastRunAt = this.now();
+          this.wake();
+        });
     }
+  }
+
+  /** Resolves when no indexer tick is in flight (tests and shutdown). */
+  async indexersIdle(timeoutMs = 30_000): Promise<void> {
+    const end = Date.now() + timeoutMs;
+    while (this.indexers.some((i) => i.running !== undefined) && Date.now() < end)
+      await new Promise((r) => setTimeout(r, 25));
   }
 
   private async loop(): Promise<void> {
     while (!this.stopping) {
       let sleep = this.idleMs;
       try {
-        await this.runIndexers();
+        this.runIndexers();
         const n = await this.worker.tick(25);
         this.status.jobsProcessed += n;
         this.status.loops += 1;
@@ -217,7 +259,10 @@ export class WorkerRuntime {
         const due = await this.queue.nextDueAt(
           Object.keys(this.o.handlers ?? {}).concat(SELFTEST_JOB),
         );
-        const nextIx = Math.min(...this.indexers.map((i) => i.nextAt), Infinity);
+        const nextIx = Math.min(
+          ...this.indexers.filter((i) => i.running === undefined).map((i) => i.nextAt),
+          Infinity,
+        );
         const wakeAt = Math.min(due ?? Infinity, nextIx, this.now() + this.idleMs);
         sleep = n >= 25 ? 0 : Math.max(250, wakeAt - this.now());
       } catch (e) {

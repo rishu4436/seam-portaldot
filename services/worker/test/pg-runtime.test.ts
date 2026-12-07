@@ -63,6 +63,41 @@ d("worker runtime on a real Postgres", () => {
     expect(b.status.jobsProcessed).toBeGreaterThan(0);
   }, 30_000);
 
+  it("a hung indexer never blocks the job loop and is abandoned after its timeout", async () => {
+    let ticks = 0;
+    const rt = new WorkerRuntime({
+      db,
+      workerId: "hung-ix",
+      idleMs: 100,
+      indexerIntervalMs: 60_000,
+      indexerTimeoutMs: 300,
+      customIndexers: [
+        {
+          stream: "hangs-forever",
+          create: () => ({
+            tick: () => {
+              ticks += 1;
+              return new Promise<{ caughtUp: boolean }>(() => {});
+            },
+          }),
+        },
+      ],
+    });
+    for (let i = 0; i < 5; i += 1)
+      await rt.queue.enqueue(SELFTEST_JOB, `hung-${i}`, { workMs: 10 }, 0, Date.now());
+    await rt.start();
+    try {
+      await until(async () => rt.status.jobsProcessed === 5, 10_000);
+      await until(
+        async () => /timed out/.test(rt.status.indexers["hangs-forever"]?.lastError ?? ""),
+        5_000,
+      );
+    } finally {
+      await rt.stop();
+    }
+    expect(ticks).toBeGreaterThanOrEqual(1);
+  }, 20_000);
+
   it("SIGKILL mid-job: lease expires, a new process recovers the job, the effect is not executed twice", async () => {
     const rt = new WorkerRuntime({ db, workerId: "seed" });
     await rt.queue.enqueue(SELFTEST_JOB, "crash-1", { workMs: 30_000 }, 0, Date.now());

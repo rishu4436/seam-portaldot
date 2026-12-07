@@ -209,10 +209,13 @@ if (phase === "all" || phase === "write") {
         maxFeeBps: 100,
         cooldownSeconds: 3600,
       },
+      // Validation requires a schedule for accumulation; one year is longer than
+      // the 7-day expiry, so this intent can never come due.
+      schedule: { everySeconds: 31_536_000 },
       authorization: "explicit-approval",
       createdAt: now - 10,
       expiresAt: now + 7 * 86400,
-      expectedOutcome: "hosted persistence test (no schedule, never executes)",
+      expectedOutcome: "hosted persistence test (never comes due, never executes)",
     };
     const i = await api("/v1/intents", {
       method: "POST",

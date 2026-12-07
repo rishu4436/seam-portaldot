@@ -6,13 +6,32 @@ import {
   type ReviveEventRecord,
 } from "./substrate-indexer.js";
 
+/** Reject when `p` does not settle within `ms` (a dropped WebSocket can leave requests pending forever). */
+export function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    p,
+    new Promise<never>((_, rej) => {
+      t = setTimeout(() => rej(new Error(`${what} timed out after ${ms} ms`)), ms);
+    }),
+  ]).finally(() => clearTimeout(t));
+}
+
 export async function polkadotSource(
   url: string,
+  callTimeoutMs = 30_000,
 ): Promise<SubstrateSource & { close: () => Promise<void> }> {
   const provider = url.startsWith("ws") ? new WsProvider(url, 5_000) : new HttpProvider(url);
-  const api = await ApiPromise.create({ provider, noInitWarn: true, throwOnConnect: false });
+  const api = await withTimeout(
+    ApiPromise.create({ provider, noInitWarn: true, throwOnConnect: false }),
+    callTimeoutMs * 2,
+    "substrate connect",
+  ).catch(async (e: unknown) => {
+    await provider.disconnect().catch(() => {});
+    throw e;
+  });
   const toHex = (v: unknown) => String((v as { toHex?: () => string }).toHex?.() ?? v);
-  return {
+  const raw: SubstrateSource = {
     genesisHash: async () => api.genesisHash.toHex(),
     finalizedHead: async () => {
       const h = await api.rpc.chain.getFinalizedHead();
@@ -49,6 +68,13 @@ export async function polkadotSource(
       });
       return out;
     },
+  };
+  const ms = callTimeoutMs;
+  return {
+    genesisHash: () => withTimeout(raw.genesisHash(), ms, "genesisHash"),
+    finalizedHead: () => withTimeout(raw.finalizedHead(), ms, "finalizedHead"),
+    blockHash: (n) => withTimeout(raw.blockHash(n), ms, `blockHash(${n})`),
+    reviveEvents: (h) => withTimeout(raw.reviveEvents(h), ms, `events(${h.slice(0, 10)})`),
     close: () => api.disconnect(),
   };
 }
