@@ -1029,4 +1029,163 @@ if (PHASE === "cancel") {
   });
   process.exit(delta === 0n ? 0 : 1);
 }
+
+// ---------------------------------------------------------------- R: genuine refinancing (resumable)
+// Old loan L4: sr25519 borrower request, taken by the EVM lender. New loan L5: an OFFER from the EVM lender with a
+// later maturity. SEAM's compareCreditRefinancing (live reads) must pick L5; the borrower then accepts L5 and repays
+// L4 in full with its principal. Not atomic (separate transactions) - the comparison says so. Finally L5 is repaid
+// too and the lender's unused native funding is swept back to the wallet over the Ethereum JSON-RPC.
+// Spend cap for this phase: --refi-cap N tPOT, measured as the drop in (wallet + EVM key) native totals.
+if (PHASE === "refi-plan" || PHASE === "refinance") {
+  const { compareCreditRefinancing } = await import("../dist/index.js");
+  const R = (state.refi ??= { steps: {}, createdAt: new Date().toISOString() });
+  const REFI_CAP = BigInt(Math.round(Number(flag("--refi-cap") ?? 45) * 1e6)) * (UNIT / 1_000_000n);
+  const both = async () => {
+    const me = await native(ADDRESS);
+    const ln = await native(fallbackAccount(L));
+    return me.free + me.reserved + ln.free + ln.reserved;
+  };
+  const OLD = { principalToken: P, collateralToken: C, principal: 1000n, interest: 25n, collateral: 1500n, duration: 3600n, gracePeriod: 600n };
+  const NEW = { principalToken: P, collateralToken: C, principal: 1100n, interest: 30n, collateral: 1600n, duration: 7200n, gracePeriod: 600n };
+  // Measured per-step costs (2026-12-07 lifecycles A-C, evidence/testnet-v3/seam2/credit-*-lifecycle-*.json)
+  const MEASURED = { approveSr25519: 2180300000000n, open: 1925180500000000n, openFirstAssetAccount: 2309320500000000n, evmApprove: 1830400000000n, evmTake: 1500600000000n, completionRefund: 1150599500000000n };
+  if (PHASE === "refi-plan") {
+    // live dry runs of what can be simulated now, plus the measured costs of the state-dependent steps
+    const gp = await evm.getGasPrice();
+    const dryApprove = await retry(() => seamRevive({ label: "dry: borrower approve collateral", contract: C, data: creditCalldata.approve(credit, OLD.collateral), storageDepositLimit: 5n * UNIT }));
+    const lApproveGas = await evm.estimateGas({ account: L, to: P, data: creditCalldata.approve(credit, NEW.principal) });
+    const worstOpen = MEASURED.openFirstAssetAccount;
+    const borrowerOutlay = 4n * MEASURED.approveSr25519 + 2n * MEASURED.approveSr25519 + worstOpen + 3n * MEASURED.approveSr25519; // approvals + open + accept/repay calls
+    const lenderOutlay = 3n * MEASURED.evmApprove + MEASURED.evmTake + worstOpen;
+    const refunds = 2n * MEASURED.completionRefund;
+    const plan = {
+      oldLoan: OLD, newLoan: NEW,
+      dryRun: { borrowerApprovePolicy: dryApprove, lenderApproveGas: lApproveGas, gasPrice: gp, lenderApproveCeilingPlanck: (lApproveGas * gp) / 10n ** 4n },
+      measuredCosts: MEASURED,
+      peakOutlayPlanck: { borrower: borrowerOutlay, lender: lenderOutlay },
+      expectedNetSpendPlanck: borrowerOutlay + lenderOutlay - refunds,
+      lenderFundingNote: "the lender's offer needs its storage deposit up front; it is funded from the wallet after a live eth_estimateGas of openOffer (ceiling x 1.1), and the remainder is swept back at the end",
+      balances: await snapshot(),
+    };
+    console.log(JSON.stringify(plan, (k, v) => (typeof v === "bigint" ? `${v} (${fmt(v)} tPOT)` : v), 1));
+    process.exit(0);
+  }
+  if (!SUBMIT) throw new Error("--submit required");
+  if (!R.baseline) {
+    R.baseline = { both: (await both()).toString(), at: new Date().toISOString(), snapshot: await snapshot() };
+    saveState();
+  }
+  const capCheck = async (need, what) => {
+    const spent = BigInt(R.baseline.both) - (await both());
+    log(`refi budget: spent ${fmt(spent)} of ${fmt(REFI_CAP)}; ${what} needs up to ${fmt(need)}`);
+    if (spent + need > REFI_CAP) throw new Error(`STOP: ${what} would pass the refinance cap ${fmt(REFI_CAP)} tPOT`);
+  };
+  const done = (k) => R.steps[k]?.success === true;
+  const record = (k, rec) => {
+    R.steps[k] = { ...rec, before: undefined };
+    saveState();
+  };
+  const step = async (k, need, fn) => {
+    if (done(k)) return log(`${k}: already done (${R.steps[k].txHash})`);
+    await capCheck(need, k);
+    record(k, await fn());
+  };
+  const probes = (R.probes ??= {});
+  const nowS = await nowSec();
+  // L4: request + take
+  await step("b_approve_c4", UNIT, () => seamRevive({ label: "refi: borrower approve collateral for L4", contract: C, data: creditCalldata.approve(credit, OLD.collateral), storageDepositLimit: 5n * UNIT }));
+  if (!done("b_open_l4")) {
+    await step("b_open_l4", 25n * UNIT, () => seamRevive({ label: "refi: borrower open request L4", contract: credit, data: creditCalldata.openRequest({ ...OLD, openUntil: nowS + 3600n }, nowS), storageDepositLimit: 30n * UNIT }));
+    R.l4 = (await reader().loanCount()).toString();
+    saveState();
+  }
+  const l4 = BigInt(R.l4);
+  await step("l_approve_p4", UNIT, () => evmSend({ label: "refi: lender approve principal for L4", to: P, data: creditCalldata.approve(credit, OLD.principal) }));
+  await step("l_take_l4", UNIT, () => evmSend({ label: "refi: lender take L4", to: credit, data: creditCalldata.take(l4) }));
+  // L5: lender offer with a later maturity
+  await step("l_approve_p5", UNIT, () => evmSend({ label: "refi: lender approve principal for offer L5", to: P, data: creditCalldata.approve(credit, NEW.principal) }));
+  if (!done("l_open_l5")) {
+    const t = await nowSec();
+    const data = creditCalldata.openOffer({ ...NEW, openUntil: t + 3600n }, t);
+    const gas = await evm.estimateGas({ account: L, to: credit, data });
+    const ceiling = (gas * (await evm.getGasPrice())) / 10n ** 4n; // wei -> planck
+    const have = (await native(fallbackAccount(L))).free;
+    const want = (ceiling * 110n) / 100n + 2n * UNIT;
+    R.offerEstimate = { gas: gas.toString(), ceilingPlanck: ceiling.toString(), lenderFree: have.toString() };
+    saveState();
+    log(`L5 open offer: estimate ceiling ${fmt(ceiling)} tPOT; lender has ${fmt(have)}`);
+    if (have < want && !done("fund_lender")) {
+      const amount = want - have;
+      await capCheck(UNIT, "fund lender (transfer stays within SEAM's two test accounts)");
+      const r = await sendThroughSeamSigning({ endpoint: RPC, facts, signPayload: payloadSigner(signer, facts), address: ADDRESS, callHex: encodeCall(facts, "Balances", "transfer_keep_alive", [{ Id: fallbackAccount(L) }, amount.toString()]) });
+      record("fund_lender", { label: `fund EVM lender ${fmt(amount)} tPOT`, txHash: r.txHash ?? r.txHashLocal, block: r.block, success: r.success, amount: amount.toString(), events: r.events });
+      if (!r.success) throw new Error(`fund lender failed ${JSON.stringify(r.refused ?? r.dispatchError ?? r.error)}`);
+    }
+    await step("l_open_l5", ceiling + UNIT, () => evmSend({ label: "refi: lender open offer L5 (later maturity)", to: credit, data }));
+    R.l5 = (await reader().loanCount()).toString();
+    saveState();
+  }
+  const l5 = BigInt(R.l5);
+  // SEAM's refinance comparison on live state
+  if (!R.comparison) {
+    const t = await nowSec();
+    const rd = reader();
+    const loan = await rd.loan(l4, t);
+    const offers = await rd.openLoans(t);
+    const cmp = compareCreditRefinancing({ loan, borrower: B, offers, creditContract: credit, nowSec: t, balances: { principal: await assetBal(PRINCIPAL_ASSET, ADDRESS), collateral: { [C.toLowerCase()]: await assetBal(COLLATERAL_ASSET, ADDRESS) } } });
+    probes.repayL4BeforeApproval = await probe(B, credit, creditCalldata.repay(l4, loan.outstanding));
+    probes.lenderSelfAcceptL5 = await probe(L, credit, creditCalldata.take(l5));
+    R.comparison = JSON.parse(JSON.stringify(cmp, (k, v) => (typeof v === "bigint" ? v.toString() : v)));
+    saveState();
+    log(`comparison: best ${cmp.best} feasible ${cmp.options.filter((o) => o.feasible).map((o) => o.offerId)}`);
+    if (String(cmp.best) !== String(l5)) throw new Error(`comparison did not pick L5: ${JSON.stringify(R.comparison).slice(0, 600)}`);
+  }
+  const best = R.comparison.options.find((o) => String(o.offerId) === String(l5));
+  // Execute exactly the steps SEAM produced (approve collateral, accept, approve repayment, repay)
+  const outstanding = BigInt(R.comparison.outstanding);
+  await step("b_approve_c5", UNIT, () => seamRevive({ label: "refi: borrower approve collateral for L5", contract: C, data: best.steps[0].data, storageDepositLimit: 5n * UNIT }));
+  await step("b_accept_l5", 5n * UNIT, () => seamRevive({ label: "refi: borrower accept offer L5", contract: credit, data: best.steps[1].data, storageDepositLimit: 30n * UNIT }));
+  await step("b_approve_p4", UNIT, () => seamRevive({ label: "refi: borrower approve repayment of L4", contract: P, data: best.steps[2].data, storageDepositLimit: 5n * UNIT }));
+  await step("b_repay_l4", UNIT, () => seamRevive({ label: "refi: borrower repay L4 in full with L5 principal", contract: credit, data: best.steps[3].data, storageDepositLimit: 5n * UNIT }));
+  if (!R.verified) {
+    const t = await nowSec();
+    const v4 = await reader().loan(l4, t);
+    const v5 = await reader().loan(l5, t);
+    probes.repayL4AgainAfterRepaid = await probe(B, credit, creditCalldata.repay(l4, 1n));
+    probes.takeL5AgainAfterAccepted = await probe(L, credit, creditCalldata.take(l5));
+    R.verified = JSON.parse(JSON.stringify({ l4: v4, l5: v5, oldMaturity: R.comparison.oldMaturity, newMaturity: v5.maturity, extensionSeconds: v5.maturity - BigInt(R.comparison.oldMaturity), snapshot: await snapshot() }, (k, v) => (typeof v === "bigint" ? v.toString() : v)));
+    saveState();
+    log(`after refinance: L4 ${v4.state}, L5 ${v5.state}, maturity extended by ${R.verified.extensionSeconds}s`);
+    if (v4.state !== "repaid" || v5.state !== "active") throw new Error("refinance postconditions failed");
+  }
+  // close L5 so no test collateral stays locked
+  const v5now = await reader().loan(l5, await nowSec());
+  await step("b_approve_p5", UNIT, () => seamRevive({ label: "refi: borrower approve repayment of L5", contract: P, data: creditCalldata.approve(credit, v5now.outstanding > 0n ? v5now.outstanding : BigInt(R.steps.b_approve_p5?.amount ?? 1130)), storageDepositLimit: 5n * UNIT }));
+  await step("b_repay_l5", UNIT, () => seamRevive({ label: "refi: borrower repay L5 in full", contract: credit, data: creditCalldata.repay(l5, v5now.outstanding > 0n ? v5now.outstanding : 1130n), storageDepositLimit: 5n * UNIT }));
+  // sweep the lender's surplus native balance back to the (mapped) wallet H160 over the Ethereum JSON-RPC
+  if (!done("sweep")) {
+    const keep = 6n * UNIT;
+    const ln = await native(fallbackAccount(L));
+    if (ln.free > keep + UNIT) {
+      const amountPlanck = ln.free - keep;
+      const valueWei = amountPlanck * 10n ** 4n; // exact: whole planck only
+      const before = await native(ADDRESS);
+      const gasPrice = await evm.getGasPrice();
+      const gas = await evm.estimateGas({ account: lender.address, to: B, value: valueWei });
+      const hash = await lenderWallet.sendTransaction({ to: B, value: valueWei, gas, gasPrice, type: "legacy" });
+      const receipt = await evm.waitForTransactionReceipt({ hash, timeout: 180_000, pollingInterval: 3000 });
+      for (let i = 0; i < 60 && (await finalizedNumber()) < Number(receipt.blockNumber); i++) await sleep(3000);
+      const after = await native(ADDRESS);
+      record("sweep", { label: `sweep ${fmt(amountPlanck)} tPOT from EVM key to wallet H160`, txHash: hash, block: { number: Number(receipt.blockNumber), hash: receipt.blockHash }, success: receipt.status === "success", valueWei: valueWei.toString(), walletFreeDelta: (after.free - before.free).toString(), exact: after.free - before.free === amountPlanck, gasUsed: receipt.gasUsed.toString(), effectiveGasPrice: receipt.effectiveGasPrice.toString() });
+    } else record("sweep", { success: true, skipped: "lender has no surplus" });
+  }
+  const end = await snapshot();
+  const spent = BigInt(R.baseline.both) - (await both());
+  const start = R.baseline.snapshot;
+  const d = (k) => BigInt(end.assets[k]) - BigInt(start.assets[k]);
+  const assetDeltas = Object.fromEntries(Object.keys(end.assets).map((k) => [k, d(k).toString()]));
+  writeRun("refinance", { loans: { old: R.l4, new: R.l5 }, terms: { old: OLD, new: NEW }, comparison: R.comparison, steps: R.steps, probes, verified: R.verified, offerEstimate: R.offerEstimate, start, end, assetDeltas, netSpendPlanck: spent, atomic: false });
+  log(`refinance complete; net spend (wallet + EVM key) ${fmt(spent)} tPOT`);
+  process.exit(0);
+}
 throw new Error(`unknown --phase ${PHASE}`);

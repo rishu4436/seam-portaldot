@@ -220,3 +220,7 @@ export {
 export * from "./native-swap.js";
 export * from "./kvm/denomination.js";
 export * from "./kvm/account-mapping.js";
+export * from "./kvm/json-rpc.js";
+export * from "./kvm/settlement.js";
+export * from "./kvm/kvm-adapter.js";
+export * from "./kvm/log-indexer.js";
