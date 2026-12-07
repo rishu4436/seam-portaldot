@@ -1,0 +1,22 @@
+{
+  "name": "@seam/db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SEAM PostgreSQL persistence: migrations, users, sessions, nonces, intents, spend ledger, agent memory, documents, execution claims and chain event cursors",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run --maxWorkers 1",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@seam/intents": "file:../../packages/intents",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  },
+  "license": "Apache-2.0"
+}
