@@ -161,7 +161,9 @@ export function judgeKasmReceipt(events: RuntimeEventLike[], dispatchError?: str
         r.depositEvents.push({ method: e.method, data: e.data });
     } else if (
       e.section === "balances" &&
-      /Reserved|Unreserved|ReserveRepatriated|Held|Released|TransferOnHold|TransferAndHold|Endowed/.test(e.method)
+      /Reserved|Unreserved|ReserveRepatriated|Held|Released|TransferOnHold|TransferAndHold|Endowed/.test(
+        e.method,
+      )
     ) {
       r.depositEvents.push({ method: `balances.${e.method}`, data: e.data });
     }
