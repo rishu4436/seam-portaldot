@@ -52,9 +52,19 @@ const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } })
 const page = await ctx.newPage();
 const problems = [];
 page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
+// The public V3 node (behind Cloudflare) sometimes answers heavy reads with an error page that has no CORS header;
+// the browser logs that as a CORS error. The app retries those reads and reports incomplete data, so they are
+// counted and printed as node-side refusals rather than app failures.
+let nodeRefusals = 0;
+const nodeStatuses = new Map();
 page.on("console", (m) => {
-  if (m.type() === "error" && !/Failed to load resource/.test(m.text()))
-    problems.push(`console: ${m.text()}`);
+  if (m.type() !== "error" || /Failed to load resource/.test(m.text())) return;
+  if (/portaldot\.dev.*blocked by CORS policy/.test(m.text())) nodeRefusals++;
+  else problems.push(`console: ${m.text()}`);
+});
+page.on("response", (r) => {
+  if (/portaldot\.dev/.test(r.url()) && r.status() !== 200 && r.request().method() === "POST")
+    nodeStatuses.set(r.status(), (nodeStatuses.get(r.status()) ?? 0) + 1);
 });
 const apiResponses = [];
 page.on("response", (r) => {
@@ -108,6 +118,7 @@ for (const tab of [
   "portfolio",
   "liquidity",
   "credit",
+  "shield",
   "strategies",
   "agent",
   "settings",
@@ -130,6 +141,37 @@ if (EXPECT_API)
     await go("credit");
     await page.getByText(/Contract 0x635c63e5/).waitFor({ timeout: 60_000 });
   });
+// Shield's pre-sign check against the real chain: a public testnet address and two native swap calls (1 tPOT for
+// asset 8801000), one with a minimum received and one accepting any output. Nothing is signed.
+const SHIELD_SIGNER = "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1";
+const SWAP_CALL =
+  "0x4103080001e84a860000407a10f35a000000000000000000000100000000000000000000000000000080270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a804846701";
+const SWAP_ANY_OUTPUT =
+  "0x4103080001e84a860000407a10f35a000000000000000000000000000000000000000000000000000080270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a804846701";
+await step("shield: decodes real call data with the live runtime and checks it", async () => {
+  await go("shield");
+  const check = page.getByTestId("shield-check");
+  await check.getByLabel("Signer").fill(SHIELD_SIGNER);
+  await check.getByLabel("Call data").fill(SWAP_ANY_OUTPUT);
+  await check.getByRole("button", { name: "Check call" }).click();
+  const review = page.getByTestId("shield-review");
+  await review.waitFor({ timeout: 90_000 });
+  assert.equal(await review.getAttribute("data-decision"), "block");
+  assert.match(await review.innerText(), /accepts any output/);
+  assert.match(await review.innerText(), /AssetConversion\.swap_exact_tokens_for_tokens/);
+  await check.getByLabel("Call data").fill(SWAP_CALL);
+  await check.getByRole("button", { name: "Check call" }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-testid="shield-review"]')?.getAttribute("data-decision") !==
+      "block",
+    null,
+    { timeout: 90_000 },
+  );
+  assert.match(await review.innerText(), /Swap native for asset:8801000/);
+  console.log(`    decision: ${await review.getAttribute("data-decision")}`);
+  await page.screenshot({ path: join(shots, "live-shield.png"), fullPage: true });
+});
 await step("mobile 390px: overview and markets without horizontal overflow", async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const tab of ["overview", "markets", "credit"]) {
@@ -149,6 +191,6 @@ await step("no page errors or unexpected console errors", async () => {
 await browser.close();
 const ok = results.filter((r) => r.ok).length;
 console.log(
-  `\n${ok}/${results.length} live checks passed. API responses: ${[...new Set(apiResponses)].slice(0, 12).join(", ")}\nScreenshots: ${shots}`,
+  `\n${ok}/${results.length} live checks passed. Node refusals (CORS-less error responses, retried by the app): ${nodeRefusals}${nodeStatuses.size ? ` statuses ${JSON.stringify([...nodeStatuses])}` : ""}. API responses: ${[...new Set(apiResponses)].slice(0, 12).join(", ")}\nScreenshots: ${shots}`,
 );
 process.exit(ok === results.length ? 0 : 1);

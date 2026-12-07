@@ -134,3 +134,18 @@ describe("module registry", () => {
     expect(moduleById("nope")).toBeUndefined();
   });
 });
+
+describe("Shield account mapping", () => {
+  it("maps a KVM H160 to its native fallback account and back", async () => {
+    const { mappedAccountOf, h160OfMapped } = await import("../chain");
+    const h = "0x1B7158bf70b019f065007bc0f5a6f1a22ed321c4";
+    const acc = mappedAccountOf(h);
+    expect(acc).toBe("0x1b7158bf70b019f065007bc0f5a6f1a22ed321c4" + "ee".repeat(12));
+    expect(h160OfMapped(acc)).toBe(h.toLowerCase());
+    expect(h160OfMapped("0x" + "11".repeat(32))).toBeNull();
+    expect(() => mappedAccountOf("0x1234")).toThrow();
+  });
+  it("Shield is a registered, non-blocked module", () => {
+    expect(moduleById("shield")?.status).toBe("read-only");
+  });
+});

@@ -649,6 +649,24 @@ try {
       await shot("06-liquidity");
     },
   );
+  await step(
+    "shield: allowance scan fails closed when the chain cannot be read; the call check needs input",
+    async () => {
+      await nav("Shield").click();
+      await page.getByTestId("shield-approvals").getByRole("alert").waitFor({ timeout: 60_000 });
+      assert.equal(await page.locator("[data-approval]").count(), 0);
+      assert.doesNotMatch(await text('[data-testid="shield-approvals"]'), /No allowances found/);
+      const check = page.getByTestId("shield-check");
+      const btn = check.getByRole("button", { name: "Check call" });
+      assert.ok(await btn.isDisabled());
+      await check.getByLabel("Call data").fill("0x1234");
+      assert.ok(await btn.isEnabled());
+      await btn.click();
+      await check.getByRole("alert").waitFor({ timeout: 60_000 });
+      assert.equal(await page.getByTestId("shield-review").count(), 0);
+      await shot("06b-shield");
+    },
+  );
   await step("blocked modules render fail-closed pages with no actions", async () => {
     for (const [label, re] of [
       ["Earn", /verifiable APY/],
@@ -702,6 +720,7 @@ try {
         markets: "Markets",
         liquidity: "Liquidity",
         credit: "Credit",
+        shield: "Shield",
         strategies: "Strategies",
         agent: "Agent",
         settings: "Settings",
@@ -743,6 +762,7 @@ try {
         "swap",
         "liquidity",
         "credit",
+        "shield",
         "strategies",
         "agent",
         "settings",

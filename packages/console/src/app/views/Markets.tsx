@@ -90,9 +90,19 @@ export function Markets() {
             </table>
           </div>
         )}
+        {pools.data && pools.data.failed.length > 0 && (
+          <Notice tone="warn">
+            Incomplete: {pools.data.failed.length} pool
+            {pools.data.failed.length === 1 ? "" : "s"} (asset {pools.data.failed.join(", ")}) could
+            not be read from the node. Refresh to try again.
+          </Notice>
+        )}
         {pools.data && (
           <Provenance>
-            Portaldot V3 block #{pools.data.block} · read {ago(pools.data.readAt)} · thin testnet
+            {pools.data.pools.length} tradable pools
+            {pools.data.unusable.length > 0 &&
+              ` (${pools.data.unusable.length} more frozen or empty, not shown)`}{" "}
+            · Portaldot V3 block #{pools.data.block} · read {ago(pools.data.readAt)} · thin testnet
             liquidity: large trades move prices a lot.
           </Provenance>
         )}

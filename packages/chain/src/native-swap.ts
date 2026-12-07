@@ -190,6 +190,7 @@ async function conversion(
   requireThat(u8aToHex(codec.toU8a()) === raw.toLowerCase(), "Invalid DEX quote encoding.");
   return codec as unknown as { isSome: boolean; unwrap(): Num & [Num, Num] };
 }
+const UNUSABLE_POOL = "This asset has no usable native pool or is frozen.";
 export async function readNativePool(
   send: RpcSend,
   ctx: NativeSwapContext,
@@ -211,7 +212,7 @@ export async function readNativePool(
       info.status?.toString() === "Live" &&
       meta.isFrozen?.toString() === "false" &&
       reserves.isSome,
-    "This asset has no usable native pool or is frozen.",
+    UNUSABLE_POOL,
   );
   const [nativeReserve, assetReserve] = reserves.unwrap(),
     decimals = Number(meta.decimals!.toBigInt());
@@ -240,10 +241,48 @@ export async function readNativePool(
     feePpm,
   };
 }
+const poolOrder = (a: NativePool, b: NativePool) =>
+  a.assetId === 8801000 ? -1 : b.assetId === 8801000 ? 1 : a.assetId - b.assetId;
 export async function discoverNativePools(
   send: RpcSend,
   ctx: NativeSwapContext,
 ): Promise<NativePool[]> {
+  return (await discoverNativePoolsReport(send, ctx)).pools;
+}
+/**
+ * Like discoverNativePools, but says what it could not show: pools that exist but are unusable (frozen, empty,
+ * unsupported) and pools whose reads failed (transport errors). Failed reads are retried once.
+ */
+export async function discoverNativePoolsReport(
+  send: RpcSend,
+  ctx: NativeSwapContext,
+): Promise<{
+  pools: NativePool[];
+  unusable: number[];
+  failed: { assetId: number; error: string }[];
+}> {
+  const ids = await nativePoolIds(send, ctx);
+  const pools: NativePool[] = [],
+    unusable: number[] = [];
+  let pending = ids,
+    failed: { assetId: number; error: string }[] = [];
+  for (let attempt = 0; attempt < 2 && pending.length; attempt++) {
+    const r = await Promise.allSettled(pending.map((id) => readNativePool(send, ctx, id)));
+    failed = [];
+    r.forEach((x, i) => {
+      const id = pending[i]!;
+      if (x.status === "fulfilled") pools.push(x.value);
+      else {
+        const msg = x.reason instanceof Error ? x.reason.message : String(x.reason);
+        if (/no usable native pool|unsupported/.test(msg)) unusable.push(id);
+        else failed.push({ assetId: id, error: msg });
+      }
+    });
+    pending = failed.map((f) => f.assetId);
+  }
+  return { pools: pools.sort(poolOrder), unusable: unusable.sort((a, b) => a - b), failed };
+}
+async function nativePoolIds(send: RpcSend, ctx: NativeSwapContext): Promise<number[]> {
   const rt = runtime(ctx.facts),
     entry = (
       rt.decorated().query as unknown as {
@@ -272,14 +311,7 @@ export async function discoverNativePools(
     if (items.length === 2 && "native" in items[0] && Number.isInteger(items[1].withId))
       ids.push(items[1].withId!);
   }
-  const pools = await Promise.allSettled(
-    [...new Set(ids)].map((id) => readNativePool(send, ctx, id)),
-  );
-  return pools
-    .flatMap((p) => (p.status === "fulfilled" ? [p.value] : []))
-    .sort((a, b) =>
-      a.assetId === 8801000 ? -1 : b.assetId === 8801000 ? 1 : a.assetId - b.assetId,
-    );
+  return [...new Set(ids)];
 }
 export function nativeSwapCall(
   facts: RuntimeFacts,

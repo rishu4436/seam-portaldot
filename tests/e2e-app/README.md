@@ -9,7 +9,7 @@ SEAM API server (`services/api` `createApi`) with fixture data sources. The app 
 - **Hermetic chain:** requests to `*.portaldot.dev` are answered by the test: `chain_getHeader` gets a fixture header
   (network pill), every other method a JSON-RPC error, so chain-backed views (Markets, Liquidity pools) must show their
   fail-closed error state with no numbers.
-- **Covered (18 steps):**
+- **Covered (19 steps):**
   - signed-out state; wallet dialog sign-in;
   - overview: net worth, allocation, lower-bound alert, module statuses, network pill;
   - portfolio as a lower bound when a holding is unpriced; stress-test precondition;
@@ -21,6 +21,8 @@ SEAM API server (`services/api` `createApi`) with fixture data sources. The app 
     (bad input refused, nothing signed);
   - settings memory: save, refused input, the agent reading it, delete everything;
   - markets/liquidity fail closed without chain data; impermanent-loss and yield calculators;
+  - Shield: the allowance scan fails closed without chain data (no "No allowances" claim); the call check needs input and
+    shows no review when the chain cannot be read;
   - blocked modules (Earn, Pooled lending, RWA, Bridge, Perpetuals) render "Not available yet" with reasons;
   - command palette (Ctrl+K), theme toggle, Escape closes dialogs;
   - accessibility audit of every module in dark and light themes, signed in: accessible names, one h1, one main,
@@ -31,3 +33,13 @@ SEAM API server (`services/api` `createApi`) with fixture data sources. The app 
   `tests/e2e-app/live.e2e.mjs` (hosted site).
 - **Browser:** `SEAM_E2E_CHROME`, else Playwright's own Chromium, else a cached `~/.cache/ms-playwright/chromium-*`,
   else `/usr/bin/google-chrome`. `SEAM_E2E_SCREENSHOTS=dir` keeps the screenshots.
+
+## Hosted-site check (`live.e2e.mjs`)
+
+`SEAM_LIVE_URL=https://seam-portaldot.vercel.app node tests/e2e-app/live.e2e.mjs` (read-only, signed out, real chain and API):
+network pill block height, real native DEX pools in Markets, the embedded swap workspace, every module page with one h1,
+the credit deployment record from the API (CORS), Shield decoding two real native swap calls with the live runtime and
+the public test address's real balances (a zero-minimum swap must be blocked, a normal one allowed), mobile overflow,
+and no page errors. `SEAM_LIVE_API=0` skips API checks (e.g. a local preview). The public V3 node sometimes answers
+heavy reads with a CORS-less error page; the browser logs those as CORS errors, the app retries them and marks data
+incomplete, and the check counts them separately as node refusals.
