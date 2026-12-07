@@ -145,6 +145,7 @@ const market = new StrategyMarketplace({
     maxSpendCeiling: 10n ** 24n,
     minCooldownSeconds: 300,
   },
+  paperFeeds: ["seam-worker"],
 });
 market.registerDataset({
   id: "seam-e2e-daily",
@@ -527,7 +528,7 @@ try {
     },
   );
   await step(
-    "strategies: ranked list, hostile text rendered inert, SEAM-run backtest",
+    "strategies: ranked list, hostile text rendered inert, SEAM-run backtest, paper trading on worker bars",
     async () => {
       await nav("Strategies").click();
       await page
@@ -549,7 +550,25 @@ try {
       );
       await page.getByTestId("backtest-count").getByText("1 on record").waitFor(); // record refreshed from the API
       assert.equal(await page.evaluate(() => window.__xss ?? 0), 0);
+      // Paper trading: the session waits for worker bars (none are invented), then shows a paper-labelled result.
+      const paper = page.getByTestId("paper");
+      await paper.getByRole("button", { name: "Start paper trading" }).click();
+      await paper.getByText(/Waiting for the first live price bars/).waitFor();
+      const [session] = market.paperSessionsForFeed("seam-worker");
+      assert.ok(session, "paper session registered for the worker feed");
+      const now = Math.floor(Date.now() / 1000);
+      for (const [i, c] of [100, 103, 98, 104].entries())
+        market.paperBar("seam-worker", session.id, { t: now + i, o: c, h: c, l: c, c });
+      await paper.getByRole("button", { name: "Refresh" }).click();
+      await paper.getByTestId("paper-result").waitFor();
+      assert.match(
+        await text('[data-testid="paper-result"]'),
+        /Paper return -?\d+\.\d\d% \(hold -?\d+\.\d\d%\) · max drawdown \d+\.\d\d% · \d+ simulated fills?/,
+      );
       await shot("03-strategies");
+      await paper.getByRole("button", { name: "Stop paper session" }).click();
+      await page.locator('[data-paper-session="stopped"]').waitFor();
+      assert.equal(market.paperSessionsForFeed("seam-worker").length, 0);
     },
   );
   await step(
@@ -649,6 +668,24 @@ try {
       await shot("06-liquidity");
     },
   );
+  await step(
+    "shield: allowance scan fails closed when the chain cannot be read; the call check needs input",
+    async () => {
+      await nav("Shield").click();
+      await page.getByTestId("shield-approvals").getByRole("alert").waitFor({ timeout: 60_000 });
+      assert.equal(await page.locator("[data-approval]").count(), 0);
+      assert.doesNotMatch(await text('[data-testid="shield-approvals"]'), /No allowances found/);
+      const check = page.getByTestId("shield-check");
+      const btn = check.getByRole("button", { name: "Check call" });
+      assert.ok(await btn.isDisabled());
+      await check.getByLabel("Call data").fill("0x1234");
+      assert.ok(await btn.isEnabled());
+      await btn.click();
+      await check.getByRole("alert").waitFor({ timeout: 60_000 });
+      assert.equal(await page.getByTestId("shield-review").count(), 0);
+      await shot("06b-shield");
+    },
+  );
   await step("blocked modules render fail-closed pages with no actions", async () => {
     for (const [label, re] of [
       ["Earn", /verifiable APY/],
@@ -702,6 +739,7 @@ try {
         markets: "Markets",
         liquidity: "Liquidity",
         credit: "Credit",
+        shield: "Shield",
         strategies: "Strategies",
         agent: "Agent",
         settings: "Settings",
@@ -743,6 +781,7 @@ try {
         "swap",
         "liquidity",
         "credit",
+        "shield",
         "strategies",
         "agent",
         "settings",

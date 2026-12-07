@@ -8,6 +8,7 @@ import type { StrategyGraph } from "@seam/intents";
 import {
   MarketplaceError,
   rankListings,
+  type PaperSession,
   type SortKey,
   type StrategyMarketplace,
 } from "@seam/strategies";
@@ -84,6 +85,32 @@ const bt = z
     slippageBps: z.number().min(0).max(1000),
   })
   .strict();
+const paperSchema = z
+  .object({
+    version: z.number().int().min(1),
+    initialQuote: z.number().positive().max(1e12),
+    feeBps: z.number().min(0).max(1000),
+    slippageBps: z.number().min(0).max(1000),
+  })
+  .strict();
+/** The only paper feed the API accepts sessions for: bars are pushed by the SEAM worker, never by clients. */
+export const PAPER_FEED = "seam-worker";
+/** Paper prices are tPOT-quoted (native, 14 decimals). */
+const PAPER_QUOTE_DECIMALS = 14;
+const paperView = (p: PaperSession, me: string) => ({
+  id: p.id,
+  label: p.label,
+  listingId: p.listingId,
+  version: p.version,
+  feed: p.feed,
+  mine: p.owner === me,
+  startedAt: p.startedAt,
+  stoppedAt: p.stoppedAt ?? null,
+  bars: p.bars.length,
+  lastBarAt: p.bars.at(-1)?.t ?? null,
+  config: p.config,
+  result: p.result ?? null,
+});
 const activateSchema = z
   .object({
     version: z.number().int().min(1),
@@ -114,7 +141,12 @@ export async function strategyRoute(
   body: () => Promise<unknown>,
   nowSec: () => number,
 ): Promise<unknown | undefined> {
-  if (!path.startsWith("/v1/strategies") && !path.startsWith("/v1/activations")) return undefined;
+  if (
+    !path.startsWith("/v1/strategies") &&
+    !path.startsWith("/v1/activations") &&
+    !path.startsWith("/v1/paper/")
+  )
+    return undefined;
   if (!m)
     throw new HttpError(
       503,
@@ -148,6 +180,11 @@ export async function strategyRoute(
       const b = createSchema.parse(await body());
       return { strategy: m.create(user(), { ...b, graph: toGraph(b.id, b.graph) }) };
     }
+    const ps = path.match(/^\/v1\/paper\/([-a-zA-Z0-9_]{1,80})\/stop$/);
+    if (method === "POST" && ps) {
+      const me = user();
+      return { session: paperView(m.stopPaper(me, ps[1]!), me) };
+    }
     if (method === "GET" && path === "/v1/activations")
       return { activations: m.activationsOf(user()) };
     const rv = path.match(/^\/v1\/activations\/([-a-z0-9]{1,64})\/revoke$/);
@@ -162,6 +199,14 @@ export async function strategyRoute(
     const sm = path.match(/^\/v1\/strategies\/([a-z0-9][-a-z0-9]{2,63})(?:\/([a-z-]+))?$/);
     if (!sm) return undefined;
     const [, id, sub] = sm as unknown as [string, string, string | undefined];
+    if (method === "GET" && sub === "paper") {
+      const me = user();
+      return {
+        sessions: m.paperSessions(me, id).map((p) => paperView(p, me)),
+        feed: PAPER_FEED,
+        note: "Paper trading: simulated fills on live prices from the SEAM worker feed; no real orders.",
+      };
+    }
     if (method === "GET" && !sub) {
       const l = m.get(optionalUser(), id);
       return {
@@ -208,6 +253,16 @@ export async function strategyRoute(
           .strict()
           .parse(b);
         return { strategy: m.fork(user(), id, v.version, v.newId) };
+      }
+      case "paper": {
+        const v = paperSchema.parse(b);
+        const me = user();
+        const session = m.startPaper(me, id, v.version, PAPER_FEED, PAPER_QUOTE_DECIMALS, {
+          initialQuote: v.initialQuote,
+          feeBps: v.feeBps,
+          slippageBps: v.slippageBps,
+        });
+        return { session: paperView(session, me) };
       }
       case "activate":
         return { activation: m.activate(user(), id, activateSchema.parse(b)), unsigned: true };

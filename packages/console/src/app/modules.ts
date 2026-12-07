@@ -14,6 +14,7 @@ export type ModuleId =
   | "swap"
   | "liquidity"
   | "credit"
+  | "shield"
   | "strategies"
   | "agent"
   | "settings"
@@ -26,7 +27,7 @@ export type ModuleId =
 export interface ModuleInfo {
   id: ModuleId;
   label: string;
-  group: "Home" | "Trade" | "Finance" | "Automate" | "Account" | "Coming later";
+  group: "Home" | "Trade" | "Finance" | "Protect" | "Automate" | "Account" | "Coming later";
   status: ModuleStatus;
   summary: string;
   /** Why the module is blocked and what would unblock it (blocked modules only). */
@@ -83,6 +84,14 @@ export const MODULES: ModuleInfo[] = [
     status: "testnet",
     summary: "Peer-to-peer fixed-term loans and refinancing comparisons.",
     keywords: ["loan", "borrow", "lend", "refinance", "p2p", "repay"],
+  },
+  {
+    id: "shield",
+    label: "Shield",
+    group: "Protect",
+    status: "read-only",
+    summary: "Your live allowances, wallet-signed revokes and pre-sign checks of any call.",
+    keywords: ["security", "approvals", "allowance", "revoke", "simulate", "check", "safety"],
   },
   {
     id: "strategies",

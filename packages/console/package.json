@@ -17,6 +17,7 @@
     "@seam/defi": "file:../defi",
     "@seam/policy": "file:../policy",
     "@seam/sdk": "file:../sdk",
+    "@seam/shield": "file:../shield",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "viem": "2.58.10"

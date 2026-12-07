@@ -21,6 +21,7 @@ interface Enabled {
       data: string;
       type: "bytes";
     }) => Promise<{ signature: string }>;
+    signPayload?: (p: unknown) => Promise<{ signature: string }>;
   };
 }
 type Injected = Record<string, { enable(app: string): Promise<Enabled> }>;
@@ -69,6 +70,31 @@ export function extFor(source: string): Enabled {
   const e = enabled.get(source);
   if (!e) throw new Error("Connect the wallet first.");
   return e;
+}
+
+/**
+ * Transaction signer for the signed-in account, found in whichever installed extension holds it. Every call opens
+ * the wallet's own review prompt; SEAM never signs and never auto-signs.
+ */
+export async function payloadSigner(
+  address: string,
+): Promise<(payload: unknown) => Promise<{ signature: string }>> {
+  const want = decodeAddress(address).join(",");
+  const { accounts } = await listAccounts();
+  const a = accounts.find((x) => {
+    try {
+      return decodeAddress(x.address).join(",") === want;
+    } catch {
+      return false;
+    }
+  });
+  if (!a)
+    throw new Error(
+      "The signed-in account is not available in any connected wallet extension. Open your wallet and allow SEAM.",
+    );
+  const sign = extFor(a.source).signer.signPayload;
+  if (!sign) throw new Error(`${walletLabel(a.source)} cannot sign transactions.`);
+  return (p) => sign(p);
 }
 
 const toHex = (s: string) =>

@@ -218,3 +218,4 @@ export {
   type RecipientReadiness,
 } from "./recipient-readiness.js";
 export * from "./native-swap.js";
+export * from "./native-approvals.js";

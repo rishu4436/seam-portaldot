@@ -244,6 +244,7 @@ export function Dialog({
 
 const PATHS: Record<string, string> = {
   overview: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10",
+  shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM9 12l2 2 4-4",
   portfolio: "M4 7h16v12H4zM8 7V5h8v2M4 12h16",
   markets: "M4 19V5M4 19h16M8 15l3-4 3 2 5-6",
   swap: "M7 7h11l-3-3M17 17H6l3 3",
