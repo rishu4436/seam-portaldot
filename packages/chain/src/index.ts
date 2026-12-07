@@ -224,3 +224,5 @@ export * from "./kvm/json-rpc.js";
 export * from "./kvm/settlement.js";
 export * from "./kvm/kvm-adapter.js";
 export * from "./kvm/log-indexer.js";
+export * from "./kasm/kasm-adapter.js";
+export * from "./runtime-adapters.js";

@@ -1,0 +1,415 @@
+{
+ "kind": "seam3-erc20-precompile-surface",
+ "network": "Portaldot V3 testnet",
+ "specVersion": 3002,
+ "explorer": "https://node-console.portaldot.dev/#/explorer/query/",
+ "asset": {
+  "id": 806707,
+  "precompile": "0x000c4f3300000000000000000000000000010000",
+  "decimals": 0,
+  "note": "SEAM test asset, no value"
+ },
+ "parties": {
+  "wallet": {
+   "ss58": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+   "h160": "0x81ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+   "accountId32": "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467",
+   "path": "Substrate revive.call"
+  },
+  "evmKey": {
+   "h160": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+   "accountId32": "0x3ff56307212d525628832b35de2150ac04a0decfeeeeeeeeeeeeeeeeeeeeeeee",
+   "path": "eth_sendRawTransaction"
+  }
+ },
+ "start": {
+  "pallet": {
+   "wallet": "999996608",
+   "evmKey": "20580",
+   "approval": "0",
+   "approvalDeposit": "0",
+   "supply": "1000020008"
+  },
+  "precompile": {
+   "wallet": "999996608",
+   "evmKey": "20580",
+   "allowance": "0",
+   "supply": "1000020008"
+  }
+ },
+ "steps": [
+  {
+   "label": "W approve(L, 7)",
+   "submitted": true,
+   "txHash": "0x3ddbcdebdbdef303835835ffc685436df95f1d7f066147b274b67dcec86a8e38",
+   "block": {
+    "number": 787433,
+    "hash": "0x60de7444ea0da819628f8a83ed52488c2abde4a454a484b6cd0a2f5f289fa7a9"
+   },
+   "finalized": true,
+   "success": true,
+   "dryRun": {
+    "weightRequired": {
+     "refTime": 614751000,
+     "proofSize": 10963
+    },
+    "storageDeposit": {
+     "charge": 0
+    },
+    "returnData": "0x0000000000000000000000000000000000000000000000000000000000000001"
+   },
+   "weightLimit": {
+    "refTime": "737701200",
+    "proofSize": "13155"
+   },
+   "storageDepositLimit": "10000000000000",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      2140350770887
+     ]
+    },
+    {
+     "section": "balances",
+     "method": "Reserved",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      10000000000000
+     ]
+    },
+    {
+     "section": "assets",
+     "method": "ApprovedTransfer",
+     "data": [
+      806707,
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      "5DWZmZCskBxGySPVZLvApxnysdvPTqTVm8BKZ8EvzsCUB9Qi",
+      7
+     ]
+    },
+    {
+     "section": "revive",
+     "method": "ContractEmitted",
+     "data": [
+      "0x000c4f3300000000000000000000000000010000",
+      "0x0000000000000000000000000000000000000000000000000000000000000007",
+      [
+       "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925",
+       "0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+       "0x0000000000000000000000003ff56307212d525628832b35de2150ac04a0decf"
+      ]
+     ]
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      55632409
+     ]
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      2140295138478
+     ]
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      2140295138478,
+      0
+     ]
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicSuccess",
+     "data": [
+      {
+       "weight": {
+        "refTime": 1446638239,
+        "proofSize": 27197
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ]
+    }
+   ],
+   "nativeDelta": {
+    "free": "-12140295138478",
+    "reserved": "10000000000000"
+   },
+   "after": {
+    "pallet": {
+     "wallet": "999996608",
+     "evmKey": "20580",
+     "approval": "7",
+     "approvalDeposit": "10000000000000",
+     "supply": "1000020008"
+    },
+    "precompile": {
+     "wallet": "999996608",
+     "evmKey": "20580",
+     "allowance": "7",
+     "supply": "1000020008"
+    }
+   }
+  },
+  {
+   "label": "L transferFrom(W, L, 5)",
+   "txHash": "0xd3aa8b1c3141b17cd4d2577ea841143f7e368fb20cef1c7351a41fc94acdfb57",
+   "type": "legacy",
+   "block": {
+    "number": 787436,
+    "hash": "0xfc42f242883001082f0ce6d8417122f6a5c401562b611aae8326d200978d27c9"
+   },
+   "status": "success",
+   "gasEstimate": "3259900863659",
+   "gasUsed": "3080808065168",
+   "effectiveGasPrice": "6980",
+   "feeWei": "21504040294872640",
+   "logs": [
+    {
+     "address": "0x000c4f3300000000000000000000000000010000",
+     "event": "Transfer",
+     "args": {
+      "from": "0x81ed1dfbec067703FdcA3DaA7efcbEff4bA101EC",
+      "to": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+      "value": "5"
+     }
+    }
+   ],
+   "after": {
+    "pallet": {
+     "wallet": "999996603",
+     "evmKey": "20585",
+     "approval": "2",
+     "approvalDeposit": "10000000000000",
+     "supply": "1000020008"
+    },
+    "precompile": {
+     "wallet": "999996603",
+     "evmKey": "20585",
+     "allowance": "2",
+     "supply": "1000020008"
+    }
+   }
+  },
+  {
+   "label": "L transfer(W, 5) [type-2]",
+   "txHash": "0x82f42ccd75f8b69ad9f99a9c0cc5e86df8ebc56b46fcff51b5459dd5a24a79f6",
+   "type": "eip1559",
+   "block": {
+    "number": 787440,
+    "hash": "0x771648adec85ee0c69050013251331382332d655ad5f415950641bb5cfd2c67c"
+   },
+   "status": "success",
+   "gasEstimate": "2794254671754",
+   "gasUsed": "2679632260251",
+   "effectiveGasPrice": "6980",
+   "feeWei": "18703833176551980",
+   "logs": [
+    {
+     "address": "0x000c4f3300000000000000000000000000010000",
+     "event": "Transfer",
+     "args": {
+      "from": "0x3fF56307212D525628832B35DE2150aC04A0DeCf",
+      "to": "0x81ed1dfbec067703FdcA3DaA7efcbEff4bA101EC",
+      "value": "5"
+     }
+    }
+   ],
+   "after": {
+    "pallet": {
+     "wallet": "999996608",
+     "evmKey": "20580",
+     "approval": "2",
+     "approvalDeposit": "10000000000000",
+     "supply": "1000020008"
+    },
+    "precompile": {
+     "wallet": "999996608",
+     "evmKey": "20580",
+     "allowance": "2",
+     "supply": "1000020008"
+    }
+   }
+  },
+  {
+   "label": "W approve(L, 0)",
+   "submitted": true,
+   "txHash": "0x20f277f7e0c8528f286400530f60a0f577ba878240696a033a1d76a2d77740dc",
+   "block": {
+    "number": 787443,
+    "hash": "0x2d2da7c4c4b3d7c8cba2a7279beef884114896e3902a2b56165876ee254abce1"
+   },
+   "finalized": true,
+   "success": true,
+   "dryRun": {
+    "weightRequired": {
+     "refTime": 614751000,
+     "proofSize": 10963
+    },
+    "storageDeposit": {
+     "charge": 0
+    },
+    "returnData": "0x0000000000000000000000000000000000000000000000000000000000000001"
+   },
+   "weightLimit": {
+    "refTime": "737701200",
+    "proofSize": "13155"
+   },
+   "storageDepositLimit": "10000000000000",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      2140350764838
+     ]
+    },
+    {
+     "section": "balances",
+     "method": "Unreserved",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      10000000000000
+     ]
+    },
+    {
+     "section": "assets",
+     "method": "ApprovalCancelled",
+     "data": [
+      806707,
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      "5DWZmZCskBxGySPVZLvApxnysdvPTqTVm8BKZ8EvzsCUB9Qi"
+     ]
+    },
+    {
+     "section": "revive",
+     "method": "ContractEmitted",
+     "data": [
+      "0x000c4f3300000000000000000000000000010000",
+      "0x0000000000000000000000000000000000000000000000000000000000000000",
+      [
+       "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925",
+       "0x00000000000000000000000081ed1dfbec067703fdca3daa7efcbeff4ba101ec",
+       "0x0000000000000000000000003ff56307212d525628832b35de2150ac04a0decf"
+      ]
+     ]
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      55430003
+     ]
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      2140295334835
+     ]
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      2140295334835,
+      0
+     ]
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicSuccess",
+     "data": [
+      {
+       "weight": {
+        "refTime": 1448077239,
+        "proofSize": 27197
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ]
+    }
+   ],
+   "nativeDelta": {
+    "free": "7859704665165",
+    "reserved": "-10000000000000"
+   },
+   "after": {
+    "pallet": {
+     "wallet": "999996608",
+     "evmKey": "20580",
+     "approval": "0",
+     "approvalDeposit": "0",
+     "supply": "1000020008"
+    },
+    "precompile": {
+     "wallet": "999996608",
+     "evmKey": "20580",
+     "allowance": "0",
+     "supply": "1000020008"
+    }
+   }
+  }
+ ],
+ "probes": {
+  "transferFromAboveAllowance": {
+   "reverted": true,
+   "code": -32000,
+   "message": "failed to run contract: Module(ModuleError { index: 39, error: [10, 0, 0, 0], message: Some(\"Unapproved\") })"
+  },
+  "transferAboveBalance": {
+   "reverted": true,
+   "code": -32000,
+   "message": "failed to run contract: Module(ModuleError { index: 39, error: [0, 0, 0, 0], message: Some(\"BalanceLow\") })"
+  },
+  "transferToFreshUnmappedNativeH160": {
+   "reverted": true,
+   "code": -32000,
+   "message": "failed to run contract: Token(CannotCreate)"
+  },
+  "transferFromWithoutApprovalByWallet": {
+   "reverted": true,
+   "code": -32000,
+   "message": "failed to run contract: Module(ModuleError { index: 39, error: [10, 0, 0, 0], message: Some(\"Unapproved\") })"
+  }
+ },
+ "checks": {
+  "approveSetsPalletApproval": true,
+  "approvalDepositHeld": "10000000000000",
+  "transferFromMovesAndDecrements": true,
+  "transferFromEmitsTransfer": true,
+  "transferReturns": true,
+  "type2Accepted": true,
+  "approveZeroClears": true,
+  "supplyUnchanged": true,
+  "precompileEqualsPalletEveryStep": true,
+  "failuresRevert": true,
+  "approveEvents": {
+   "set": [
+    "assets.ApprovedTransfer",
+    "revive.ContractEmitted"
+   ],
+   "clear": [
+    "assets.ApprovalCancelled",
+    "revive.ContractEmitted"
+   ]
+  }
+ }
+}

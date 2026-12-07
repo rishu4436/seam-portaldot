@@ -1,0 +1,720 @@
+{
+ "kind": "seam3-module-infrastructure",
+ "network": "Portaldot V3 testnet",
+ "specVersion": 3002,
+ "finalized": {
+  "hash": "0xc8ecbfb59c64adfaa9ac7f1e0841eac014f268176472de285692d1793a142a96",
+  "number": 787454
+ },
+ "pallets": [
+  {
+   "name": "System",
+   "index": 0
+  },
+  {
+   "name": "Utility",
+   "index": 1
+  },
+  {
+   "name": "Babe",
+   "index": 2
+  },
+  {
+   "name": "Timestamp",
+   "index": 3
+  },
+  {
+   "name": "Authorship",
+   "index": 4
+  },
+  {
+   "name": "Indices",
+   "index": 5
+  },
+  {
+   "name": "Balances",
+   "index": 6
+  },
+  {
+   "name": "TransactionPayment",
+   "index": 7
+  },
+  {
+   "name": "AssetConversionTxPayment",
+   "index": 9
+  },
+  {
+   "name": "ElectionProviderMultiPhase",
+   "index": 10
+  },
+  {
+   "name": "Staking",
+   "index": 11
+  },
+  {
+   "name": "Session",
+   "index": 12
+  },
+  {
+   "name": "TechnicalCommittee",
+   "index": 15
+  },
+  {
+   "name": "TechnicalMembership",
+   "index": 17
+  },
+  {
+   "name": "Grandpa",
+   "index": 18
+  },
+  {
+   "name": "Treasury",
+   "index": 19
+  },
+  {
+   "name": "AssetRate",
+   "index": 20
+  },
+  {
+   "name": "Contracts",
+   "index": 21
+  },
+  {
+   "name": "Sudo",
+   "index": 22
+  },
+  {
+   "name": "ImOnline",
+   "index": 23
+  },
+  {
+   "name": "AuthorityDiscovery",
+   "index": 24
+  },
+  {
+   "name": "Offences",
+   "index": 25
+  },
+  {
+   "name": "Historical",
+   "index": 26
+  },
+  {
+   "name": "Identity",
+   "index": 28
+  },
+  {
+   "name": "Recovery",
+   "index": 30
+  },
+  {
+   "name": "Vesting",
+   "index": 31
+  },
+  {
+   "name": "Scheduler",
+   "index": 32
+  },
+  {
+   "name": "Preimage",
+   "index": 34
+  },
+  {
+   "name": "Proxy",
+   "index": 35
+  },
+  {
+   "name": "Multisig",
+   "index": 36
+  },
+  {
+   "name": "Bounties",
+   "index": 37
+  },
+  {
+   "name": "Assets",
+   "index": 39
+  },
+  {
+   "name": "PoolAssets",
+   "index": 40
+  },
+  {
+   "name": "Beefy",
+   "index": 41
+  },
+  {
+   "name": "Mmr",
+   "index": 42
+  },
+  {
+   "name": "MmrLeaf",
+   "index": 43
+  },
+  {
+   "name": "Lottery",
+   "index": 44
+  },
+  {
+   "name": "Uniques",
+   "index": 46
+  },
+  {
+   "name": "Nfts",
+   "index": 47
+  },
+  {
+   "name": "NftFractionalization",
+   "index": 48
+  },
+  {
+   "name": "TransactionStorage",
+   "index": 51
+  },
+  {
+   "name": "VoterList",
+   "index": 52
+  },
+  {
+   "name": "ChildBounties",
+   "index": 54
+  },
+  {
+   "name": "Remark",
+   "index": 56
+  },
+  {
+   "name": "NominationPools",
+   "index": 62
+  },
+  {
+   "name": "AssetConversion",
+   "index": 65
+  },
+  {
+   "name": "FastUnstake",
+   "index": 66
+  },
+  {
+   "name": "MessageQueue",
+   "index": 67
+  },
+  {
+   "name": "TxPause",
+   "index": 69
+  },
+  {
+   "name": "SafeMode",
+   "index": 70
+  },
+  {
+   "name": "Statement",
+   "index": 71
+  },
+  {
+   "name": "MultiBlockMigrations",
+   "index": 72
+  },
+  {
+   "name": "Broker",
+   "index": 73
+  },
+  {
+   "name": "Mixnet",
+   "index": 75
+  },
+  {
+   "name": "Parameters",
+   "index": 76
+  },
+  {
+   "name": "SkipFeelessPayment",
+   "index": 77
+  },
+  {
+   "name": "AssetConversionMigration",
+   "index": 79
+  },
+  {
+   "name": "Revive",
+   "index": 80
+  },
+  {
+   "name": "VerifySignature",
+   "index": 81
+  },
+  {
+   "name": "DelegatedStaking",
+   "index": 82
+  },
+  {
+   "name": "AssetsFreezer",
+   "index": 84
+  },
+  {
+   "name": "Oracle",
+   "index": 85
+  },
+  {
+   "name": "MetaTx",
+   "index": 89
+  },
+  {
+   "name": "MultiAssetBounties",
+   "index": 90
+  },
+  {
+   "name": "AssetsPrecompiles",
+   "index": 91
+  },
+  {
+   "name": "AssetsPrecompilesPermit",
+   "index": 92
+  },
+  {
+   "name": "VestingPrecompiles",
+   "index": 93
+  },
+  {
+   "name": "RegistrarPara",
+   "index": 95
+  },
+  {
+   "name": "RegistrarRelay",
+   "index": 96
+  }
+ ],
+ "staking": {
+  "validatorCount": 2,
+  "counterForValidators": 2,
+  "counterForNominators": 6,
+  "minNominatorBond": "0",
+  "minValidatorBond": "0",
+  "currentEra": 220,
+  "activeEra": {
+   "index": 220,
+   "start": 1796604846000
+  },
+  "bondingDuration": 672,
+  "sessionsPerEra": 6,
+  "maxNominations": null,
+  "historyDepth": 84
+ },
+ "nominationPools": {
+  "palletId": "0x70792f6e6f706c73",
+  "maxPointsToBalance": 10,
+  "minJoinBond": "100000000000000",
+  "minCreateBond": "1000000000000000",
+  "lastPoolId": 1,
+  "maxPools": 16,
+  "counterForPoolMembers": 6,
+  "pools": [
+   {
+    "id": 1,
+    "commission": {
+     "current": [
+      1000000000,
+      "5D56pvJwuWPKwmuVisyq9Up8U97azqwBHGBiSojgsrd6nFyf"
+     ],
+     "max": null,
+     "changeRate": null,
+     "throttleFrom": 290909,
+     "claimPermission": {
+      "permissionless": null
+     }
+    },
+    "memberCounter": 6,
+    "points": "0x000000000000000000470de4df820000",
+    "roles": {
+     "depositor": "5GfFjaXp9bEeT17Qe4Xn77n6uZxeGXKR72GVrj1hGwk6whWg",
+     "root": null,
+     "nominator": "5GfFjaXp9bEeT17Qe4Xn77n6uZxeGXKR72GVrj1hGwk6whWg",
+     "bouncer": null
+    },
+    "state": "Open"
+   }
+  ]
+ },
+ "assetConversion": {
+  "lpFee": 3000,
+  "poolSetupFee": 100000000000000,
+  "mintMinLiquidity": 1000000,
+  "poolCount": 21,
+  "pools": [
+   {
+    "pair": [
+     {
+      "withId": 8801000
+     },
+     {
+      "withId": 8801003
+     }
+    ],
+    "info": {
+     "lpToken": 14
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 272431
+     }
+    ],
+    "info": {
+     "lpToken": 18
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 644897333
+     }
+    ],
+    "info": {
+     "lpToken": 17
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 7780
+     }
+    ],
+    "info": {
+     "lpToken": 2
+    }
+   },
+   {
+    "pair": [
+     {
+      "withId": 8801000
+     },
+     {
+      "withId": 8801004
+     }
+    ],
+    "info": {
+     "lpToken": 15
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 5555
+     }
+    ],
+    "info": {
+     "lpToken": 20
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 9194
+     }
+    ],
+    "info": {
+     "lpToken": 7
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 4242
+     }
+    ],
+    "info": {
+     "lpToken": 0
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 8801000
+     }
+    ],
+    "info": {
+     "lpToken": 11
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 9192
+     }
+    ],
+    "info": {
+     "lpToken": 5
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 20261026
+     }
+    ],
+    "info": {
+     "lpToken": 10
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 9193
+     }
+    ],
+    "info": {
+     "lpToken": 6
+    }
+   },
+   {
+    "pair": [
+     {
+      "withId": 8801000
+     },
+     {
+      "withId": 8801002
+     }
+    ],
+    "info": {
+     "lpToken": 13
+    }
+   },
+   {
+    "pair": [
+     {
+      "withId": 8801000
+     },
+     {
+      "withId": 8801005
+     }
+    ],
+    "info": {
+     "lpToken": 16
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 7771
+     }
+    ],
+    "info": {
+     "lpToken": 4
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 728001
+     }
+    ],
+    "info": {
+     "lpToken": 8
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 7770
+     }
+    ],
+    "info": {
+     "lpToken": 3
+    }
+   },
+   {
+    "pair": [
+     {
+      "withId": 8801000
+     },
+     {
+      "withId": 8801001
+     }
+    ],
+    "info": {
+     "lpToken": 12
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 7777
+     }
+    ],
+    "info": {
+     "lpToken": 1
+    }
+   },
+   {
+    "pair": [
+     {
+      "withId": 272431
+     },
+     {
+      "withId": 272432
+     }
+    ],
+    "info": {
+     "lpToken": 19
+    }
+   },
+   {
+    "pair": [
+     {
+      "native": null
+     },
+     {
+      "withId": 20261025
+     }
+    ],
+    "info": {
+     "lpToken": 9
+    }
+   }
+  ]
+ },
+ "oracle": {
+  "storageItems": [
+   "palletVersion",
+   "rawValues",
+   "values",
+   "hasDispatched"
+  ],
+  "constants": {
+   "palletId": "0x70792f6f7261636c",
+   "maxHasDispatchedSize": 20,
+   "maxFeedValues": 10
+  },
+  "palletVersion": 0,
+  "rawValues": {
+   "entries": 0,
+   "sample": []
+  },
+  "values": {
+   "entries": 0,
+   "sample": []
+  },
+  "hasDispatched": [],
+  "runtimeApis": 26
+ },
+ "nfts": {
+  "collections": 29,
+  "constants": {
+   "collectionDeposit": 100000000000000,
+   "itemDeposit": 10000000000000,
+   "metadataDepositBase": 10000000000000,
+   "attributeDepositBase": 10000000000000,
+   "depositPerByte": 6000000000000,
+   "stringLimit": 256,
+   "keyLimit": 64,
+   "valueLimit": 256,
+   "approvalsLimit": 20,
+   "itemAttributesApprovalsLimit": 20,
+   "maxTips": 10,
+   "maxDeadlineDuration": 5184000,
+   "maxAttributesPerCall": 10,
+   "features": 0
+  }
+ },
+ "uniques": "unreadable: Cannot read properties of undefined (reading 'keys')",
+ "nftFractionalization": {
+  "collections": 1,
+  "constants": {
+   "deposit": 100000000000000,
+   "palletId": "0x6672616374696f6e",
+   "newAssetSymbol": "0x46524143",
+   "newAssetName": "0x46726163",
+   "stringLimit": 50
+  }
+ },
+ "bridgeAndMarketPallets": [
+  {
+   "name": "Beefy",
+   "index": 41
+  },
+  {
+   "name": "Mmr",
+   "index": 42
+  },
+  {
+   "name": "MmrLeaf",
+   "index": 43
+  }
+ ],
+ "presence": {
+  "XcmPallet": false,
+  "PolkadotXcm": false,
+  "XTokens": false,
+  "ParachainSystem": false,
+  "Beefy": true,
+  "Mmr": true,
+  "BridgeGrandpa": false,
+  "Ismp": false,
+  "Loans": false,
+  "Lending": false,
+  "Perpetuals": false,
+  "Oracle": true,
+  "Nfts": true,
+  "NftFractionalization": true,
+  "AssetConversion": true,
+  "NominationPools": true,
+  "Staking": true,
+  "PoolAssets": true,
+  "AssetsFreezer": true,
+  "Vesting": true,
+  "VestingPrecompiles": true,
+  "AssetsPrecompiles": true,
+  "AssetsPrecompilesPermit": true,
+  "Revive": true,
+  "Contracts": true,
+  "MetaTx": true,
+  "Treasury": true,
+  "Multisig": true,
+  "Proxy": true,
+  "Scheduler": true,
+  "Utility": true
+ }
+}
