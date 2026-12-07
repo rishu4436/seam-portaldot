@@ -5,23 +5,53 @@
  */
 import type { Authorizer, FinancialEngine, PipelineRun } from "@seam/intents";
 import type { SeamEvent } from "@seam/notifications";
-import { LeaseLostError, type Job, type JobQueue } from "./queue.js";
+import { LeaseLostError, type Job } from "./queue.js";
 import { INTENT_JOB, type IntentJobPayload } from "./scheduler.js";
 
 export type HandlerOutcome =
   { ok: true; result?: unknown } | { ok: false; error: string; retryable: boolean };
 
-export type Handler = (job: Job, ctx: { heartbeat: () => void }) => Promise<HandlerOutcome>;
+export type Handler = (
+  job: Job,
+  ctx: { heartbeat: () => void | Promise<void> },
+) => Promise<HandlerOutcome>;
+
+type MaybePromise<T> = T | Promise<T>;
+
+/** The queue operations the worker needs: the file JobQueue (sync) or @seam/db PgJobQueue (async). */
+export interface QueueLike {
+  claim(
+    owner: string,
+    now: number,
+    leaseMs: number,
+    kinds?: string[],
+  ): MaybePromise<Job | undefined>;
+  heartbeat(id: string, token: string, now: number, leaseMs: number): MaybePromise<void>;
+  complete(id: string, token: string, now: number, result?: unknown): MaybePromise<void>;
+  fail(
+    id: string,
+    token: string,
+    now: number,
+    error: string,
+    retryable: boolean,
+  ): MaybePromise<Job>;
+}
+
+/** Is this a lease-lost error from either queue implementation? */
+export const isLeaseLost = (e: unknown): boolean =>
+  e instanceof LeaseLostError || (e instanceof Error && e.name === "LeaseLostError");
 
 export interface WorkerOptions {
   id: string;
-  queue: JobQueue;
+  queue: QueueLike;
   handlers: Record<string, Handler>;
   now?: () => number;
   leaseMs?: number;
   /** When true no new jobs are claimed. Wire to AdapterRegistry.killSwitchEngaged. */
   halted?: () => boolean;
   onEvent?: (e: WorkerEvent) => void;
+  /** Runs after a handler and before its job is acknowledged (e.g. flush a write-behind ledger). */
+  beforeAck?: () => Promise<void>;
 }
 
 export interface WorkerEvent {
@@ -53,7 +83,7 @@ export class Worker {
         this.emit({ type: "halted", detail: "kill switch engaged" });
         break;
       }
-      const job = this.o.queue.claim(
+      const job = await this.o.queue.claim(
         this.o.id,
         this.now(),
         this.leaseMs,
@@ -72,15 +102,18 @@ export class Worker {
         outcome = {
           ok: false,
           error: (e as Error).message,
-          retryable: !(e instanceof LeaseLostError),
+          retryable: !isLeaseLost(e),
         };
       }
       try {
+        // Durability first: if persisting side state fails, the lease simply expires and the job
+        // is recovered (the execution claim stops a second run), instead of acking unsaved work.
+        await this.o.beforeAck?.();
         if (outcome.ok) {
-          this.o.queue.complete(job.id, token, this.now(), outcome.result);
+          await this.o.queue.complete(job.id, token, this.now(), outcome.result);
           this.emit({ type: "succeeded", jobKey: job.key });
         } else {
-          const after = this.o.queue.fail(
+          const after = await this.o.queue.fail(
             job.id,
             token,
             this.now(),
@@ -94,8 +127,8 @@ export class Worker {
           });
         }
       } catch (e) {
-        if (!(e instanceof LeaseLostError)) throw e;
-        this.emit({ type: "lease-lost", jobKey: job.key, detail: e.message });
+        if (!isLeaseLost(e)) throw e;
+        this.emit({ type: "lease-lost", jobKey: job.key, detail: (e as Error).message });
       }
     }
     return n;
@@ -167,3 +200,41 @@ export function intentHandler(
 }
 
 export { INTENT_JOB };
+
+/** Durable once-only gate (e.g. @seam/db ExecutionClaims). */
+export interface ClaimGate {
+  claim(effectKey: string, owner: string, jobKey?: string): Promise<boolean>;
+  record(effectKey: string, outcome: unknown): Promise<void>;
+  release(effectKey: string): Promise<void>;
+}
+
+/**
+ * Wrap a handler so its side effect runs at most once per job key, across processes and crashes.
+ * The claim is written durably BEFORE the handler runs. If a claim already exists (an earlier
+ * attempt crashed or another worker ran it), the job is NOT executed again: it is acknowledged as
+ * needing reconciliation. A failure the handler marks retryable (nothing reached the chain)
+ * releases the claim so the retry may run.
+ */
+export function onceOnly(gate: ClaimGate, owner: string, handler: Handler): Handler {
+  return async (job, ctx) => {
+    if (!(await gate.claim(job.key, owner, job.key)))
+      return {
+        ok: true,
+        result: {
+          needsReconciliation: true,
+          reason: "already claimed by an earlier attempt or another worker; not executed again",
+        },
+      };
+    let out: HandlerOutcome;
+    try {
+      out = await handler(job, ctx);
+    } catch (e) {
+      // Unknown outcome: keep the claim (never re-execute blindly).
+      await gate.record(job.key, { error: (e as Error).message, unknown: true });
+      throw e;
+    }
+    if (!out.ok && out.retryable) await gate.release(job.key);
+    else await gate.record(job.key, out);
+    return out;
+  };
+}

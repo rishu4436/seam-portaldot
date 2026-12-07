@@ -1,0 +1,106 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { freshTestDb, testDatabaseUrl, type Db } from "@seam/db";
+import { SELFTEST_JOB, WorkerRuntime } from "../src/index.js";
+
+const url = testDatabaseUrl();
+const d = url ? describe : describe.skip;
+const script = fileURLToPath(new URL("../scripts/run-worker.mjs", import.meta.url));
+
+function startProc(
+  schema: string,
+  id: string,
+  leaseMs: number,
+): { p: ChildProcess; out: string[] } {
+  const out: string[] = [];
+  const p = spawn(process.execPath, [script], {
+    env: {
+      ...process.env,
+      DATABASE_URL: url!,
+      SEAM_DB_SCHEMA: schema,
+      SEAM_WORKER_ID: id,
+      SEAM_WORKER_IDLE_MS: "200",
+      SEAM_WORKER_LEASE_MS: String(leaseMs),
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  p.stdout!.on("data", (b) => out.push(String(b)));
+  p.stderr!.on("data", (b) => out.push(String(b)));
+  return { p, out };
+}
+const until = async (f: () => Promise<boolean>, ms = 20_000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await f()) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error("timed out");
+};
+
+d("worker runtime on a real Postgres", () => {
+  let db: Db & { schema: string };
+  beforeAll(async () => {
+    db = await freshTestDb(url!, "w");
+  });
+  afterAll(async () => {
+    await db?.close();
+  });
+
+  it("two concurrent workers: every job runs exactly once (no duplicate execution)", async () => {
+    const a = new WorkerRuntime({ db, workerId: "wa", idleMs: 100 });
+    const b = new WorkerRuntime({ db, workerId: "wb", idleMs: 100 });
+    for (let i = 0; i < 20; i += 1)
+      await a.queue.enqueue(SELFTEST_JOB, `dup-${i}`, { workMs: 50 }, 0, Date.now());
+    await Promise.all([a.start(), b.start()]);
+    await until(async () => (await a.queue.counts()).succeeded === 20);
+    await Promise.all([a.stop(), b.stop()]);
+    expect(await a.claims.count("dup-")).toBe(20);
+    const jobs = (await a.queue.list("succeeded")).filter((j) => j.key.startsWith("dup-"));
+    expect(jobs.every((j) => j.attempts === 1)).toBe(true);
+    expect(a.status.jobsProcessed + b.status.jobsProcessed).toBe(20);
+    expect(a.status.jobsProcessed).toBeGreaterThan(0);
+    expect(b.status.jobsProcessed).toBeGreaterThan(0);
+  }, 30_000);
+
+  it("SIGKILL mid-job: lease expires, a new process recovers the job, the effect is not executed twice", async () => {
+    const rt = new WorkerRuntime({ db, workerId: "seed" });
+    await rt.queue.enqueue(SELFTEST_JOB, "crash-1", { workMs: 30_000 }, 0, Date.now());
+    const first = startProc(db.schema, "proc-1", 2_000);
+    await until(async () => (await rt.queue.get("crash-1"))?.status === "running");
+    expect((await rt.queue.get("crash-1"))!.lease!.owner).toBe("proc-1");
+    expect(await rt.claims.get("crash-1")).toMatchObject({ owner: "proc-1" });
+    first.p.kill("SIGKILL");
+    await new Promise((r) => first.p.once("exit", r));
+    const second = startProc(db.schema, "proc-2", 2_000);
+    try {
+      await until(async () => (await rt.queue.get("crash-1"))?.status === "succeeded", 25_000);
+    } finally {
+      second.p.kill("SIGTERM");
+      await new Promise((r) => second.p.once("exit", r));
+    }
+    const job = (await rt.queue.get("crash-1"))!;
+    expect(job.attempts).toBe(2);
+    expect(job.lastError).toMatch(/lease expired/);
+    expect(job.result).toMatchObject({ needsReconciliation: true });
+    expect(await rt.claims.count("crash-1")).toBe(1);
+    expect(second.out.join("")).toMatch(/claimed crash-1 attempt 2/);
+  }, 60_000);
+
+  it("graceful SIGTERM restart keeps pending work and finishes it", async () => {
+    const rt = new WorkerRuntime({ db, workerId: "seed2" });
+    const w = startProc(db.schema, "proc-3", 5_000);
+    await until(async () => w.out.join("").includes("started"));
+    w.p.kill("SIGTERM");
+    await new Promise((r) => w.p.once("exit", r));
+    await rt.queue.enqueue(SELFTEST_JOB, "after-restart", { workMs: 10 }, 0, Date.now());
+    const w2 = startProc(db.schema, "proc-4", 5_000);
+    try {
+      await until(async () => (await rt.queue.get("after-restart"))?.status === "succeeded");
+    } finally {
+      w2.p.kill("SIGTERM");
+      await new Promise((r) => w2.p.once("exit", r));
+    }
+    expect((await rt.queue.get("after-restart"))!.attempts).toBe(1);
+  }, 30_000);
+});

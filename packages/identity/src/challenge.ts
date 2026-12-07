@@ -110,10 +110,14 @@ export function parseChallenge(message: string): ChallengeFields {
 }
 
 export interface NonceStore {
-  /** Record a newly issued nonce with its expiry (unix ms). */
-  issue(nonce: string, address: string, expiresAt: number): void;
+  /** Record a newly issued nonce with its expiry (unix ms). Async stores (Postgres) return a promise. */
+  issue(nonce: string, address: string, expiresAt: number): void | Promise<void>;
   /** Atomically consume; returns false if unknown, expired, used or bound to another address. */
-  consume(nonce: string, address: string, now: number): "ok" | "unknown" | "reused";
+  consume(
+    nonce: string,
+    address: string,
+    now: number,
+  ): "ok" | "unknown" | "reused" | Promise<"ok" | "unknown" | "reused">;
 }
 
 export class MemoryNonceStore implements NonceStore {
@@ -169,8 +173,29 @@ export class ChallengeIssuer {
       issuedAt: new Date(now).toISOString(),
       expiresAt: new Date(now + this.o.ttlMs).toISOString(),
     };
-    this.o.store.issue(fields.nonce, addr, now + this.o.ttlMs);
+    const stored = this.o.store.issue(fields.nonce, addr, now + this.o.ttlMs);
+    if (stored instanceof Promise)
+      throw new Error("this nonce store is asynchronous: use issueAsync()");
     return { message: formatChallenge(fields), fields };
+  }
+
+  /** Like `issue`, but waits until an asynchronous (e.g. Postgres) store has recorded the nonce. */
+  async issueAsync(
+    address: string,
+    statement?: string,
+  ): Promise<{ message: string; fields: ChallengeFields }> {
+    const store = this.o.store;
+    let pending: Promise<void> | undefined;
+    const capture: NonceStore = {
+      issue: (n, a, e) => {
+        const r = store.issue(n, a, e);
+        if (r instanceof Promise) pending = r;
+      },
+      consume: (n, a, t) => store.consume(n, a, t),
+    };
+    const out = new ChallengeIssuer({ ...this.o, store: capture }).issue(address, statement);
+    await pending;
+    return out;
   }
 
   /** Verify a signed challenge. Throws AuthError; returns the normalized address on success. */
@@ -204,7 +229,7 @@ export class ChallengeIssuer {
       check(message) || (evm ? check(eip191(message)) : check(`<Bytes>${message}</Bytes>`));
     if (!valid) throw new AuthError("signature does not match the address", "bad-signature");
     // Consume the nonce only after the signature is valid, so a forged attempt cannot burn it.
-    const c = this.o.store.consume(f.nonce, addr, now);
+    const c = await this.o.store.consume(f.nonce, addr, now);
     if (c === "unknown")
       throw new AuthError(
         "nonce was not issued, expired, or belongs to another address",

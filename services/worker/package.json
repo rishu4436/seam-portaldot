@@ -13,7 +13,9 @@
   },
   "dependencies": {
     "@seam/intents": "file:../../packages/intents",
-    "@seam/notifications": "file:../../packages/notifications"
+    "@seam/notifications": "file:../../packages/notifications",
+    "@seam/db": "file:../db",
+    "@polkadot/api": "^17.0.2"
   },
   "license": "Apache-2.0",
   "devDependencies": {

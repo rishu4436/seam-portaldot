@@ -7,6 +7,19 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: seam
+          POSTGRES_PASSWORD: seam-ci-only
+          POSTGRES_DB: seam
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U seam" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway CI database (service container); persistence tests run against a real Postgres.
+      SEAM_TEST_DATABASE_URL: postgres://seam:seam-ci-only@127.0.0.1:5432/seam
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

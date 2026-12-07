@@ -5,3 +5,7 @@ export * from "./scheduler.js";
 export * from "./worker.js";
 export * from "./orders.js";
 export * from "./paper-feed.js";
+export * from "./indexer.js";
+export * from "./runtime.js";
+export * from "./substrate-indexer.js";
+export * from "./substrate-source.js";

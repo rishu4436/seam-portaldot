@@ -10,7 +10,7 @@
  * - Failed or refused samples are counted and reported, never replaced with a guess. Intervals with no accepted
  *   sample produce no bar (a gap), never a synthetic one.
  */
-import { JsonDocument } from "./file-store.js";
+import { JsonDocument, type DocLike } from "./file-store.js";
 
 export interface PriceSample {
   t: number;
@@ -33,13 +33,16 @@ export interface PaperSink {
 export interface PaperFeedOptions {
   feed: string;
   barSeconds: number;
-  path: string;
+  /** File path for the default file-backed state; ignored when `doc` is given. */
+  path?: string;
+  /** State document (e.g. a Postgres PgDocument). */
+  doc?: DocLike<FeedState>;
   sample: () => Promise<PriceSample>;
   sink: PaperSink;
   maxJumpBps?: number;
   now?: () => number;
 }
-interface FeedState {
+export interface FeedState {
   open: Bar | null;
   lastPrice: number | null;
   held: PriceSample | null;
@@ -64,29 +67,32 @@ export interface TickResult {
   deliveryErrors: { session: string; error: string }[];
 }
 
+export const initialFeedState = (): FeedState => ({
+  open: null,
+  lastPrice: null,
+  held: null,
+  lastEmittedT: null,
+  stats: {
+    samples: 0,
+    accepted: 0,
+    held: 0,
+    rejected: 0,
+    failed: 0,
+    bars: 0,
+    deliveries: 0,
+    deliveryErrors: 0,
+  },
+  recentBars: [],
+});
+
 const bucket = (t: number, s: number) => Math.floor(t / s) * s;
 
 export class PaperFeed {
-  private readonly doc: JsonDocument<FeedState>;
+  private readonly doc: DocLike<FeedState>;
   constructor(private readonly o: PaperFeedOptions) {
     if (!(o.barSeconds >= 60)) throw new Error("barSeconds must be at least 60");
-    this.doc = new JsonDocument<FeedState>(o.path, () => ({
-      open: null,
-      lastPrice: null,
-      held: null,
-      lastEmittedT: null,
-      stats: {
-        samples: 0,
-        accepted: 0,
-        held: 0,
-        rejected: 0,
-        failed: 0,
-        bars: 0,
-        deliveries: 0,
-        deliveryErrors: 0,
-      },
-      recentBars: [],
-    }));
+    if (!o.doc && !o.path) throw new Error("PaperFeed needs a path or a doc");
+    this.doc = o.doc ?? new JsonDocument<FeedState>(o.path!, initialFeedState);
   }
   state(): Readonly<FeedState> {
     return this.doc.get();

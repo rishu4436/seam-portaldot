@@ -1,0 +1,126 @@
+{
+    "capturedAt": "2026-12-07T09:13:06.78871+05:30",
+    "note": "Local API+in-process worker (SEAM_WORKER=1) on local Postgres 17, live Portaldot V3 RPCs, read-only. Credit contract 0x635c63e571ed25dd498582cf3a7b6e6214616764 from block 782270.",
+    "cursors": [
+        {
+            "stream": "v3-credit",
+            "finalizedBlock": 787334,
+            "finalizedHash": "0xdf49eacbf4fdbe1faae79ddc485338fe897371fd5291977814960dd17c3080c3"
+        },
+        {
+            "stream": "v3-credit-substrate",
+            "finalizedBlock": 784769,
+            "finalizedHash": "0x0084f3755ff4b1e1ddbd49d6c83ebee3bce05875374be9daa1504e744678a42b"
+        }
+    ],
+    "events": [
+        {
+            "stream": "v3-credit",
+            "block": 782340,
+            "blockHash": "0x3c08fcec8034a2841191fde2afbf4fb1cb1fe74ffb725f24b120a2ae9c070e5a",
+            "tx": "0x9031bf63d4efa5c091f17151f97d4bbf4202236712e4dd9764d441222cf5535b",
+            "logIndex": 3,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        },
+        {
+            "stream": "v3-credit",
+            "block": 782392,
+            "blockHash": "0xbbb2cd3a5261823555c26566015156d23b691ede34a45c2ebff12c2451e494b8",
+            "tx": "0xc060fa5c25bdb57719ab46ccdfffa750d779cfa9b9a914631dc701ec01fbb297",
+            "logIndex": 3,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        },
+        {
+            "stream": "v3-credit-substrate",
+            "block": 782331,
+            "blockHash": "0x3f1966c2359052749792f8487b4fb261f3f623784039893c2120899e6d901bf3",
+            "tx": "ext:782331-1",
+            "logIndex": 2,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        },
+        {
+            "stream": "v3-credit-substrate",
+            "block": 782340,
+            "blockHash": "0x324d9cb15da86a03cd1e3c0913fc049615d54fc92fe755d37f36525f317ff0ec",
+            "tx": "ext:782340-1",
+            "logIndex": 3,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        },
+        {
+            "stream": "v3-credit-substrate",
+            "block": 782352,
+            "blockHash": "0x3091b4d6b4535e89957ecb751d80cc8505a2adc53949117fc706fa4f875e85a1",
+            "tx": "ext:782352-1",
+            "logIndex": 2,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        },
+        {
+            "stream": "v3-credit-substrate",
+            "block": 782358,
+            "blockHash": "0xd57a0c51f6f98de50ae0010a3f3ba03c4bf6a9d470927120fb4e1aa7828333da",
+            "tx": "ext:782358-1",
+            "logIndex": 2,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        },
+        {
+            "stream": "v3-credit-substrate",
+            "block": 782358,
+            "blockHash": "0xd57a0c51f6f98de50ae0010a3f3ba03c4bf6a9d470927120fb4e1aa7828333da",
+            "tx": "ext:782358-1",
+            "logIndex": 3,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        },
+        {
+            "stream": "v3-credit-substrate",
+            "block": 782384,
+            "blockHash": "0x9b0517d44a3ed5ef2d9f89b0d671a064afa3c7b26ca56bc39d667f8d7d59fe51",
+            "tx": "ext:782384-1",
+            "logIndex": 2,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        },
+        {
+            "stream": "v3-credit-substrate",
+            "block": 782392,
+            "blockHash": "0x6ca918f434faf2be65d2aa5c2f15b39c4275b88fbf6ffa05cc3f5a61f6dde330",
+            "tx": "ext:782392-1",
+            "logIndex": 3,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        },
+        {
+            "stream": "v3-credit-substrate",
+            "block": 782408,
+            "blockHash": "0xf6b8c9d20dd5f95ffe00624e51168a54924f0d8f8479618720618dc087de0a27",
+            "tx": "ext:782408-1",
+            "logIndex": 2,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        },
+        {
+            "stream": "v3-credit-substrate",
+            "block": 782423,
+            "blockHash": "0x67bc7ba001d47a4496de19589eca01e1ee6fee554491550b94803dff8ade21df",
+            "tx": "ext:782423-1",
+            "logIndex": 3,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        },
+        {
+            "stream": "v3-credit-substrate",
+            "block": 782429,
+            "blockHash": "0x849b583d512d9067192350f8983cc6942a5e241780055c957ec70dfe0e347a4a",
+            "tx": "ext:782429-1",
+            "logIndex": 2,
+            "topic0": "0xc7796e544b3a8dd3ca1ffe9c6736a1e1e2006f3d5b51ac901da3627612de5129",
+            "status": "finalized"
+        }
+    ]
+}

@@ -30,7 +30,7 @@ import {
   stressCalculator,
   yieldCalculator,
 } from "./calculators.js";
-import { MemoryIntentStore, type IntentStore } from "./store.js";
+import { MemoryIntentStore, type IdentityPersistence, type IntentStore } from "./store.js";
 import { creditRoute, type CreditReadOptions } from "./credit.js";
 import { strategyRoute } from "./strategies.js";
 import { agentAsk, memoryRoute, type AgentRouteOptions } from "./agent.js";
@@ -59,6 +59,14 @@ export interface ApiOptions {
   strategies?: StrategyMarketplace;
   /** SEAM Agent data sources and optional routing model. The route answers 503 when absent. */
   agent?: AgentRouteOptions;
+  /** Durable nonces and sessions (Postgres). In memory when absent (sessions end on restart). */
+  identity?: IdentityPersistence;
+  /** Called after a successful state-changing request in an area, before the response is sent. */
+  afterWrite?: (area: "strategies" | "intents" | "memory") => Promise<void>;
+  /** Public, read-only status of the persistence layer and worker (for /v1/health and /v1/status). */
+  status?: () => Promise<Record<string, unknown>>;
+  /** Assets with reviewed provider mappings (served by /v1/markets/assets). */
+  marketAssets?: { asset: string; providers: string[] }[];
 }
 
 /** bigint -> decimal string, recursively, so chain values survive JSON. */
@@ -83,7 +91,12 @@ export function createApi(o: ApiOptions): {
     audience: o.origin,
     chainId: o.chainId,
     ttlMs: 5 * 60_000,
-    store: new MemoryNonceStore(),
+    store: o.identity
+      ? {
+          issue: (n, a, e) => o.identity!.issueNonce(n, a, e),
+          consume: (n, a, t) => o.identity!.consumeNonce(n, a, t),
+        }
+      : new MemoryNonceStore(),
     now,
   });
   const sessions = new SessionSigner(o.sessionSecret, now);
@@ -95,6 +108,7 @@ export function createApi(o: ApiOptions): {
         providers: o.providers,
         maxAgeMs: 5 * 60_000,
         maxDeviationBps: 200,
+        crossCheck: o.providers.length > 1,
         now,
       })
     : null;
@@ -108,10 +122,18 @@ export function createApi(o: ApiOptions): {
         }
       : {};
 
-  function session(req: IncomingMessage): SessionClaims | null {
+  // Sessions are resolved once per request (signature, expiry, then the durable revocation check).
+  const resolved = new WeakMap<IncomingMessage, SessionClaims | null>();
+  async function resolveSession(req: IncomingMessage): Promise<SessionClaims | null> {
     const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
     const token = bearer ?? parseCookies(req.headers.cookie)[COOKIE];
-    return token ? sessions.verify(token, o.origin) : null;
+    let claims = token ? sessions.verify(token, o.origin) : null;
+    if (claims && o.identity && !(await o.identity.sessionActive(claims.sid, now()))) claims = null;
+    resolved.set(req, claims);
+    return claims;
+  }
+  function session(req: IncomingMessage): SessionClaims | null {
+    return resolved.get(req) ?? null;
   }
 
   function requireUser(req: IncomingMessage): SessionClaims {
@@ -147,6 +169,7 @@ export function createApi(o: ApiOptions): {
         return;
       }
       if (method === "POST") checkCsrf(req);
+      await resolveSession(req);
 
       if (method === "GET" && path === "/v1/health") {
         return send(
@@ -157,9 +180,20 @@ export function createApi(o: ApiOptions): {
             chainId: o.chainId,
             marketData: aggregator ? "configured" : "not-configured",
             missingProviderKeys: o.missingProviderKeys ?? [],
+            persistence: o.identity ? "postgres" : "memory",
           },
           extra,
         );
+      }
+      if (method === "GET" && path === "/v1/status") {
+        if (!o.status) throw new HttpError(503, "Status is not configured.", "status-unconfigured");
+        let body: Record<string, unknown>;
+        try {
+          body = await o.status();
+        } catch {
+          throw new HttpError(503, "The database is unavailable.", "db-unavailable");
+        }
+        return send(res, 200, jsonSafe(body), extra);
       }
       if (method === "POST" && path === "/v1/auth/challenge") {
         if (!authLimiter.take(ip))
@@ -167,7 +201,7 @@ export function createApi(o: ApiOptions): {
         const body = (await readJson(req)) as { address?: unknown };
         if (typeof body?.address !== "string")
           throw new HttpError(400, "address is required.", "bad-request");
-        const { message, fields } = issuer.issue(body.address);
+        const { message, fields } = await issuer.issueAsync(body.address);
         return send(res, 200, { message, nonce: fields.nonce, expiresAt: fields.expiresAt }, extra);
       }
       if (method === "POST" && path === "/v1/auth/verify") {
@@ -178,6 +212,13 @@ export function createApi(o: ApiOptions): {
           throw new HttpError(400, "message and signature are required.", "bad-request");
         const address = await issuer.verify(body.message, body.signature);
         const { token, claims } = sessions.issue(address, o.origin, "signed-in", 12 * 3_600_000);
+        await o.identity?.recordSession({
+          sid: claims.sid,
+          userId: address,
+          scope: claims.scope,
+          issuedAt: claims.iat,
+          expiresAt: claims.exp,
+        });
         const cookie = `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${12 * 3600}${o.secureCookies === false ? "" : "; Secure"}`;
         return send(
           res,
@@ -188,7 +229,10 @@ export function createApi(o: ApiOptions): {
       }
       if (method === "POST" && path === "/v1/auth/logout") {
         const s = session(req);
-        if (s) sessions.revoke(s.sid);
+        if (s) {
+          sessions.revoke(s.sid);
+          await o.identity?.revokeSession(s.sid, now());
+        }
         return send(
           res,
           200,
@@ -232,9 +276,10 @@ export function createApi(o: ApiOptions): {
             res,
             200,
             {
-              intents: intents
-                .list(user.sub)
-                .map((i) => ({ ...i, status: intentActive(i.intent, t) })),
+              intents: (await intents.list(user.sub)).map((i) => ({
+                ...i,
+                status: intentActive(i.intent, t),
+              })),
             },
             extra,
           );
@@ -255,18 +300,20 @@ export function createApi(o: ApiOptions): {
             intent: r.intent,
             createdAt: now(),
           };
-          intents.put(stored);
+          await intents.put(stored);
+          await o.afterWrite?.("intents");
           return send(res, 201, stored, extra);
         }
       }
       const revoke = /^\/v1\/intents\/([0-9a-f-]{36})\/revoke$/.exec(path);
       if (method === "POST" && revoke) {
         const user = requireUser(req);
-        const existing = intents.get(user.sub, revoke[1]);
+        const existing = await intents.get(user.sub, revoke[1]);
         if (!existing) throw new HttpError(404, "Intent not found.", "not-found");
         existing.intent = { ...existing.intent, revoked: true };
         existing.digest = intentDigest(existing.intent);
-        intents.put(existing);
+        await intents.put(existing);
+        await o.afterWrite?.("intents");
         return send(res, 200, existing, extra);
       }
 
@@ -298,6 +345,19 @@ export function createApi(o: ApiOptions): {
         return send(res, 200, { portfolio: value, label: "testnet, read-only" }, extra);
       }
 
+      if (method === "GET" && path === "/v1/markets/assets") {
+        return send(
+          res,
+          200,
+          {
+            assets: o.marketAssets ?? [],
+            configuredProviders: (o.providers ?? []).map((p) => p.id),
+            missingProviderKeys: o.missingProviderKeys ?? [],
+            note: "Portaldot assets are not listed by CoinGecko or CoinMarketCap; their prices come only from on-chain venues.",
+          },
+          extra,
+        );
+      }
       if (method === "GET" && path === "/v1/markets/prices") {
         if (!aggregator)
           throw new HttpError(
@@ -343,7 +403,10 @@ export function createApi(o: ApiOptions): {
           () => requireUser(req).sub,
           () => readJson(req),
         );
-        if (out !== undefined) return send(res, 200, jsonSafe(out), extra);
+        if (out !== undefined) {
+          if (method !== "GET") await o.afterWrite?.("memory");
+          return send(res, 200, jsonSafe(out), extra);
+        }
       }
       if (path.startsWith("/v1/strategies") || path.startsWith("/v1/activations")) {
         const out = await strategyRoute(
@@ -359,7 +422,10 @@ export function createApi(o: ApiOptions): {
           () => readJson(req),
           () => Math.floor(now() / 1000),
         );
-        if (out !== undefined) return send(res, 200, jsonSafe(out), extra);
+        if (out !== undefined) {
+          if (method !== "GET") await o.afterWrite?.("strategies");
+          return send(res, 200, jsonSafe(out), extra);
+        }
       }
       if (path.startsWith("/v1/credit/")) {
         const out = await creditRoute(
