@@ -31,6 +31,7 @@ import { Credit } from "./views/Credit";
 import { Strategies } from "./views/Strategies";
 import { Agent } from "./views/Agent";
 import { Settings } from "./views/Settings";
+import { Activity } from "./views/Activity";
 import { Unavailable } from "./views/Unavailable";
 
 const Swap = lazy(() => import("./views/Swap"));
@@ -251,6 +252,7 @@ export function App() {
                 {tab === "shield" && <Shield />}
                 {tab === "strategies" && <Strategies />}
                 {tab === "agent" && <Agent />}
+                {tab === "activity" && <Activity />}
                 {tab === "settings" && (
                   <Settings pro={pro} setPro={setPro} theme={theme} setTheme={setTheme} />
                 )}
