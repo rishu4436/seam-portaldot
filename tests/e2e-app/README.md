@@ -9,20 +9,22 @@ SEAM API server (`services/api` `createApi`) with fixture data sources. The app 
 - **Hermetic chain:** requests to `*.portaldot.dev` are answered by the test: `chain_getHeader` gets a fixture header
   (network pill), every other method a JSON-RPC error, so chain-backed views (Markets, Liquidity pools) must show their
   fail-closed error state with no numbers.
-- **Covered (19 steps):**
+- **Covered (20 steps):**
   - signed-out state; wallet dialog sign-in;
   - overview: net worth, allocation, lower-bound alert, module statuses, network pill;
   - portfolio as a lower bound when a holding is unpriced; stress-test precondition;
   - agent chat: deterministic answers, mode gating, refinancing without steps in planning and with 4 unsigned steps in
     explicit-approval;
   - strategies: ranking text, hostile `<img onerror>` text rendered inert, a SEAM-run backtest and a refreshed track
-    record;
+    record; paper trading (start, the honest waiting state, worker-fed bars, a paper result, stop);
   - credit: roles, the refinance table with the best option, and a request built by the API as 2 exact unsigned calls
     (bad input refused, nothing signed);
   - settings memory: save, refused input, the agent reading it, delete everything;
   - markets/liquidity fail closed without chain data; impermanent-loss and yield calculators;
   - Shield: the allowance scan fails closed without chain data (no "No allowances" claim); the call check needs input and
     shows no review when the chain cannot be read;
+  - Activity: a due-soon alert from the account's real loans (not from loans it only lends), the allowance read failure
+    shown instead of "nothing needs your attention", an empty swap journal, and the alert's link into Credit;
   - blocked modules (Earn, Pooled lending, RWA, Bridge, Perpetuals) render "Not available yet" with reasons;
   - command palette (Ctrl+K), theme toggle, Escape closes dialogs;
   - accessibility audit of every module in dark and light themes, signed in: accessible names, one h1, one main,
