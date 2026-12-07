@@ -13,7 +13,13 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 
-export class JsonDocument<T> {
+/** What stateful worker components need from a document (file JsonDocument or Postgres PgDocument). */
+export interface DocLike<T> {
+  get(): T;
+  update<R>(change: (doc: T) => R): R;
+}
+
+export class JsonDocument<T> implements DocLike<T> {
   private value: T;
 
   constructor(

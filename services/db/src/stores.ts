@@ -400,6 +400,19 @@ export class ExecutionClaims {
     );
   }
 
+  /** Give up a claim whose effect provably did not happen (e.g. failed before submission). */
+  async release(effectKey: string): Promise<void> {
+    await this.db.query("DELETE FROM seam_execution_claims WHERE effect_key = $1", [effectKey]);
+  }
+
+  async count(prefix = ""): Promise<number> {
+    const r = await this.db.query<{ n: string }>(
+      "SELECT count(*) AS n FROM seam_execution_claims WHERE starts_with(effect_key, $1)",
+      [prefix],
+    );
+    return num(r.rows[0]?.n ?? 0);
+  }
+
   async get(
     effectKey: string,
   ): Promise<{ owner: string; claimedAt: number; outcome: unknown } | undefined> {

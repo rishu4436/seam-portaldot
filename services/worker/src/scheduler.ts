@@ -3,7 +3,7 @@
  * re-running the scheduler (or several schedulers) never creates a second job for the same slot.
  */
 import { intentActive, type FinancialIntent } from "@seam/intents";
-import type { JobQueue } from "./queue.js";
+import type { Job, JobQueue } from "./queue.js";
 
 export const INTENT_JOB = "intent-execution";
 
@@ -47,6 +47,57 @@ export function scheduleIntents(
     const key = slotKey(intent, slot);
     const runAt = (intent.createdAt + slot * intent.schedule!.everySeconds) * 1000;
     const { created } = queue.enqueue<IntentJobPayload>(
+      INTENT_JOB,
+      key,
+      { intent, slot },
+      runAt,
+      nowMs,
+    );
+    if (created) enqueued.push(key);
+  }
+  return { enqueued, cancelled };
+}
+
+/** Queue operations the async scheduler needs (file JobQueue or @seam/db PgJobQueue). */
+export interface SchedulerQueue {
+  enqueue<P>(
+    kind: string,
+    key: string,
+    payload: P,
+    runAt: number,
+    now: number,
+  ): { created: boolean } | Promise<{ created: boolean }>;
+  list(status?: "pending"): Job[] | Promise<Job[]>;
+  cancel(key: string, now: number): boolean | Promise<boolean>;
+}
+
+/** Same as `scheduleIntents`, for an async (Postgres) queue. */
+export async function scheduleIntentsAsync(
+  queue: SchedulerQueue,
+  intents: FinancialIntent[],
+  nowMs: number,
+): Promise<{ enqueued: string[]; cancelled: string[] }> {
+  const now = Math.floor(nowMs / 1000);
+  const enqueued: string[] = [];
+  const cancelled: string[] = [];
+  let pending: Job[] | undefined;
+  for (const intent of intents) {
+    const slot = currentSlot(intent, now);
+    if (slot === null) {
+      pending ??= await queue.list("pending");
+      for (const j of pending)
+        if (
+          j.kind === INTENT_JOB &&
+          (j.payload as IntentJobPayload).intent.strategyId === intent.strategyId &&
+          (j.payload as IntentJobPayload).intent.owner.account === intent.owner.account &&
+          (await queue.cancel(j.key, nowMs))
+        )
+          cancelled.push(j.key);
+      continue;
+    }
+    const key = slotKey(intent, slot);
+    const runAt = (intent.createdAt + slot * intent.schedule!.everySeconds) * 1000;
+    const { created } = await queue.enqueue<IntentJobPayload>(
       INTENT_JOB,
       key,
       { intent, slot },

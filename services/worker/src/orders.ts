@@ -16,11 +16,13 @@ import {
   type PriceObservation,
 } from "@seam/intents";
 import type { SeamEvent } from "@seam/notifications";
-import { JsonDocument } from "./file-store.js";
+import { JsonDocument, type DocLike } from "./file-store.js";
 
-type Raw = Record<string, { order: Order; state: OrderState }>;
+export type OrderBook = Record<string, { order: Order; state: OrderState }>;
+type Raw = OrderBook;
 
-function revive(raw: unknown): Raw {
+/** Restore bigint fields of a stored order book (they are persisted as decimal strings). */
+export function reviveOrderBook(raw: unknown): Raw {
   // bigint fields are stored as decimal strings; restore the known ones.
   const bigKeys = new Set([
     "limitPriceWad",
@@ -46,7 +48,10 @@ function revive(raw: unknown): Raw {
 }
 
 export interface KeeperOptions {
-  path: string;
+  /** File path for the default file-backed state; ignored when `doc` is given. */
+  path?: string;
+  /** State document (e.g. a Postgres PgDocument). */
+  doc?: DocLike<OrderBook>;
   observe: (order: Order) => Promise<PriceObservation>;
   execute: (
     order: Order,
@@ -66,11 +71,12 @@ export interface CheckResult {
 }
 
 export class OrderKeeper {
-  private readonly doc: JsonDocument<Raw>;
+  private readonly doc: DocLike<Raw>;
   private readonly now: () => number;
 
   constructor(private readonly o: KeeperOptions) {
-    this.doc = new JsonDocument<Raw>(o.path, () => ({}), revive);
+    if (!o.doc && !o.path) throw new Error("OrderKeeper needs a path or a doc");
+    this.doc = o.doc ?? new JsonDocument<Raw>(o.path!, () => ({}), reviveOrderBook);
     this.now = o.now ?? (() => Math.floor(Date.now() / 1000));
   }
 
