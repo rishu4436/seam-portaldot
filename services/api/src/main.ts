@@ -18,7 +18,7 @@ import {
   createDb,
   migrate,
 } from "@seam/db";
-import { WorkerRuntime, httpEthRpc } from "@seam/worker";
+import { WorkerRuntime, httpEthRpc, lazySubstrateIndexer } from "@seam/worker";
 import type { StoredIntent } from "./store.js";
 
 const env = process.env;
@@ -139,6 +139,31 @@ const runtime =
                   abiVersion: "SeamP2PCredit@1",
                 },
               ],
+        // Authoritative credit event stream: finalized System.Events (eth_getLogs misses revive.call events on V3).
+        customIndexers:
+          env.SEAM_INDEX_CREDIT === "0"
+            ? []
+            : [
+                {
+                  stream: "v3-credit-substrate",
+                  create: lazySubstrateIndexer(
+                    env.SEAM_V3_WS_URL ?? "wss://test-node-v3.portaldot.dev",
+                    {
+                      stream: "v3-credit-substrate",
+                      genesisHash:
+                        "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd",
+                      chainLabel: "portaldot-v3",
+                      contracts: [
+                        creditDeployment?.credit ?? "0x635c63e571ed25dd498582cf3a7b6e6214616764",
+                      ],
+                      startBlock: Number(env.SEAM_CREDIT_START_BLOCK ?? 782270),
+                      batchBlocks: 100,
+                      maxBatchesPerTick: 10,
+                      abiVersion: "SeamP2PCredit@1",
+                    },
+                  ),
+                },
+              ],
         log: (l) => console.log(l),
       })
     : undefined;
@@ -162,14 +187,14 @@ const persistence: Partial<ApiOptions> = db
         if (area === "intents") runtime?.wake();
       },
       status: async () => {
-        const [jobs, workers, credit] = await Promise.all([
+        const [jobs, workers, credit, creditSub] = await Promise.all([
           runtime?.queue.counts(),
           heartbeats!.list(),
           runtime?.events.cursor("v3-credit"),
+          runtime?.events.cursor("v3-credit-substrate"),
         ]);
-        const creditEvents = runtime
-          ? (await runtime.events.events("v3-credit", "finalized", 1000)).length
-          : undefined;
+        const count = async (s: string) =>
+          runtime ? (await runtime.events.events(s, "finalized", 5000)).length : undefined;
         return {
           persistence: "postgres",
           worker: runtime
@@ -187,7 +212,18 @@ const persistence: Partial<ApiOptions> = db
           heartbeats: workers
             .slice(0, 10)
             .map((w) => ({ workerId: w.workerId, startedAt: w.startedAt, lastBeat: w.lastBeat })),
-          indexer: { "v3-credit": { cursor: credit, finalizedEvents: creditEvents } },
+          indexer: {
+            "v3-credit": {
+              source: "eth_getLogs (ethTransact logs only)",
+              cursor: credit,
+              finalizedEvents: await count("v3-credit"),
+            },
+            "v3-credit-substrate": {
+              source: "finalized System.Events Revive.ContractEmitted",
+              cursor: creditSub,
+              finalizedEvents: await count("v3-credit-substrate"),
+            },
+          },
         };
       },
     }

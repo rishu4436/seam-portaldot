@@ -1,0 +1,24 @@
+# Wakes the free Render API (and its in-process worker) a few times a day so the worker backfills finalized
+# chain events and runs due jobs even when nobody uses the app. Kept infrequent on purpose: all free Render
+# services in a workspace share 750 instance-hours a month, and each wake keeps the service up ~15 minutes.
+# For continuous monitoring, move the API to a paid instance (no sleep) and delete this workflow.
+name: Keepalive
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake the API and read worker status
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /tmp/h.json -w '%{http_code}' --max-time 60 https://seam-portaldot-api-ccsv.onrender.com/v1/health) || true
+            if [ "$code" = "200" ]; then cat /tmp/h.json; echo; break; fi
+            sleep 20
+          done
+          curl -s --max-time 60 https://seam-portaldot-api-ccsv.onrender.com/v1/status | head -c 4000; echo

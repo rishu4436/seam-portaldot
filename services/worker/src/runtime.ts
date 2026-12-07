@@ -55,6 +55,11 @@ export interface RuntimeOptions {
   /** Handlers wrapped with the durable once-only gate. Self-test is always gated. */
   gated?: string[];
   indexers?: IndexerConfig[];
+  /** Other indexers (e.g. SubstrateEventIndexer) built on this runtime's event store. */
+  customIndexers?: {
+    stream: string;
+    create: (store: ChainEventStore) => { tick(): Promise<{ caughtUp: boolean }> };
+  }[];
   idleMs?: number;
   indexerIntervalMs?: number;
   leaseMs?: number;
@@ -84,8 +89,8 @@ export class WorkerRuntime {
   private readonly beats: WorkerHeartbeats;
   private readonly worker: Worker;
   private readonly indexers: {
-    cfg: IndexerConfig;
-    ix: KvmLogIndexer;
+    stream: string;
+    ix: { tick(): Promise<{ caughtUp: boolean }> };
     nextAt: number;
     failures: number;
   }[];
@@ -134,13 +139,21 @@ export class WorkerRuntime {
         o.log?.(`[worker ${id}] ${e.type} ${e.jobKey ?? ""} ${e.detail ?? ""}`.trim());
       },
     });
-    this.indexers = (o.indexers ?? []).map((cfg) => ({
-      cfg,
-      ix: new KvmLogIndexer({ ...cfg, store: this.events, provisional: true }),
-      nextAt: 0,
-      failures: 0,
-    }));
-    for (const i of this.indexers) this.status.indexers[i.cfg.stream] = {};
+    this.indexers = [
+      ...(o.indexers ?? []).map((cfg) => ({
+        stream: cfg.stream,
+        ix: new KvmLogIndexer({ ...cfg, store: this.events, provisional: true }),
+        nextAt: 0,
+        failures: 0,
+      })),
+      ...(o.customIndexers ?? []).map((c) => ({
+        stream: c.stream,
+        ix: c.create(this.events),
+        nextAt: 0,
+        failures: 0,
+      })),
+    ];
+    for (const i of this.indexers) this.status.indexers[i.stream] = {};
   }
 
   get id(): string {
@@ -166,16 +179,15 @@ export class WorkerRuntime {
 
   private async runIndexers(): Promise<void> {
     for (const i of this.indexers) {
-      const s = this.status.indexers[i.cfg.stream]!;
+      const s = this.status.indexers[i.stream]!;
       if (s.halted || this.now() < i.nextAt) continue;
       try {
-        let r = await i.ix.tick();
-        // gap backfill: keep going (bounded) while behind finality
-        for (let k = 0; !r.caughtUp && k < 20 && !this.stopping; k += 1) r = await i.ix.tick();
+        const r = await i.ix.tick();
         s.lastResult = r;
         delete s.lastError;
         i.failures = 0;
-        i.nextAt = this.now() + this.indexerMs;
+        // gap backfill: while behind finality, run again on the next loop (jobs still get turns)
+        i.nextAt = r.caughtUp ? this.now() + this.indexerMs : this.now();
       } catch (e) {
         s.lastError = (e as Error).message;
         if (e instanceof RecoveryRequiredError) s.halted = true;
