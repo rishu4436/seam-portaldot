@@ -29,7 +29,12 @@ const step = async (name, fn) => {
     results.push({ name, ok: true, ms: Date.now() - t0, ...(detail ? { detail } : {}) });
     console.error(`  ✓ ${name} (${Date.now() - t0} ms)`);
   } catch (e) {
-    results.push({ name, ok: false, ms: Date.now() - t0, error: String(e?.message ?? e).slice(0, 500) });
+    results.push({
+      name,
+      ok: false,
+      ms: Date.now() - t0,
+      error: String(e?.message ?? e).slice(0, 500),
+    });
     console.error(`  ✗ ${name}: ${e?.message ?? e}`);
   }
 };
@@ -43,7 +48,10 @@ function findChrome() {
   }
   const cache = join(homedir(), ".cache/ms-playwright");
   if (existsSync(cache))
-    for (const d of readdirSync(cache).filter((x) => /^chromium-\d+$/.test(x)).sort().reverse()) {
+    for (const d of readdirSync(cache)
+      .filter((x) => /^chromium-\d+$/.test(x))
+      .sort()
+      .reverse()) {
       const p = join(cache, d, "chrome-linux64/chrome");
       if (existsSync(p)) return p;
     }
@@ -62,10 +70,15 @@ const pair = new Keyring({ type: "sr25519", ss58Format: 42 }).addFromUri("//Seam
 const ME = pair.address;
 
 async function signIn() {
-  const c = await (await api("/v1/auth/challenge", { method: "POST", body: JSON.stringify({ address: ME }) })).json();
+  const c = await (
+    await api("/v1/auth/challenge", { method: "POST", body: JSON.stringify({ address: ME }) })
+  ).json();
   const r = await api("/v1/auth/verify", {
     method: "POST",
-    body: JSON.stringify({ message: c.message, signature: u8aToHex(pair.sign(stringToU8a(c.message))) }),
+    body: JSON.stringify({
+      message: c.message,
+      signature: u8aToHex(pair.sign(stringToU8a(c.message))),
+    }),
   });
   assert.equal(r.status, 200, `verify ${r.status}`);
   return (await r.json()).token;
@@ -79,7 +92,10 @@ await step("API is up (cold start allowed) and reports its persistence mode", as
       const r = await api("/v1/health");
       if (r.status === 200) {
         health = await r.json();
-        return { persistence: health.persistence ?? "memory (pre-Postgres build)", missingProviderKeys: health.missingProviderKeys };
+        return {
+          persistence: health.persistence ?? "memory (pre-Postgres build)",
+          missingProviderKeys: health.missingProviderKeys,
+        };
       }
     } catch {
       /* cold start */
@@ -92,17 +108,24 @@ await step("API is up (cold start allowed) and reports its persistence mode", as
 if (phase === "all" || phase === "browser") {
   await step("CORS allows only the hosted frontend origin", async () => {
     const ok = await fetch(API + "/v1/strategies", { headers: { origin: ORIGIN } });
-    const bad = await fetch(API + "/v1/strategies", { headers: { origin: "https://evil.example" } });
+    const bad = await fetch(API + "/v1/strategies", {
+      headers: { origin: "https://evil.example" },
+    });
     assert.equal(ok.headers.get("access-control-allow-origin"), ORIGIN);
     assert.equal(bad.headers.get("access-control-allow-origin"), null);
   });
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ["--no-sandbox"] });
+  const browser = await chromium.launch({
+    executablePath: findChrome(),
+    headless: true,
+    args: ["--no-sandbox"],
+  });
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   const problems = [];
   page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
-    if (m.type() === "error" && !/status of (4\d\d)/.test(m.text())) problems.push(`console: ${m.text()}`);
+    if (m.type() === "error" && !/status of (4\d\d)/.test(m.text()))
+      problems.push(`console: ${m.text()}`);
   });
   for (const path of ["/", "/console.html", "/console.html?view=defi", "/app.html"])
     await step(`hosted page ${path} loads without script errors`, async () => {
@@ -113,28 +136,38 @@ if (phase === "all" || phase === "browser") {
       assert.deepEqual(problems, []);
       return { title: await page.title() };
     });
-  await step("hosted app: wallet sign-in against the hosted API (real signature check)", async () => {
-    await page.exposeFunction("__seamSign", (hex) => u8aToHex(pair.sign(u8aWrapBytes(hexToU8a(hex)))));
-    await ctx.addInitScript((address) => {
-      window.injectedWeb3 = {
-        "seam-hosted-e2e": {
-          version: "0.0.0",
-          enable: async () => ({
-            accounts: { get: async () => [{ address, name: "Hosted E2E" }] },
-            signer: { signRaw: async (p) => ({ id: 1, signature: await window.__seamSign(p.data) }) },
-          }),
-        },
-      };
-    }, ME);
-    problems.length = 0;
-    await page.goto(`${APP}/app.html?tab=overview`, { waitUntil: "networkidle", timeout: 90_000 });
-    await page.getByTestId("sign-in").click();
-    await page.getByTestId("signed-in").waitFor({ timeout: 90_000 });
-    assert.equal(await page.getByTestId("signed-in").getAttribute("title"), ME);
-    await page.waitForTimeout(3_000);
-    await page.screenshot({ path: "/tmp/seam-hosted-app-signed-in.png", fullPage: true });
-    return { address: ME, consoleProblems: problems.slice(0, 5) };
-  });
+  await step(
+    "hosted app: wallet sign-in against the hosted API (real signature check)",
+    async () => {
+      await page.exposeFunction("__seamSign", (hex) =>
+        u8aToHex(pair.sign(u8aWrapBytes(hexToU8a(hex)))),
+      );
+      await ctx.addInitScript((address) => {
+        window.injectedWeb3 = {
+          "seam-hosted-e2e": {
+            version: "0.0.0",
+            enable: async () => ({
+              accounts: { get: async () => [{ address, name: "Hosted E2E" }] },
+              signer: {
+                signRaw: async (p) => ({ id: 1, signature: await window.__seamSign(p.data) }),
+              },
+            }),
+          },
+        };
+      }, ME);
+      problems.length = 0;
+      await page.goto(`${APP}/app.html?tab=overview`, {
+        waitUntil: "networkidle",
+        timeout: 90_000,
+      });
+      await page.getByTestId("sign-in").click();
+      await page.getByTestId("signed-in").waitFor({ timeout: 90_000 });
+      assert.equal(await page.getByTestId("signed-in").getAttribute("title"), ME);
+      await page.waitForTimeout(3_000);
+      await page.screenshot({ path: "/tmp/seam-hosted-app-signed-in.png", fullPage: true });
+      return { address: ME, consoleProblems: problems.slice(0, 5) };
+    },
+  );
   await step("hosted app: live V3 portfolio read for the signed-in address renders", async () => {
     await page.getByTestId("net-worth").waitFor({ timeout: 90_000 });
     return { netWorth: (await page.getByTestId("net-worth").innerText()).slice(0, 120) };
@@ -160,16 +193,32 @@ if (phase === "all" || phase === "write") {
       network: CHAIN,
       allowedAssets: [`${CHAIN}/native:0`, `${CHAIN}/asset:8801000`],
       allowedProtocols: ["portaldot-native-dex"],
-      objective: { kind: "accumulate", buyAsset: `${CHAIN}/asset:8801000`, payAsset: `${CHAIN}/native:0`, amountPerExecution: "100" },
+      objective: {
+        kind: "accumulate",
+        buyAsset: `${CHAIN}/asset:8801000`,
+        payAsset: `${CHAIN}/native:0`,
+        amountPerExecution: "100",
+      },
       initialCapital: "1000",
       capitalAsset: `${CHAIN}/native:0`,
-      limits: { maxSpendTotal: "500", maxSpendPerExecution: "100", maxExecutionsPerDay: 1, maxSlippageBps: 100, maxFeeBps: 100, cooldownSeconds: 3600 },
+      limits: {
+        maxSpendTotal: "500",
+        maxSpendPerExecution: "100",
+        maxExecutionsPerDay: 1,
+        maxSlippageBps: 100,
+        maxFeeBps: 100,
+        cooldownSeconds: 3600,
+      },
       authorization: "explicit-approval",
       createdAt: now - 10,
       expiresAt: now + 7 * 86400,
       expectedOutcome: "hosted persistence test (no schedule, never executes)",
     };
-    const i = await api("/v1/intents", { method: "POST", headers: bearer(token), body: JSON.stringify(intent) });
+    const i = await api("/v1/intents", {
+      method: "POST",
+      headers: bearer(token),
+      body: JSON.stringify(intent),
+    });
     const ib = await i.json();
     assert.equal(i.status, 201, JSON.stringify(ib).slice(0, 300));
     return { intentId: ib.id, user: ME };
@@ -190,12 +239,16 @@ if (phase === "all" || phase === "verify") {
   });
   await step("logout revokes the session in the database", async () => {
     const token = readFileSync(TOKEN_FILE, "utf8").trim();
-    assert.equal((await api("/v1/auth/logout", { method: "POST", headers: bearer(token), body: "{}" })).status, 200);
+    assert.equal(
+      (await api("/v1/auth/logout", { method: "POST", headers: bearer(token), body: "{}" })).status,
+      200,
+    );
     assert.equal((await api("/v1/me", { headers: bearer(token) })).status, 401);
   });
 }
 
 const report = { at: new Date().toISOString(), app: APP, api: API, phase, health, results };
-if (process.env.SEAM_HOSTED_REPORT) writeFileSync(process.env.SEAM_HOSTED_REPORT, JSON.stringify(report, null, 2));
+if (process.env.SEAM_HOSTED_REPORT)
+  writeFileSync(process.env.SEAM_HOSTED_REPORT, JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
 process.exit(results.every((r) => r.ok) ? 0 : 1);
