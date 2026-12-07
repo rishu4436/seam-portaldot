@@ -8,7 +8,18 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { StrategyMarketplace, type MarketplaceOptions } from "@seam/strategies";
 import { AgentMemory, InMemoryMemoryStore } from "@seam/agent";
 import { newsFromEnv, portfolioSnapshotFromV3, providerFromEnv } from "./agent.js";
-import { createApi } from "./server.js";
+import { createApi, type ApiOptions } from "./server.js";
+import {
+  PgDocument,
+  PgIdentityStore,
+  PgIntentStore,
+  PgMemoryStore,
+  WorkerHeartbeats,
+  createDb,
+  migrate,
+} from "@seam/db";
+import { WorkerRuntime, httpEthRpc } from "@seam/worker";
+import type { StoredIntent } from "./store.js";
 
 const env = process.env;
 const required = ["SEAM_SESSION_SECRET", "SEAM_API_ORIGIN", "SEAM_API_DOMAIN"];
@@ -50,12 +61,26 @@ const marketOptions: MarketplaceOptions = {
   moderators: (env.SEAM_MODERATORS ?? "").split(",").filter(Boolean),
   paperFeeds: ["seam-worker"],
 };
+// Persistence: PostgreSQL when DATABASE_URL is set (users, sessions, nonces, intents, agent memory,
+// strategy marketplace, worker jobs and chain events); otherwise in memory with optional JSON snapshots.
+const db = env.DATABASE_URL ? createDb(env.DATABASE_URL, { max: 5 }) : undefined;
+if (db) {
+  await migrate(db);
+  console.log(`persistence: postgres (${db.label})`);
+}
+type Snapshot = ReturnType<StrategyMarketplace["snapshot"]>;
+const strategyDoc = db
+  ? await PgDocument.open<{ snapshot: Snapshot | null }>(db, "strategy-marketplace", () => ({
+      snapshot: null,
+    }))
+  : undefined;
 const marketFile = env.SEAM_STRATEGIES_FILE;
-const strategies =
-  marketFile && existsSync(marketFile)
+const strategies = strategyDoc?.get().snapshot
+  ? StrategyMarketplace.restore(marketOptions, strategyDoc.get().snapshot!)
+  : marketFile && existsSync(marketFile)
     ? StrategyMarketplace.restore(marketOptions, JSON.parse(readFileSync(marketFile, "utf8")))
     : new StrategyMarketplace(marketOptions);
-if (marketFile) {
+if (marketFile && !db) {
   let last = "";
   const persist = () => {
     const json = JSON.stringify(strategies.snapshot());
@@ -67,17 +92,19 @@ if (marketFile) {
   setInterval(persist, 15_000).unref();
   onShutdown.push(persist);
 }
-// Agent memory: user-written preferences, in memory, optionally persisted to a JSON snapshot (mode 0600).
+// Agent memory: user-written preferences (Postgres, or in memory with an optional 0600 JSON snapshot).
 const memoryFile = env.SEAM_AGENT_MEMORY_FILE;
-const memoryStore =
-  memoryFile && existsSync(memoryFile)
+const fileMemory = db
+  ? undefined
+  : memoryFile && existsSync(memoryFile)
     ? InMemoryMemoryStore.restore(JSON.parse(readFileSync(memoryFile, "utf8")))
     : new InMemoryMemoryStore();
+const memoryStore = db ? (new PgMemoryStore(db) as unknown as InMemoryMemoryStore) : fileMemory!;
 const agentMemory = new AgentMemory(memoryStore);
-if (memoryFile) {
+if (memoryFile && fileMemory) {
   let last = "";
   const persist = () => {
-    const json = JSON.stringify(memoryStore.snapshot());
+    const json = JSON.stringify(fileMemory.snapshot());
     if (json === last) return;
     writeFileSync(`${memoryFile}.tmp`, json, { mode: 0o600 });
     renameSync(`${memoryFile}.tmp`, memoryFile);
@@ -86,9 +113,88 @@ if (memoryFile) {
   setInterval(persist, 15_000).unref();
   onShutdown.push(persist);
 }
+// Worker: runs inside this web service when SEAM_WORKER=1 (free hosting has no background workers).
+const runtime =
+  db && env.SEAM_WORKER === "1"
+    ? new WorkerRuntime({
+        db,
+        workerId: env.SEAM_WORKER_ID ?? `api-${env.RENDER_INSTANCE_ID ?? process.pid}`,
+        idleMs: Number(env.SEAM_WORKER_IDLE_MS ?? 20 * 60_000),
+        indexerIntervalMs: Number(env.SEAM_INDEXER_INTERVAL_MS ?? 20 * 60_000),
+        leaseMs: Number(env.SEAM_WORKER_LEASE_MS ?? 60_000),
+        indexers:
+          env.SEAM_INDEX_CREDIT === "0"
+            ? []
+            : [
+                {
+                  stream: "v3-credit",
+                  chainId: 420420777,
+                  rpc: httpEthRpc(
+                    env.SEAM_V3_EVM_RPC_URL ?? "https://test-evm-rpc-v3.portaldot.dev",
+                  ),
+                  addresses: [
+                    creditDeployment?.credit ?? "0x635c63e571ed25dd498582cf3a7b6e6214616764",
+                  ],
+                  startBlock: Number(env.SEAM_CREDIT_START_BLOCK ?? 782270),
+                  abiVersion: "SeamP2PCredit@1",
+                },
+              ],
+        log: (l) => console.log(l),
+      })
+    : undefined;
+if (runtime) {
+  await runtime.start();
+  console.log(`worker ${runtime.id} running in-process`);
+  onShutdown.push(() => void runtime.stop());
+}
+const heartbeats = db ? new WorkerHeartbeats(db) : undefined;
+const persistence: Partial<ApiOptions> = db
+  ? {
+      identity: new PgIdentityStore(db),
+      intents: new PgIntentStore<StoredIntent["intent"]>(db) as unknown as ApiOptions["intents"],
+      afterWrite: async (area) => {
+        if (area === "strategies" && strategyDoc) {
+          strategyDoc.update((d) => {
+            d.snapshot = strategies.snapshot();
+          });
+          await strategyDoc.flush();
+        }
+        if (area === "intents") runtime?.wake();
+      },
+      status: async () => {
+        const [jobs, workers, credit] = await Promise.all([
+          runtime?.queue.counts(),
+          heartbeats!.list(),
+          runtime?.events.cursor("v3-credit"),
+        ]);
+        const creditEvents = runtime
+          ? (await runtime.events.events("v3-credit", "finalized", 1000)).length
+          : undefined;
+        return {
+          persistence: "postgres",
+          worker: runtime
+            ? {
+                id: runtime.id,
+                startedAt: runtime.status.startedAt,
+                loops: runtime.status.loops,
+                jobsProcessed: runtime.status.jobsProcessed,
+                lastLoopAt: runtime.status.lastLoopAt,
+                lastError: runtime.status.lastError,
+                indexers: runtime.status.indexers,
+              }
+            : "not running in this process",
+          jobs,
+          heartbeats: workers
+            .slice(0, 10)
+            .map((w) => ({ workerId: w.workerId, startedAt: w.startedAt, lastBeat: w.lastBeat })),
+          indexer: { "v3-credit": { cursor: credit, finalizedEvents: creditEvents } },
+        };
+      },
+    }
+  : {};
 process.on("SIGTERM", () => {
   for (const f of onShutdown) f();
-  process.exit(0);
+  setTimeout(() => process.exit(0), 500).unref();
 });
 const newsProvider = newsFromEnv(env);
 const assetSymbols: Record<string, string> = Object.fromEntries(
@@ -102,6 +208,7 @@ const v3Rpc = () =>
     timeoutMs: 20_000,
   });
 const { server } = createApi({
+  ...persistence,
   agent:
     env.SEAM_AGENT === "0"
       ? undefined
