@@ -16,9 +16,7 @@
   "contract": {
     "name": "flipper",
     "version": "0.1.0",
-    "authors": [
-      "SEAM team"
-    ],
+    "authors": ["SEAM team"],
     "description": "Verbatim Flipper from the Portaldot KASM guide ch. 1.2.2 (size and cost baseline only)",
     "license": "MIT"
   },
@@ -30,24 +28,17 @@
           {
             "label": "init_value",
             "type": {
-              "displayName": [
-                "bool"
-              ],
+              "displayName": ["bool"],
               "type": 0
             }
           }
         ],
         "default": false,
-        "docs": [
-          "Constructor: initialize the contract state"
-        ],
+        "docs": ["Constructor: initialize the contract state"],
         "label": "new",
         "payable": false,
         "returnType": {
-          "displayName": [
-            "ink_primitives",
-            "ConstructorResult"
-          ],
+          "displayName": ["ink_primitives", "ConstructorResult"],
           "type": 2
         },
         "selector": "0x9bae9d5e"
@@ -56,67 +47,47 @@
     "docs": [],
     "environment": {
       "accountId": {
-        "displayName": [
-          "AccountId"
-        ],
+        "displayName": ["AccountId"],
         "type": 6
       },
       "balance": {
-        "displayName": [
-          "Balance"
-        ],
+        "displayName": ["Balance"],
         "type": 9
       },
       "blockNumber": {
-        "displayName": [
-          "BlockNumber"
-        ],
+        "displayName": ["BlockNumber"],
         "type": 12
       },
       "chainExtension": {
-        "displayName": [
-          "ChainExtension"
-        ],
+        "displayName": ["ChainExtension"],
         "type": 13
       },
       "hash": {
-        "displayName": [
-          "Hash"
-        ],
+        "displayName": ["Hash"],
         "type": 10
       },
       "maxEventTopics": 4,
       "staticBufferSize": 16384,
       "timestamp": {
-        "displayName": [
-          "Timestamp"
-        ],
+        "displayName": ["Timestamp"],
         "type": 11
       }
     },
     "events": [],
     "lang_error": {
-      "displayName": [
-        "ink",
-        "LangError"
-      ],
+      "displayName": ["ink", "LangError"],
       "type": 4
     },
     "messages": [
       {
         "args": [],
         "default": false,
-        "docs": [
-          " Read the current state"
-        ],
+        "docs": [" Read the current state"],
         "label": "get",
         "mutates": false,
         "payable": false,
         "returnType": {
-          "displayName": [
-            "ink",
-            "MessageResult"
-          ],
+          "displayName": ["ink", "MessageResult"],
           "type": 5
         },
         "selector": "0x2f865bd9"
@@ -124,17 +95,12 @@
       {
         "args": [],
         "default": false,
-        "docs": [
-          " Flip the current state"
-        ],
+        "docs": [" Flip the current state"],
         "label": "flip",
         "mutates": true,
         "payable": false,
         "returnType": {
-          "displayName": [
-            "ink",
-            "MessageResult"
-          ],
+          "displayName": ["ink", "MessageResult"],
           "type": 2
         },
         "selector": "0x633aa551"
@@ -144,25 +110,18 @@
           {
             "label": "new_value",
             "type": {
-              "displayName": [
-                "bool"
-              ],
+              "displayName": ["bool"],
               "type": 0
             }
           }
         ],
         "default": false,
-        "docs": [
-          " Set the state"
-        ],
+        "docs": [" Set the state"],
         "label": "set",
         "mutates": true,
         "payable": false,
         "returnType": {
-          "displayName": [
-            "ink",
-            "MessageResult"
-          ],
+          "displayName": ["ink", "MessageResult"],
           "type": 2
         },
         "selector": "0xe8c45eb6"
@@ -214,11 +173,7 @@
             ]
           }
         },
-        "path": [
-          "flipper",
-          "flipper",
-          "Flipper"
-        ]
+        "path": ["flipper", "flipper", "Flipper"]
       }
     },
     {
@@ -258,9 +213,7 @@
             "type": 4
           }
         ],
-        "path": [
-          "Result"
-        ]
+        "path": ["Result"]
       }
     },
     {
@@ -284,10 +237,7 @@
             ]
           }
         },
-        "path": [
-          "ink_primitives",
-          "LangError"
-        ]
+        "path": ["ink_primitives", "LangError"]
       }
     },
     {
@@ -327,9 +277,7 @@
             "type": 4
           }
         ],
-        "path": [
-          "Result"
-        ]
+        "path": ["Result"]
       }
     },
     {
@@ -345,11 +293,7 @@
             ]
           }
         },
-        "path": [
-          "ink_primitives",
-          "types",
-          "AccountId"
-        ]
+        "path": ["ink_primitives", "types", "AccountId"]
       }
     },
     {
@@ -392,11 +336,7 @@
             ]
           }
         },
-        "path": [
-          "ink_primitives",
-          "types",
-          "Hash"
-        ]
+        "path": ["ink_primitives", "types", "Hash"]
       }
     },
     {
@@ -421,11 +361,7 @@
         "def": {
           "variant": {}
         },
-        "path": [
-          "ink_env",
-          "types",
-          "NoChainExtension"
-        ]
+        "path": ["ink_env", "types", "NoChainExtension"]
       }
     }
   ],
