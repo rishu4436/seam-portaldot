@@ -1,0 +1,63 @@
+{
+ "kind": "seam3-earn-live-read",
+ "network": "Portaldot V3 testnet",
+ "specVersion": 3003,
+ "readAt": "2026-12-13T11:12:43.202Z",
+ "overview": {
+  "block": {
+   "number": 877825,
+   "hash": "0x3c24d2b0f46b13885671bcc680f83b7a17cdea4b6922bfaadfef89b4bfa0a38b"
+  },
+  "pools": [
+   {
+    "id": 1,
+    "state": "Open",
+    "name": null,
+    "memberCount": 9,
+    "maxMembers": 32,
+    "points": "20000000000000000",
+    "bonded": "20000000000000000",
+    "commissionPpb": 1000000000,
+    "commissionMaxPpb": null,
+    "bondedAccount": "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj"
+   }
+  ],
+  "complete": true,
+  "minJoinBond": "100000000000000",
+  "bondingEras": 672,
+  "bondingDays": 168,
+  "activeEra": 245,
+  "currentEra": 245,
+  "existentialDeposit": "10000000000000",
+  "maxUnbondingChunks": 8
+ },
+ "positions": [
+  {
+   "block": {
+    "number": 877825,
+    "hash": "0x3c24d2b0f46b13885671bcc680f83b7a17cdea4b6922bfaadfef89b4bfa0a38b"
+   },
+   "who": "5GQsdXYrNPne8zKoWur4tx5tuZUzwry4TqQHagF3Hdt6tarD",
+   "wallet": {
+    "free": "147309224036914",
+    "reserved": "100000000000000",
+    "frozen": "0"
+   },
+   "member": {
+    "poolId": 1,
+    "points": "0",
+    "bonded": "0",
+    "claimable": "0",
+    "chunks": [
+     {
+      "era": 917,
+      "points": "100000000000000",
+      "balance": "100000000000000",
+      "withdrawable": false
+     }
+    ],
+    "slashingSpans": 0
+   }
+  }
+ ]
+}

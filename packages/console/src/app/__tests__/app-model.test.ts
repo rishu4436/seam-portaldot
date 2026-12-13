@@ -125,7 +125,7 @@ describe("module registry", () => {
       MODULES.filter((m) => m.status === "blocked")
         .map((m) => m.id)
         .sort(),
-    ).toEqual(["bridge", "earn", "lending", "perps", "rwa"]);
+    ).toEqual(["bridge", "lending", "perps", "rwa"]);
   });
   it("ids are unique and resolvable", () => {
     const ids = MODULES.map((m) => m.id);

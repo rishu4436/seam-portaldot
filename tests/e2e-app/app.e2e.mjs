@@ -18,6 +18,7 @@ import { hexToU8a, u8aToHex, u8aWrapBytes } from "@polkadot/util";
 import { createApi } from "@seam/api";
 import { AgentMemory, InMemoryMemoryStore } from "@seam/agent";
 import { StrategyMarketplace } from "@seam/strategies";
+import { createEarnChain, T as TPOT } from "./earn-chain.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const results = [];
@@ -334,6 +335,18 @@ page.on("console", (m) => {
 });
 page.on("dialog", (d) => (problems.push(`dialog: ${d.message()}`), d.dismiss()));
 let signCount = 0;
+let payloadSignCount = 0;
+// A mocked Portaldot V3 chain with nomination pools (real spec-3002 metadata). It answers the public RPC only while the
+// Earn step runs; everywhere else the chain stays offline so chain-backed views must fail closed.
+const earnChain = await createEarnChain({ me: ME, free: 500n * TPOT });
+let earnMode = false;
+await page.exposeFunction("__seamE2ESignPayload", (payload) => {
+  payloadSignCount += 1;
+  const p = earnChain.registry.createType("ExtrinsicPayload", payload, {
+    version: payload.version ?? 4,
+  });
+  return p.sign(pair).signature;
+});
 await page.exposeFunction("__seamE2ESign", (hex) => {
   signCount += 1;
   return u8aToHex(pair.sign(u8aWrapBytes(hexToU8a(hex))));
@@ -346,6 +359,7 @@ await page.addInitScript((address) => {
         accounts: { get: async () => [{ address, name: "E2E" }] },
         signer: {
           signRaw: async (p) => ({ id: 1, signature: await window.__seamE2ESign(p.data) }),
+          signPayload: async (p) => ({ id: 1, signature: await window.__seamE2ESignPayload(p) }),
         },
       }),
     },
@@ -361,6 +375,29 @@ await page.route(/portaldot\.dev/, async (route) => {
     body = JSON.parse(route.request().postData() ?? "{}");
   } catch {
     /* not JSON-RPC */
+  }
+  if (earnMode) {
+    let reply;
+    try {
+      reply = {
+        jsonrpc: "2.0",
+        id: body.id,
+        result: await earnChain.send(body.method, body.params ?? []),
+      };
+    } catch (e) {
+      reply = {
+        jsonrpc: "2.0",
+        id: body.id,
+        error: { code: -32000, message: String(e?.message ?? e) },
+      };
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify(reply, (_k, v) => (typeof v === "bigint" ? v.toString() : v)),
+    });
+    return;
   }
   const reply =
     body.method === "chain_getHeader"
@@ -709,7 +746,6 @@ try {
   );
   await step("blocked modules render fail-closed pages with no actions", async () => {
     for (const [label, re] of [
-      ["Earn", /verifiable APY/],
       ["Pooled lending", /oracle/],
       ["RWA", /real-world assets/],
       ["Bridge", /verified end-to-end/],
@@ -722,14 +758,132 @@ try {
       assert.match(t, re);
       assert.match(await text("main"), /Not available/);
     }
-    await nav("Earn").click();
-    await page.getByTestId("yield-calc").getByRole("button", { name: "Calculate" }).click();
-    await page
-      .getByTestId("yield-apy")
-      .getByText(/^5\.12\d\d%$/)
-      .waitFor();
-    await shot("07-earn-blocked");
+    await shot("07-blocked");
   });
+  await step(
+    "earn: pools and position come from the chain; join, add, unbond and withdraw are wallet-signed once each; bad input never reaches the wallet",
+    async () => {
+      earnMode = true;
+      const dialog = page.getByTestId("earn-dialog");
+      const review = page.getByTestId("earn-review");
+      const signBtn = review.getByRole("button", { name: "Review in wallet and sign" });
+      const check = () => dialog.getByRole("button", { name: "Check before signing" }).click();
+      const refresh = async () => {
+        await page.getByTestId("earn-position").getByRole("button", { name: "Refresh" }).click();
+      };
+      try {
+        await nav("Earn").click();
+        await page
+          .locator('[data-testid="earn-pools"] tbody tr')
+          .first()
+          .waitFor({ timeout: 60_000 });
+        assert.equal(await page.locator("[data-pool]").count(), 3);
+        const pools = await text('[data-testid="earn-pools"]');
+        assert.match(pools, /Seam test pool/);
+        assert.match(pools, /100%/); // pool 1 charges 100% commission: shown, with a warning
+        assert.match(pools, /5%/);
+        assert.match(pools, /Blocked/);
+        assert.equal(await page.getByRole("button", { name: "Join pool 3" }).count(), 0);
+        assert.match(await text("main"), /Unbonding takes 672 eras \(about 168 days\)/);
+        assert.doesNotMatch(await text("main"), /\d\s*%\s*(APY|APR)|(APY|APR)\s*[:\d]/);
+        await page
+          .getByTestId("earn-position")
+          .getByText(/not in a pool/)
+          .waitFor();
+        await shot("07-earn-pools");
+
+        // Below the minimum: SEAM refuses before the wallet is ever asked.
+        await page.getByRole("button", { name: "Join pool 2" }).click();
+        await dialog.getByLabel("Amount (tPOT)").fill("0.5");
+        await check();
+        await review.waitFor();
+        assert.equal(await review.getAttribute("data-ok"), "false");
+        assert.match(
+          await text('[data-testid="earn-review"]'),
+          /minimum to join is 100000000000000/,
+        );
+        assert.ok(await signBtn.isDisabled());
+        assert.equal(payloadSignCount, 0);
+        assert.equal(earnChain.state.submitted.length, 0);
+
+        // A valid join: warnings are shown, then one wallet signature, one submit.
+        await dialog.getByLabel("Amount (tPOT)").fill("2");
+        await check();
+        await page.locator('[data-testid="earn-review"][data-ok="true"]').waitFor();
+        const rv = await text('[data-testid="earn-review"]');
+        assert.match(rv, /Bonded funds are locked/);
+        assert.match(rv, /672 eras \(about 168 days\)/);
+        assert.match(rv, /Existential deposit kept free/);
+        await shot("07b-earn-review");
+        await signBtn.click();
+        await review.getByText(/Submitted once/).waitFor({ timeout: 60_000 });
+        assert.equal(payloadSignCount, 1);
+        assert.equal(earnChain.state.submitted.length, 1);
+        assert.equal(earnChain.state.members[ME].poolId, 2);
+        assert.equal(earnChain.state.members[ME].points, 2n * TPOT);
+        await page.keyboard.press("Escape");
+        await refresh();
+        await page.getByTestId("earn-bonded").getByText("2 tPOT").waitFor({ timeout: 60_000 });
+        assert.match(await text('[data-testid="earn-pool"]'), /#2/);
+        assert.equal(await page.getByRole("button", { name: "Join pool 2" }).count(), 0);
+
+        // A failed signed dry run is refused after signing and nothing is submitted.
+        earnChain.state.dryRunFail = true;
+        await page.getByRole("button", { name: "Add to my stake" }).click();
+        await dialog.getByLabel("Amount (tPOT)").fill("1");
+        await check();
+        await page.locator('[data-testid="earn-review"][data-ok="true"]').waitFor();
+        await signBtn.click();
+        await dialog.getByRole("alert").waitFor({ timeout: 60_000 });
+        assert.match(await text('[data-testid="earn-dialog"]'), /dry run did not pass/);
+        assert.equal(earnChain.state.submitted.length, 1);
+        earnChain.state.dryRunFail = false;
+        await page.keyboard.press("Escape");
+
+        // Unbond part of the stake: a chunk with its unlock era appears, and nothing is withdrawable yet.
+        await page.getByRole("button", { name: "Unbond", exact: true }).click();
+        await dialog.getByLabel("Amount to unbond (tPOT)").fill("0.5");
+        await check();
+        await page.locator('[data-testid="earn-review"][data-ok="true"]').waitFor();
+        assert.match(await text('[data-testid="earn-review"]'), /cannot be cancelled/);
+        await signBtn.click();
+        await review.getByText(/Submitted once/).waitFor({ timeout: 60_000 });
+        assert.equal(earnChain.state.members[ME].points, (15n * TPOT) / 10n);
+        await page.keyboard.press("Escape");
+        await refresh();
+        await page
+          .locator('[data-testid="earn-chunks"] tbody tr[data-chunk="locked"]')
+          .waitFor({ timeout: 60_000 });
+        const chunk = await text('[data-testid="earn-chunks"]');
+        assert.match(chunk, /0\.5 tPOT/);
+        assert.match(chunk, /917/);
+        assert.match(chunk, /In 672 eras \(about 168 days\)/);
+        assert.ok(await page.getByRole("button", { name: "Withdraw unlocked" }).isDisabled());
+        assert.equal(await page.getByRole("button", { name: "Claim rewards" }).isDisabled(), true);
+        await shot("07c-earn-position");
+
+        // Time passes on the (mock) chain: the chunk unlocks and is withdrawn with one signature.
+        earnChain.state.currentEra = 917;
+        await refresh();
+        await page
+          .locator('[data-testid="earn-chunks"] tbody tr[data-chunk="unlocked"]')
+          .waitFor({ timeout: 60_000 });
+        await page.getByRole("button", { name: "Withdraw unlocked" }).click();
+        await check();
+        await page.locator('[data-testid="earn-review"][data-ok="true"]').waitFor();
+        await signBtn.click();
+        await review.getByText(/Submitted once/).waitFor({ timeout: 60_000 });
+        assert.deepEqual(earnChain.state.members[ME].unbonding, {});
+        await page.keyboard.press("Escape");
+        await refresh();
+        await page.getByText("Nothing is unbonding.").waitFor({ timeout: 60_000 });
+        assert.equal(payloadSignCount, 4);
+        assert.equal(earnChain.state.submitted.length, 3);
+      } finally {
+        earnMode = false;
+      }
+    },
+  );
   await step(
     "command palette navigates by keyword; theme toggles; Escape closes dialogs",
     async () => {

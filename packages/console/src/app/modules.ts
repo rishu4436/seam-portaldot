@@ -113,17 +113,11 @@ export const MODULES: ModuleInfo[] = [
   {
     id: "earn",
     label: "Earn",
-    group: "Coming later",
-    status: "blocked",
-    summary: "Native staking through Portaldot nomination pools; yield vaults later.",
-    blocker:
-      "Nomination-pool join and unbond are verified on V3 testnet with real transactions (evidence/testnet-v3/earn/nomination-pool-1797154678.json), but the in-app wallet flow is not built yet. Unbonding takes 672 eras (about 168 days), and a fully unbonding member cannot re-bond until it withdraws. No vault or yield venue with a verifiable APY exists, so SEAM shows no yields.",
-    unblock: [
-      "In-app join / unbond / withdraw flow signed in the user's wallet, with receipt verification",
-      "Reward accrual observed on testnet (pending rewards are 0 so far)",
-      "For vaults: a Portaldot yield protocol with on-chain rate sources",
-    ],
-    keywords: ["yield", "vault", "apy", "staking"],
+    group: "Finance",
+    status: "testnet",
+    summary:
+      "Stake tPOT in native nomination pools, with every figure read from the chain and every step signed in your wallet.",
+    keywords: ["yield", "staking", "pool", "stake", "unbond", "rewards", "apy"],
   },
   {
     id: "lending",

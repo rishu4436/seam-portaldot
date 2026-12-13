@@ -127,3 +127,25 @@ See `evidence/testnet-v3/CHAIN_EVIDENCE_REPORT_v1.md` and `docs/PORTALDOT_KVM_KA
   terminate, remove_code): `kasm/kasm-lifecycle-1797154357.json`. Net 0.4386 tPOT; every deposit was returned.
 - Earn: a fresh key joined nomination pool 1 (1 tPOT) and unbonded: `earn/nomination-pool-1797154678.json`. The SEAM
   wallet could not re-bond while fully unbonding (FullyUnbonding).
+
+## 2026-12-13 16:40–16:45 IST: in-app Earn path (Portaldot V3 testnet, spec 3003)
+
+Code: `packages/chain/src/native-earn.ts` (pool and position reads, five call builders, pre-sign check), the app view
+`packages/console/src/app/views/Earn.tsx`. Scripts: `packages/chain/scripts/earn/v3-earn-read.mjs` (read-only) and
+`v3-earn-app-path.mjs` (the app's helpers with a keyring signature in place of a browser wallet).
+
+- Live read (no spend): `earn/earn-read-1797160363.json`: the one pool (#1, Open, 8 members, 200,000 tPOT bonded, commission
+  100%), minimum join 1 tPOT, bonding 672 eras ≈ 168 days (from chain constants), era 245.
+- Live app path with a fresh key `5GQsdXYrNPne8zKoWur4tx5tuZUzwry4TqQHagF3Hdt6tarD`: SEAM's pre-sign check refused claim,
+  withdraw and a below-minimum join (no transaction), then `join` (1 tPOT, `0x375221a3…f6e5`) and `unbond`
+  (`0x92afea64…bf06`) were prepared, signed, verified against the request, dry-run and submitted once each:
+  `earn/earn-app-path-1797160347.json`. The unbonding chunk appeared at era 917 (era 245 + 672) as not withdrawable;
+  SEAM then blocks bond / compound / claim for the fully unbonded member.
+- FINDING: a member with 0 points cannot bond_extra or claim: the signed dry run fails with
+  `nominationPools.FullyUnbonding` (nothing was submitted). SEAM's pre-sign check blocks it and the app explains it.
+- FINDING: pool #1's commission is 1,000,000,000 ppb (100%), so members earn no rewards from it; the app shows it with a warning.
+- Spend: join 1 tPOT (locked: now unbonding until era 917) + two fees (~0.027 tPOT) + 2.5 tPOT moved to the new key (1.47 tPOT
+  still free there). The failed first attempt with the first fresh key was refused by the dry run: 0 spent.
+- Browser E2E with a mocked chain (real spec 3002 metadata, `tests/e2e-app/earn-chain.mjs`): join below the minimum refused
+  before the wallet, a valid join, a failed signed dry run (not submitted), partial unbond with its unlock era, withdraw after
+  the era passes; 4 wallet signatures, 3 submits.

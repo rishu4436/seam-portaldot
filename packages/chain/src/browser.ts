@@ -1,6 +1,7 @@
 import "./quiet.js"; // must stay first, like index.ts
 export * from "./native-swap.js";
 export * from "./native-approvals.js";
+export * from "./native-earn.js";
 export {
   readRecipientReadiness,
   assessRecipientReadiness,
