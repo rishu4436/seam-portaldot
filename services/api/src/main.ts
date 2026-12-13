@@ -7,7 +7,7 @@ import {
   type FetchLike,
 } from "@seam/market-data";
 import { createJsonRpcTransport } from "@seam/chain";
-import { readV3Portfolio } from "@seam/protocol-adapters";
+import { readV3PoolPrice, readV3Portfolio } from "@seam/protocol-adapters";
 import { createPublicClient, http } from "viem";
 import { CreditReader, assetPrecompileAddress, creditDeploymentFor } from "@seam/credit";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -16,6 +16,7 @@ import { AgentMemory, InMemoryMemoryStore } from "@seam/agent";
 import { newsFromEnv, portfolioSnapshotFromV3, providerFromEnv } from "./agent.js";
 import { createApi, type ApiOptions } from "./server.js";
 import {
+  DocumentConflictError,
   PgDocument,
   PgIdentityStore,
   PgIntentStore,
@@ -24,7 +25,14 @@ import {
   createDb,
   migrate,
 } from "@seam/db";
-import { WorkerRuntime, httpEthRpc, lazySubstrateIndexer } from "@seam/worker";
+import {
+  PaperFeed,
+  WorkerRuntime,
+  httpEthRpc,
+  initialFeedState,
+  lazySubstrateIndexer,
+  type FeedState,
+} from "@seam/worker";
 import type { StoredIntent } from "./store.js";
 
 const env = process.env;
@@ -123,6 +131,85 @@ if (memoryFile && fileMemory) {
   setInterval(persist, 15_000).unref();
   onShutdown.push(persist);
 }
+// During a deploy two instances overlap briefly; a versioned document whose row was written by the other
+// instance is reopened (the newer row wins for the feed; this instance's snapshot wins for strategies).
+let strategyDocRef = strategyDoc;
+const persistStrategies = async () => {
+  if (!strategyDocRef) return;
+  const write = async () => {
+    strategyDocRef!.update((d) => {
+      d.snapshot = strategies.snapshot();
+    });
+    await strategyDocRef!.flush();
+  };
+  try {
+    await write();
+  } catch (e) {
+    if (!(e instanceof DocumentConflictError)) throw e;
+    console.log("strategy snapshot changed elsewhere; reopening and rewriting");
+    strategyDocRef = await PgDocument.open<{ snapshot: Snapshot | null }>(
+      db!,
+      "strategy-marketplace",
+      () => ({ snapshot: null }),
+    );
+    await write();
+  }
+};
+// Paper-trading feed "seam-worker": samples the real V3 native-pool mid price (tPOT per USDb, asset 272431, by default: the deepest live V3 pool on 2026-12-13; no DUCAT pool exists) and
+// pushes completed OHLC bars to every running paper session. State (last bar, held samples) is in Postgres,
+// so a restart never re-emits or backfills.
+const paperAsset = Number(env.SEAM_PAPER_ASSET_ID ?? 272431);
+const paperBarSeconds = Number(env.SEAM_PAPER_BAR_SECONDS ?? 300);
+const paperEnabled = Boolean(db) && env.SEAM_WORKER === "1" && env.SEAM_PAPER_FEED !== "0";
+const openPaperFeed = async () => {
+  const doc = await PgDocument.open<FeedState>(db!, "paper-feed:seam-worker", initialFeedState);
+  const feed = new PaperFeed({
+    feed: "seam-worker",
+    barSeconds: paperBarSeconds,
+    doc,
+    sink: strategies,
+    sample: async () => {
+      const p = await readV3PoolPrice(
+        createJsonRpcTransport(env.SEAM_V3_RPC_URL ?? "https://test-node-v3.portaldot.dev", {
+          timeoutMs: 20_000,
+        }),
+        paperAsset,
+      );
+      return {
+        t: Math.floor(Date.now() / 1000),
+        price: p.price,
+        source: p.source,
+        block: p.block.number,
+      };
+    },
+  });
+  return { doc, feed };
+};
+let paper = paperEnabled ? await openPaperFeed() : undefined;
+const paperTick = async () => {
+  let r;
+  try {
+    r = await paper!.feed.tick();
+    await paper!.doc.flush();
+  } catch (e) {
+    if (!(e instanceof DocumentConflictError)) throw e;
+    paper = await openPaperFeed();
+    throw new Error("paper feed state changed elsewhere (deploy overlap); reopened", {
+      cause: e,
+    });
+  }
+  if (r.delivered) await persistStrategies();
+  const st = paper!.feed.state();
+  return {
+    accepted: r.accepted,
+    reason: r.reason,
+    emitted: r.emitted.length,
+    delivered: r.delivered,
+    deliveryErrors: r.deliveryErrors.map((d) => d.error),
+    lastPrice: st.lastPrice,
+    lastBar: st.recentBars.at(-1) ?? null,
+  };
+};
 // Worker: runs inside this web service when SEAM_WORKER=1 (free hosting has no background workers).
 const runtime =
   db && env.SEAM_WORKER === "1"
@@ -174,6 +261,15 @@ const runtime =
                   ),
                 },
               ],
+        tasks: paper
+          ? [
+              {
+                name: "paper-feed:seam-worker",
+                intervalMs: Number(env.SEAM_PAPER_SAMPLE_MS ?? 60_000),
+                run: paperTick,
+              },
+            ]
+          : [],
         log: (l) => console.log(l),
       })
     : undefined;
@@ -188,12 +284,7 @@ const persistence: Partial<ApiOptions> = db
       identity: new PgIdentityStore(db),
       intents: new PgIntentStore<StoredIntent["intent"]>(db) as unknown as ApiOptions["intents"],
       afterWrite: async (area) => {
-        if (area === "strategies" && strategyDoc) {
-          strategyDoc.update((d) => {
-            d.snapshot = strategies.snapshot();
-          });
-          await strategyDoc.flush();
-        }
+        if (area === "strategies") await persistStrategies();
         if (area === "intents") runtime?.wake();
       },
       status: async () => {
@@ -216,9 +307,22 @@ const persistence: Partial<ApiOptions> = db
                 lastLoopAt: runtime.status.lastLoopAt,
                 lastError: runtime.status.lastError,
                 indexers: runtime.status.indexers,
+                tasks: runtime.status.tasks,
               }
             : "not running in this process",
           jobs,
+          paperFeed: paper
+            ? {
+                feed: "seam-worker",
+                assetId: paperAsset,
+                quote: "tPOT per whole asset unit (native-pool mid, not an executable quote)",
+                barSeconds: paperBarSeconds,
+                lastPrice: paper.feed.state().lastPrice,
+                recentBars: paper.feed.state().recentBars.slice(-5),
+                stats: paper.feed.state().stats,
+                sessions: strategies.paperSessionsForFeed("seam-worker").length,
+              }
+            : "off",
           heartbeats: workers
             .slice(0, 10)
             .map((w) => ({ workerId: w.workerId, startedAt: w.startedAt, lastBeat: w.lastBeat })),
