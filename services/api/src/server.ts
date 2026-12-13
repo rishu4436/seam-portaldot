@@ -41,6 +41,8 @@ export interface ApiOptions {
   /** Public origin of the web app, also the sign-in audience. */
   origin: string;
   chainId: string;
+  /** Public release identifier. Omitted from health unless it is a full Git SHA. */
+  sourceCommit?: string;
   sessionSecret: string;
   providers?: MarketDataProvider[];
   missingProviderKeys?: string[];
@@ -93,7 +95,14 @@ export function createApi(o: ApiOptions): {
   handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 } {
   const now = o.now ?? Date.now;
-  const portfolioCache = new Map<string, { at: number; value: Promise<unknown> }>();
+  const sourceCommit =
+    o.sourceCommit && /^[a-f0-9]{40}$/i.test(o.sourceCommit)
+      ? o.sourceCommit.toLowerCase()
+      : undefined;
+  const portfolioCache = new Map<
+    string,
+    { at: number; pending: boolean; value: Promise<unknown> }
+  >();
   let poolsGood: { at: number; value: { block: number } & Record<string, unknown> } | undefined;
   let poolsInflight: Promise<{ block: number } & Record<string, unknown>> | undefined;
   const refreshPools = () =>
@@ -214,6 +223,7 @@ export function createApi(o: ApiOptions): {
           {
             ok: true,
             chainId: o.chainId,
+            sourceCommit,
             marketData: aggregator ? "configured" : "not-configured",
             missingProviderKeys: o.missingProviderKeys ?? [],
             persistence: o.identity ? "postgres" : "memory",
@@ -365,11 +375,21 @@ export function createApi(o: ApiOptions): {
         }
         const hit = portfolioCache.get(address);
         const ttl = (o.portfolioCacheSeconds ?? 30) * 1000;
-        let entry = hit && now() - hit.at < ttl ? hit : undefined;
+        // A long first read should not trigger another scan on every tab switch. Keep
+        // the original start time so slow results get no extra freshness after completion.
+        let entry = hit && (hit.pending || now() - hit.at < ttl) ? hit : undefined;
         if (!entry) {
-          entry = { at: now(), value: o.portfolio(address).then(jsonSafe) };
-          portfolioCache.set(address, entry);
-          entry.value.catch(() => portfolioCache.delete(address));
+          const fresh = { at: now(), pending: true, value: o.portfolio(address).then(jsonSafe) };
+          portfolioCache.set(address, fresh);
+          fresh.value.then(
+            () => {
+              fresh.pending = false;
+            },
+            () => {
+              if (portfolioCache.get(address) === fresh) portfolioCache.delete(address);
+            },
+          );
+          entry = fresh;
           if (portfolioCache.size > 500) portfolioCache.delete(portfolioCache.keys().next().value!);
         }
         let value: unknown;

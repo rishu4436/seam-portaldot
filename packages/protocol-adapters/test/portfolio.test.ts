@@ -85,5 +85,6 @@ describe("V3 portfolio valuation", () => {
       "unreadable asset balances: 5",
       "asset discovery stopped before the last asset class",
     ]);
+    expect(p.valuation.complete).toBe(false);
   });
 });

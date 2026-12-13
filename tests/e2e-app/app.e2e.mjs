@@ -9,9 +9,10 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
-import { createServer as createVite } from "vite";
+import { createServer as createVite, preview } from "vite";
 import { Keyring } from "@polkadot/keyring";
 import { cryptoWaitReady, decodeAddress, keccakAsHex } from "@polkadot/util-crypto";
 import { hexToU8a, u8aToHex, u8aWrapBytes } from "@polkadot/util";
@@ -58,7 +59,12 @@ function findChrome() {
       const p = join(cache, d, "chrome-linux64/chrome");
       if (existsSync(p)) return p;
     }
-  for (const p of ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"])
+  for (const p of [
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  ])
     if (existsSync(p)) return p;
   throw new Error(
     "No Chromium found. Set SEAM_E2E_CHROME or run `npx playwright-core install chromium`.",
@@ -307,13 +313,23 @@ const { server: apiServer } = createApi({
 });
 await new Promise((r) => apiServer.listen(0, "127.0.0.1", r));
 const API = `http://127.0.0.1:${apiServer.address().port}`;
-const vite = await createVite({
+const built = process.argv.includes("--built");
+const viteSettings = {
   root: join(ROOT, "packages/console"),
-  configFile: join(ROOT, "packages/console/vite.config.ts"),
   logLevel: "error",
-  server: { host: "127.0.0.1", port: vitePort, strictPort: true, hmr: false },
-});
-await vite.listen();
+};
+const vite = built
+  ? await preview({
+      ...viteSettings,
+      configFile: false,
+      preview: { host: "127.0.0.1", port: vitePort, strictPort: true },
+    })
+  : await createVite({
+      ...viteSettings,
+      configFile: join(ROOT, "packages/console/vite.config.ts"),
+      server: { host: "127.0.0.1", port: vitePort, strictPort: true, hmr: false },
+    });
+if (!built) await vite.listen();
 
 const shots = process.env.SEAM_E2E_SCREENSHOTS ?? join(tmpdir(), `seam-e2e-app-${process.pid}`);
 mkdirSync(shots, { recursive: true });
@@ -324,6 +340,10 @@ const browser = await chromium.launch({
 });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await ctx.newPage();
+let portfolioReads = 0;
+page.on("request", (request) => {
+  if (request.method() === "GET" && request.url().includes("/v1/portfolio/v3/")) portfolioReads++;
+});
 const problems = [];
 page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
 page.on("console", (m) => {
@@ -489,11 +509,30 @@ const shot = (n) => page.screenshot({ path: join(shots, `${n}.png`), fullPage: t
 console.log(`SEAM app E2E · app ${ORIGIN} · api ${API}`);
 let failed = false;
 try {
+  const scripts = new Map();
+  const countScript = (response) => {
+    const url = new URL(response.url());
+    if (url.origin === ORIGIN && url.pathname.endsWith(".js")) scripts.set(url.href, response);
+  };
+  if (built) page.on("response", countScript);
   await step("signed-out app renders testnet label and asks for sign-in", async () => {
     await page.goto(url("overview"));
     await page.getByText("Portaldot V3 testnet · not audited").waitFor();
     assert.match(await text("main"), /Sign in with your wallet/);
   });
+  if (built)
+    await step("initial production JavaScript stays below 130 kB gzipped", async () => {
+      await page.waitForLoadState("networkidle");
+      page.off("response", countScript);
+      assert.ok(scripts.size > 0, "no scripts captured");
+      let bytes = 0;
+      for (const res of scripts.values()) {
+        assert.ok(res.ok(), res.url());
+        bytes += gzipSync(await res.body()).length;
+      }
+      console.log("    " + scripts.size + " scripts, " + bytes + " bytes gzipped");
+      assert.ok(bytes < 130_000, "initial JS exceeded budget");
+    });
   await step(
     "wallet sign-in: challenge signed by the injected wallet, verified by the API",
     async () => {
@@ -509,16 +548,30 @@ try {
   await step("overview: net worth, allocation, lower-bound alert and module statuses", async () => {
     await page.getByTestId("ov-net-worth").getByText("800").waitFor();
     assert.match(await text('[data-testid="alerts"]'), /lower bound/);
+    const availability = page.getByText("Feature availability and service status");
+    await availability.click();
     const mods = await text('[data-testid="modules"]');
     assert.match(mods, /Swap[\s\S]*Testnet live/);
     assert.match(mods, /Perpetuals[\s\S]*Not available/);
     await page.getByTestId("net-status").getByText("V3 #783,028").waitFor();
+    await availability.click();
+    await page.evaluate(() => window.scrollTo(0, 0));
     await shot("01-overview");
   });
   await step(
     "portfolio shows the V3 portfolio as a lower bound when a holding is unpriced",
     async () => {
       await nav("Portfolio").click();
+      await page.getByTestId("net-worth").waitFor();
+      assert.equal(portfolioReads, 1, "Overview and Portfolio should share the same snapshot");
+      const refresh = page.getByTestId("portfolio").getByRole("button", { name: "Refresh" });
+      await Promise.all([
+        page.waitForResponse(
+          (r) => r.request().method() === "GET" && r.url().includes("/v1/portfolio/v3/"),
+        ),
+        refresh.click(),
+      ]);
+      assert.equal(portfolioReads, 2, "Refresh must issue a new API request");
       await page.getByTestId("net-worth").waitFor();
       assert.match(await text('[data-testid="net-worth"]'), /^800 tPOT/);
       assert.match(await text('[data-testid="net-worth"]'), /lower bound/);
@@ -745,6 +798,7 @@ try {
     },
   );
   await step("blocked modules render fail-closed pages with no actions", async () => {
+    await page.getByRole("button", { name: "Coming later" }).click();
     for (const [label, re] of [
       ["Pooled lending", /oracle/],
       ["RWA", /real-world assets/],
@@ -893,6 +947,10 @@ try {
       await page.keyboard.press("Enter");
       await page.getByTestId("loans").waitFor();
       assert.match(page.url(), /tab=credit/);
+      await page.goBack();
+      await page.getByRole("heading", { name: "Earn", level: 1 }).waitFor();
+      await page.goForward();
+      await page.getByRole("heading", { name: "Credit", level: 1 }).waitFor();
       await page.getByRole("button", { name: /Switch to light theme/ }).click();
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
       await shot("08-credit-light");
@@ -912,6 +970,7 @@ try {
         overview: "Overview",
         portfolio: "Portfolio",
         markets: "Markets",
+        swap: "Swap",
         liquidity: "Liquidity",
         credit: "Credit",
         shield: "Shield",
@@ -940,10 +999,24 @@ try {
       assert.deepEqual(all, []);
     },
   );
+  await step("feedback opens a public draft with no account or deployment URL", async () => {
+    const draft = new URL(
+      await page.getByRole("link", { name: "Give feedback" }).getAttribute("href"),
+    );
+    assert.equal(draft.origin, "https://github.com");
+    assert.equal(draft.pathname, "/rishu4436/seam-portaldot/issues/new");
+    assert.match(draft.searchParams.get("body"), /public/);
+    assert.ok(
+      ![ME, H160, API, ORIGIN].some((privateValue) =>
+        decodeURIComponent(draft.href).includes(privateValue),
+      ),
+    );
+  });
   await step("sign-out clears the session; data views ask for sign-in again", async () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.getByTestId("sign-in").waitFor();
     await page.goto(url("credit"));
+    await page.locator("main h1").waitFor();
     assert.match(await text("main"), /Sign in with your wallet/);
   });
   await step(
@@ -973,13 +1046,55 @@ try {
         assert.ok(over <= 1, `${tab}: horizontal overflow ${over}px`);
       }
       await page.goto(url("overview"));
+      await page.locator("main h1").waitFor();
       await shot("09-mobile-overview");
+      await page.getByRole("button", { name: "Open navigation" }).click();
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Open navigation" }).waitFor();
       await page.getByRole("button", { name: "Open navigation" }).click();
       await nav("Credit").click();
       await page.getByRole("heading", { level: 1, name: "Credit" }).waitFor();
       assert.match(page.url(), /tab=credit/);
+      await page.goBack();
+      await page.getByRole("heading", { name: "Welcome to SEAM" }).waitFor();
     },
   );
+  await step("mobile markets show snapshot age and carry the chosen asset to Swap", async () => {
+    const endpoint = API + "/v1/markets/pools";
+    await page.route(endpoint, (route) =>
+      route.fulfill({
+        json: {
+          block: 900000,
+          cachedAt: Date.now() - 45000,
+          stale: true,
+          failed: [],
+          unusable: [],
+          pools: [
+            {
+              assetId: 7777,
+              symbol: "pUSD",
+              decimals: 6,
+              feePpm: 3000,
+              nativeReserve: "100000000000000",
+              assetReserve: "800000",
+              minBalance: "1",
+            },
+          ],
+        },
+        headers: { "access-control-allow-origin": ORIGIN },
+      }),
+    );
+    await page.goto(url("markets"));
+    await page.getByText(/Showing a cached snapshot/).waitFor();
+    await page.getByLabel("Filter pools").fill(" 7777 ");
+    const swap = page.getByRole("button", { name: "Swap asset 7777" });
+    const box = await swap.boundingBox();
+    assert.ok(box && box.x >= 0 && box.x + box.width <= 390);
+    await swap.click();
+    await page.getByTestId("swap").waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("asset"), "7777");
+    await page.unroute(endpoint);
+  });
   await step("the public RPC was only read (header and fail-closed reads)", async () => {
     assert.ok(rpcCalls > 0);
   });
@@ -988,6 +1103,8 @@ try {
   });
 } catch {
   failed = true;
+  await shot("failure").catch(() => {});
+  if (problems.length) console.error(problems);
 } finally {
   await browser.close();
   await vite.close();

@@ -183,6 +183,10 @@ export function Dialog({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
   const id = useId();
   useEffect(() => {
     if (!open) return;
@@ -198,7 +202,7 @@ export function Dialog({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        close.current();
       } else if (e.key === "Tab") {
         const f = focusables();
         if (!f.length) return;
@@ -218,7 +222,7 @@ export function Dialog({
       document.removeEventListener("keydown", onKey);
       prev?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -247,12 +251,12 @@ const PATHS: Record<string, string> = {
   shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM9 12l2 2 4-4",
   portfolio: "M4 7h16v12H4zM8 7V5h8v2M4 12h16",
   markets: "M4 19V5M4 19h16M8 15l3-4 3 2 5-6",
-  swap: "M7 7h11l-3-3M17 17H6l3 3",
+  swap: "M3 7h17l-4-4M21 17H4l4 4",
   liquidity: "M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z",
   credit: "M3 7h18v10H3zM3 11h18M7 15h3",
   strategies: "M4 18l5-6 4 3 7-9M15 6h5v5",
   agent: "M5 5h14v10H9l-4 4zM9 10h.01M12 10h.01M15 10h.01",
-  earn: "M12 3v18M7 8c0-2 2-3 5-3s5 1 5 3-2 3-5 3-5 1-5 3 2 3 5 3 5-1 5-3",
+  earn: "M4 20h16M12 20v-7C7 13 4 10 4 6c4 0 8 2 8 7ZM12 14C12 7 15 4 21 4c0 6-4 10-9 10Z",
   lending: "M4 10l8-5 8 5M6 10v8M10 10v8M14 10v8M18 10v8M4 20h16",
   rwa: "M4 20V9l8-5 8 5v11M9 20v-6h6v6",
   bridge: "M3 16c3-6 15-6 18 0M3 16v3M21 16v3M8 12v7M16 12v7",
@@ -260,6 +264,8 @@ const PATHS: Record<string, string> = {
   settings:
     "M12 9a3 3 0 100 6 3 3 0 000-6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5 1.5 1.5-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z",
   activity: "M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 004 0",
+  arrow: "M4 12h16M14 6l6 6-6 6",
+  feedback: "M4 4h16v13H9l-5 4zM8 9h8M8 12h5",
   close: "M6 6l12 12M18 6L6 18",
   search: "M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5",
   menu: "M4 6h16M4 12h16M4 18h16",

@@ -166,6 +166,48 @@ export const browserCompile: CompileFn = async (manifest, facts) => {
   return { ok: false, message: lines.join("; ") || "The compiler returned no plan.", fieldErrors };
 };
 
+interface DraftInputs {
+  signer: string;
+  walletSource: string;
+  url: string;
+  live?: Facts;
+  actions: DraftAction[];
+  atomicity: Atomicity;
+}
+
+/** Compare with the last compiled draft. Show field labels only, never wallet addresses or payloads. */
+function draftChangeNotice(before: DraftInputs, after: DraftInputs): string {
+  const changes: string[] = [];
+  if (before.signer !== after.signer) changes.push("the signing account");
+  if (before.walletSource !== after.walletSource) changes.push("the wallet provider");
+  if (before.url !== after.url) changes.push("the network RPC URL");
+  else if (before.live !== after.live) changes.push("the runtime facts");
+  if (before.atomicity !== after.atomicity) changes.push("the execution mode");
+  if (before.actions !== after.actions) {
+    const previous = new Map(before.actions.map((a) => [a.id, a]));
+    const next = new Set(after.actions.map((a) => a.id));
+    const removed = before.actions.some((a) => !next.has(a.id));
+    const added = after.actions.some((a) => !previous.has(a.id));
+    if (removed || added) changes.push("the list of actions");
+    else if (before.actions.some((a, i) => a.id !== after.actions[i]?.id))
+      changes.push("the action order");
+    after.actions.forEach((action, i) => {
+      const old = previous.get(action.id);
+      if (!old || old === action) return;
+      if (old.kind !== action.kind) changes.push(`the action in step ${i + 1}`);
+      else
+        for (const { name } of argFields(action.kind)) {
+          if ((old.args[name] ?? "") !== (action.args[name] ?? ""))
+            changes.push(`${name} in step ${i + 1}`);
+        }
+    });
+  }
+  const reason = changes.length
+    ? `You changed ${new Intl.ListFormat("en").format(changes)}.`
+    : "The draft was restored or reloaded.";
+  return `${reason} The previous plan and approval were cleared. Compile again to review the transaction.`;
+}
+
 export function ManifestBuilder({
   getInjected,
   transportFor,
@@ -210,10 +252,14 @@ export function ManifestBuilder({
   const [compileMsg, setCompileMsg] = useState<string>();
   const [plan, setPlan] = useState<unknown>();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const compiledDraft = useRef(false);
+  const compiledDraft = useRef<DraftInputs | null>(null);
   const [draftNotice, setDraftNotice] = useState<string>();
 
   const live = facts?.ok ? facts.facts : undefined;
+  const draft = useMemo(
+    () => ({ signer, walletSource, url, live, actions, atomicity }),
+    [signer, walletSource, url, live, actions, atomicity],
+  );
   useEffect(() => {
     onRuntime?.(live);
   }, [live, onRuntime]);
@@ -234,12 +280,11 @@ export function ManifestBuilder({
     setCompileMsg(undefined);
     setFieldErrors({});
     const reason = compiledDraft.current
-      ? "Transaction details changed. The previous plan and approval were cleared. Compile again and review the updated transaction."
+      ? draftChangeNotice(compiledDraft.current, draft)
       : undefined;
-    compiledDraft.current = false;
     if (reason) setDraftNotice(reason);
     onInvalidate?.(reason);
-  }, [signer, walletSource, url, live, actions, atomicity, onInvalidate]);
+  }, [draft, onInvalidate]);
   const manifest =
     signer && actions.length
       ? buildManifest(
@@ -360,6 +405,7 @@ export function ManifestBuilder({
     setFieldErrors({});
     setPlan(undefined);
     setDraftNotice(undefined);
+    compiledDraft.current = null;
     if (!manifest || !live) return;
     const r = await compile(manifest, live).catch((e: unknown) => ({
       ok: false as const,
@@ -371,7 +417,7 @@ export function ManifestBuilder({
       return setCompileMsg(`Compile failed: ${r.message}`);
     }
     setPlan(r.plan);
-    compiledDraft.current = true;
+    compiledDraft.current = draft;
     onCompiled?.(r.plan, manifest, live);
   };
   const blocked = !signer

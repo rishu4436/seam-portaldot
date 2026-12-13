@@ -1,7 +1,7 @@
 # Mainnet readiness
 
-**Current classification: development in progress** (some modules testnet-verified; nothing hosted for SEAM 2.0; no
-audit). Mainnet execution is disabled by default and requires explicit owner authorization per module.
+**Current classification: development in progress.** [Hosted testnet checks](../evidence/hosted/2026-12-13-hosted-e2e-postgres.json)
+cover selected flows. An independent audit is still required. Mainnet execution is disabled by default and requires explicit owner authorization per module.
 
 | Module                          | Read-only mainnet     | Mainnet execution | Missing gates                                                                                |
 | ------------------------------- | --------------------- | ----------------- | -------------------------------------------------------------------------------------------- |

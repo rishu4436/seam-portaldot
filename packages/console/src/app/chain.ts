@@ -1,6 +1,6 @@
-// Live Portaldot V3 reads made directly from the browser (public RPC, CORS-enabled). Read-only; nothing is signed.
+// Browser transport for public Portaldot V3 reads and wallet-signed transactions.
 import type { NativeApproval, NativePool, NativeSwapContext } from "@seam/chain/browser";
-import { RpcError, httpTransport } from "../lib/chainclient";
+import { RpcError, httpTransport } from "../lib/http-transport";
 import { V3_HTTPS_RPC } from "../lib/v3facts";
 import { withReadTimeout } from "../lib/read-timeout";
 import { apiBase } from "./api";
@@ -14,10 +14,11 @@ export interface PoolSnapshot {
   failed: number[];
   block: number;
   readAt: number;
+  stale?: boolean;
 }
 
 let send: Send | undefined;
-// Plain HTTPS JSON-RPC to the public V3 node. Reads only; readNativeSwapContext checks the runtime it decodes against.
+// Plain HTTPS JSON-RPC to the public V3 node. readNativeSwapContext checks the runtime it decodes against.
 // Pool discovery fans out to many reads; the public node drops bursts, so at most 3 run at once and a transport
 // failure is retried with backoff (reads are idempotent).
 const rpc = () => (send ??= limited(httpTransport(V3_HTTPS_RPC, undefined, 20_000), 3));
@@ -39,7 +40,10 @@ function limited(inner: Send, max: number): Send {
         try {
           return await inner(method, params);
         } catch (e) {
-          if (e instanceof RpcError || attempt >= 3) throw e;
+          // A dropped response can mean the node accepted a signed transaction. Never replay a write.
+          if (method === "author_submitExtrinsic" || e instanceof RpcError || attempt >= 3) throw e;
+          const { READ_RPC_METHODS } = await import("@seam/chain/browser");
+          if (!READ_RPC_METHODS.has(method)) throw e;
           await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
         }
       }
@@ -48,7 +52,6 @@ function limited(inner: Send, max: number): Send {
     }
   };
 }
-let head: ReturnType<typeof httpTransport> | undefined;
 let cached: { at: number; p: Promise<PoolSnapshot> } | undefined;
 
 /**
@@ -57,13 +60,44 @@ let cached: { at: number; p: Promise<PoolSnapshot> } | undefined;
  */
 async function poolsFromApi(): Promise<PoolSnapshot | null> {
   const base = apiBase();
-  if (!base) return null;
-  const r = await fetch(`${base}/v1/markets/pools`, { headers: { accept: "application/json" } });
+  const r = await fetch(`${base}/v1/markets/pools`, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(10_000),
+  });
   if (!r.ok || !/json/i.test(r.headers.get("content-type") ?? "")) return null;
   const j = (await r.json()) as Partial<PoolSnapshot> & { cachedAt?: number };
-  if (!Array.isArray(j.pools) || typeof j.block !== "number") return null;
+  if (
+    !Array.isArray(j.pools) ||
+    typeof j.block !== "number" ||
+    !Number.isSafeInteger(j.block) ||
+    j.block < 1
+  )
+    return null;
+  const decimal = (v: unknown) => typeof v === "string" && /^\d{1,40}$/.test(v);
+  const ids = new Set<number>();
+  for (const p of j.pools) {
+    if (
+      !p ||
+      !Number.isSafeInteger(p.assetId) ||
+      p.assetId < 0 ||
+      p.assetId > 0xffffffff ||
+      ids.has(p.assetId) ||
+      typeof p.symbol !== "string" ||
+      !Number.isInteger(p.decimals) ||
+      p.decimals < 0 ||
+      p.decimals > 255 ||
+      !decimal(p.nativeReserve) ||
+      !decimal(p.assetReserve) ||
+      !Number.isSafeInteger(p.feePpm) ||
+      p.feePpm < 0 ||
+      p.feePpm > 1_000_000
+    )
+      return null;
+    ids.add(p.assetId);
+  }
   return {
     pools: j.pools,
+    stale: j.stale === true,
     unusable: Array.isArray(j.unusable) ? j.unusable : [],
     failed: Array.isArray(j.failed) ? j.failed : [],
     block: j.block,
@@ -99,18 +133,13 @@ export function readPools(force = false): Promise<PoolSnapshot> {
     );
   });
   cached = { at: Date.now(), p };
-  p.catch(() => (cached = undefined));
+  const invalidate = () => {
+    if (cached?.p === p) cached = undefined;
+  };
+  p.then((data) => {
+    if (data.stale || data.failed.length) invalidate();
+  }, invalidate);
   return p;
-}
-
-/** Latest native block number (cheap header read) for the network status pill. */
-export async function readBestBlock(): Promise<number> {
-  const h = (await (head ??= httpTransport(V3_HTTPS_RPC, undefined, 8000))(
-    "chain_getHeader",
-    [],
-  )) as { number?: string } | null;
-  if (!h?.number) throw new Error("No header.");
-  return Number.parseInt(h.number, 16);
 }
 
 let ctxCache: { at: number; p: Promise<NativeSwapContext> } | undefined;
@@ -122,7 +151,9 @@ export function readContext(force = false): Promise<NativeSwapContext> {
     30_000,
   );
   ctxCache = { at: Date.now(), p };
-  p.catch(() => (ctxCache = undefined));
+  p.catch(() => {
+    if (ctxCache?.p === p) ctxCache = undefined;
+  });
   return p;
 }
 /** The rate-limited V3 transport (reads, plus the single submit of a wallet-signed transaction). */
@@ -142,9 +173,8 @@ export function h160OfMapped(accountHex: string): string | null {
   return /^0x[0-9a-f]{40}(ee){12}$/.test(h) ? h.slice(0, 42) : null;
 }
 
-export async function readApprovals(owner: string, assetIds: number[]) {
+export async function readApprovals(owner: string, assetIds: number[], ctx: NativeSwapContext) {
   const c = await import("@seam/chain/browser");
-  const ctx = await readContext();
   return withReadTimeout(c.readNativeApprovals(rpc(), ctx, owner, assetIds), 45_000);
 }
 export type { NativeApproval };

@@ -3,6 +3,8 @@
 //   Sign-in signs the API's challenge with signRaw (type "bytes"; the API verifies the <Bytes>-wrapped form).
 // - KVM (pallet-revive, chain 420420777): MetaMask is the wallet documented by Portaldot. This build only connects,
 //   checks/switches the network and reads the balance; it does not send KVM transactions from MetaMask yet.
+import { evmProvider } from "./evm-provider";
+export { evmProvider };
 import { decodeAddress, keccakAsHex } from "@polkadot/util-crypto";
 
 export interface InjectedAccount {
@@ -122,15 +124,6 @@ export const KVM = {
   symbol: "tPOTv3",
   decimals: 18,
 } as const;
-
-interface Eip1193 {
-  request(a: { method: string; params?: unknown[] }): Promise<unknown>;
-  isMetaMask?: boolean;
-  on?(event: string, fn: (...a: unknown[]) => void): void;
-  removeListener?(event: string, fn: (...a: unknown[]) => void): void;
-}
-export const evmProvider = (): Eip1193 | undefined =>
-  (globalThis as { ethereum?: Eip1193 }).ethereum;
 
 export interface KvmConnection {
   address: string;

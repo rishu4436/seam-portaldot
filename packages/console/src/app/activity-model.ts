@@ -2,6 +2,8 @@
 // Assets-pallet allowances, and the swap journal this browser keeps). Nothing here is invented or estimated.
 import type { LoanView } from "./api";
 import type { NativeSwapRow } from "../lib/native-swap-store";
+import { sameWalletAccount } from "../lib/extensionsigner";
+import { short } from "./format";
 
 export type AlertTone = "critical" | "warning" | "info";
 export interface Alert {
@@ -16,6 +18,7 @@ export interface ApprovalLike {
   assetId: number;
   delegate: string;
   amount: string;
+  ownerKind?: "native" | "kvm";
 }
 
 const UNLIMITED = 2n ** 127n;
@@ -83,15 +86,16 @@ export function loanAlerts(loans: LoanView[], h160: string): Alert[] {
 export function approvalAlerts(approvals: ApprovalLike[]): Alert[] {
   return approvals.map((a) => {
     const unlimited = BigInt(a.amount) >= UNLIMITED;
+    const source = a.ownerKind === "kvm" ? "your KVM account" : "your Portaldot account";
     return {
-      id: `approval-${a.assetId}-${a.delegate}`,
+      id: `approval-${a.ownerKind ?? "native"}-${a.assetId}-${a.delegate}`,
       tone: unlimited ? "critical" : "warning",
       title: unlimited
         ? `Unlimited allowance on asset ${a.assetId}`
         : `Open allowance on asset ${a.assetId}`,
       body: unlimited
-        ? "Another account can move all of this asset from your wallet. Revoke it unless you rely on it."
-        : `Another account can still spend ${BigInt(a.amount).toLocaleString("en-US")} base units. Revoke it if you no longer need it.`,
+        ? `${short(a.delegate)} can spend all of this asset from ${source}. Review this allowance in Shield.`
+        : `${short(a.delegate)} can spend up to ${BigInt(a.amount).toLocaleString("en-US")} base units from ${source}.`,
       module: "shield",
     } satisfies Alert;
   });
@@ -122,9 +126,10 @@ const STATE_LABEL: Record<NativeSwapRow["state"], string> = {
 };
 
 /** Swap journal rows for one signer, newest first. Pending or uncertain rows also become alerts. */
-export function swapActivity(rows: NativeSwapRow[], signer?: string | null): SwapActivity[] {
+export function swapActivity(rows: NativeSwapRow[], signer: string | null): SwapActivity[] {
+  if (!signer) return [];
   return rows
-    .filter((r) => !signer || r.plan.signer === signer)
+    .filter((r) => sameWalletAccount(r.plan.signer, signer))
     .map((r) => ({
       id: r.plan.id,
       at: r.plan.createdAt,
@@ -142,15 +147,20 @@ export function swapActivity(rows: NativeSwapRow[], signer?: string | null): Swa
 
 export function swapAlerts(items: SwapActivity[]): Alert[] {
   return items
-    .filter((s) => s.state === "uncertain" || s.state === "submitted")
+    .filter((s) => s.state === "uncertain" || s.state === "submitted" || s.state === "signing")
     .map((s) => ({
       id: `swap-${s.id}`,
       tone: s.state === "uncertain" ? "warning" : "info",
       title:
-        s.state === "uncertain"
-          ? "A swap's outcome is unknown"
-          : "A swap is waiting for verification",
-      body: `${s.direction}. Open Swap to recover it from the chain; do not sign it again.`,
+        s.state === "signing"
+          ? "A swap is waiting for your wallet"
+          : s.state === "uncertain"
+            ? "A swap's outcome is unknown"
+            : "A swap is waiting for verification",
+      body:
+        s.state === "signing"
+          ? `${s.direction}. Check your wallet for a pending request before starting another swap.`
+          : `${s.direction}. Open Swap to check the chain. Avoid signing again while the outcome is unknown.`,
       module: "swap",
     }));
 }

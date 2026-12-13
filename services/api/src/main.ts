@@ -363,6 +363,7 @@ const v3Rpc = () =>
   });
 const { server } = createApi({
   ...persistence,
+  sourceCommit: env.RENDER_GIT_COMMIT,
   agent:
     env.SEAM_AGENT === "0"
       ? undefined
@@ -451,7 +452,7 @@ const { server } = createApi({
           ),
 });
 const port = Number(env.PORT ?? 8787);
-server.listen(port, () =>
+server.listen(port, env.SEAM_API_HOST, () =>
   console.log(
     `SEAM API listening on :${port} (market data: ${providers.length ? "configured" : "missing " + missingKeys.join(", ")})`,
   ),

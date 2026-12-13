@@ -1,6 +1,7 @@
+import type { KV } from "./browser-kv";
 import { lookupTxByHash } from "@seam/chain/browser";
 // Persisted, NON-SECRET execution state for LIVE runs (P1-03), so a refresh can recover a pending run and can never
-// broadcast it twice. One versioned localStorage key. Only whitelisted fields are written: plan digest, approval hash,
+// broadcast it twice. One versioned browser storage key. Only whitelisted fields are written: plan digest, approval hash,
 // phase, per-step status, tx hash, nonce, block, timestamps, used approval keys and the single-flight send guard.
 // Never stored: signed bytes, signatures, call bytes, metadataHex, keys or any other secret. Every write goes through
 // sanitize() and assertNoSecrets(); a value that looks like signed bytes or metadata is refused (the write is dropped).
@@ -71,12 +72,6 @@ interface StoreShape {
   used: string[];
   /** Single-flight guard: `${approvalHash}#${index}` claimed for broadcast. Never released once claimed. */
   sends: Record<string, { at: string; txHash?: string }>;
-}
-
-/** Minimal Storage (window.localStorage in the app; an in-memory fake in tests). */
-export interface KV {
-  getItem(k: string): string | null;
-  setItem(k: string, v: string): void;
 }
 
 /**
@@ -484,14 +479,7 @@ export class PersistedApprovalStore extends InMemoryApprovalStore {
   }
 }
 
-/** window.localStorage when available (browser), else undefined (nothing persisted). */
-export function browserKV(): KV | undefined {
-  try {
-    return typeof window !== "undefined" ? window.localStorage : undefined;
-  } catch {
-    return undefined;
-  }
-}
+export { browserKV, type KV } from "./browser-kv";
 
 /**
  * The real reconcile lookup: @seam/chain/browser lookupTxByHash over the given RPC, from the era birth block (the

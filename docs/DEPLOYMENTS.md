@@ -1,5 +1,10 @@
 # Deployments
 
+The table below describes the **7 December baseline**. See the [13 December deployment](#2026-12-13-1700-ist-earn-deployment)
+for the subsequent frontend and API builds. [Hosted browser checks](../evidence/hosted/2026-12-13-hosted-e2e-postgres.json)
+show Postgres persistence. The [worker restart record](../evidence/hosted/2026-12-13-worker-restart.json) covers the
+embedded worker while the API instance is awake.
+
 | Component                           | Where                                                                                       | Version / commit                                                                                | Status                                                                                |
 | ----------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Console + consumer app (`app.html`) | https://seam-portaldot.vercel.app (`/console.html`, `/console.html?view=defi`, `/app.html`) | Vercel project `seam-portaldot` (static build of `main` @ 1f54987 with `VITE_SEAM_API_URL` set) | Live (testnet only), 2026-12-07                                                       |

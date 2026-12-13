@@ -81,45 +81,73 @@ describe("Manifest builder", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Builder policy" })).toBeNull();
   });
-  it.each(["amount", "recipient"])(
-    "explains why editing the draft %s clears its compiled approval",
-    async (field) => {
-      const invalidated = vi.fn();
-      render(
-        <ManifestBuilder
-          getInjected={injected}
-          transportFor={() => vi.fn()}
-          factsStep={factsStep}
-          onInvalidate={invalidated}
-          compile={async () => ({ ok: true, plan: demo.plan })}
-        />,
-      );
-      fireEvent.click(screen.getByText("Connect wallet"));
-      await screen.findByLabelText("Account");
-      fireEvent.click(screen.getByText("Read live facts"));
-      await screen.findByText(/Live runtime:/);
-      fireEvent.click(screen.getByRole("button", { name: "Add Mint assets" }));
-      fireEvent.change(screen.getByLabelText("step1 assetId"), { target: { value: "806707" } });
-      fireEvent.change(screen.getByLabelText("step1 amount"), { target: { value: "1" } });
-      fireEvent.change(screen.getByLabelText("step1 recipient"), { target: { value: ALICE } });
+  it.each([
+    ["amount", "2"],
+    ["recipient", "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"],
+    ["assetId", "806708"],
+  ])("explains why editing the draft %s clears its compiled approval", async (field, value) => {
+    const invalidated = vi.fn();
+    render(
+      <ManifestBuilder
+        getInjected={injected}
+        transportFor={() => vi.fn()}
+        factsStep={factsStep}
+        onInvalidate={invalidated}
+        compile={async () => ({ ok: true, plan: demo.plan })}
+      />,
+    );
+    fireEvent.click(screen.getByText("Connect wallet"));
+    await screen.findByLabelText("Account");
+    fireEvent.click(screen.getByText("Read live facts"));
+    await screen.findByText(/Live runtime:/);
+    fireEvent.click(screen.getByRole("button", { name: "Add Mint assets" }));
+    fireEvent.change(screen.getByLabelText("step1 assetId"), { target: { value: "806707" } });
+    fireEvent.change(screen.getByLabelText("step1 amount"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("step1 recipient"), { target: { value: ALICE } });
+    fireEvent.click(screen.getByText("Compile against live runtime"));
+    await screen.findByRole("group", { name: "Builder policy" });
+    fireEvent.change(screen.getByLabelText(`step1 ${field}`), { target: { value } });
+    const notice = await screen.findByText(/The previous plan and approval were cleared/);
+    expect(notice.textContent).toContain(`You changed ${field} in step 1.`);
+    expect(notice.textContent).not.toContain(value);
+    expect(invalidated).toHaveBeenLastCalledWith(notice.textContent);
+    expect(screen.queryByRole("group", { name: "Builder policy" })).toBeNull();
+  });
+  it("tracks the fields and steps changed since compilation and resets the notice on recompile", async () => {
+    render(
+      <ManifestBuilder
+        getInjected={injected}
+        transportFor={() => vi.fn()}
+        factsStep={factsStep}
+        compile={async () => ({ ok: true, plan: demo.plan })}
+      />,
+    );
+    fireEvent.click(screen.getByText("Connect wallet"));
+    await screen.findByLabelText("Account");
+    fireEvent.click(screen.getByText("Read live facts"));
+    await screen.findByText(/Live runtime:/);
+    for (const id of ["step1", "step2"]) {
+      fireEvent.click(screen.getByRole("button", { name: "Add Send assets" }));
+      fireEvent.change(screen.getByLabelText(`${id} assetId`), { target: { value: "806707" } });
+      fireEvent.change(screen.getByLabelText(`${id} amount`), { target: { value: "1" } });
+      fireEvent.change(screen.getByLabelText(`${id} recipient`), { target: { value: ALICE } });
+    }
+    const compile = async () => {
       fireEvent.click(screen.getByText("Compile against live runtime"));
       await screen.findByRole("group", { name: "Builder policy" });
-      fireEvent.change(screen.getByLabelText(`step1 ${field}`), {
-        target: {
-          value: field === "amount" ? "2" : "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-        },
-      });
-      expect(
-        await screen.findByText(
-          /Transaction details changed\. The previous plan and approval were cleared/,
-        ),
-      ).toBeTruthy();
-      expect(invalidated).toHaveBeenLastCalledWith(
-        expect.stringContaining("Transaction details changed"),
-      );
-      expect(screen.queryByRole("group", { name: "Builder policy" })).toBeNull();
-    },
-  );
+      expect(screen.queryByText(/The previous plan and approval were cleared/)).toBeNull();
+    };
+    await compile();
+    fireEvent.change(screen.getByLabelText("step2 amount"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("step1 assetId"), { target: { value: "806708" } });
+    expect(screen.getByText(/You changed assetId in step 1 and amount in step 2\./)).toBeTruthy();
+    await compile();
+    fireEvent.change(screen.getByLabelText("Atomicity"), { target: { value: "required" } });
+    expect(screen.getByText(/You changed the execution mode\./)).toBeTruthy();
+    await compile();
+    fireEvent.click(screen.getAllByRole("button", { name: "Up" })[1]!);
+    expect(screen.getByText(/You changed the action order\./)).toBeTruthy();
+  });
   it("shows progress while a live runtime read is pending", async () => {
     let finish!: (value: V3FactsResult) => void;
     render(

@@ -1,5 +1,9 @@
 # SEAM
 
+**Try SEAM on Portaldot V3 testnet.** [Open the app](https://seam-portaldot.vercel.app/app.html) and try the
+[ten-minute usability pilot](docs/TESTNET_PILOT.md#try-it). You can explore Markets, Earn and Shield without a wallet.
+Use **Give feedback** in the app to tell us where you got stuck. Reports are public. Leave out account details and secrets.
+
 **SEAM 2.0 (in development):** a financial layer (exact finance math, market data, financial intents, wallet sign-in, notifications, protocol adapters and an API service) on top of the execution kernel. Status per feature is in [docs/BUILD_STATE.md](docs/BUILD_STATE.md); testnet evidence in [evidence/testnet-v3/seam2](evidence/testnet-v3/seam2/README.md); contributor rules in [AGENTS.md](AGENTS.md).
 
 **Native V3 swaps:** [open the live swap workspace](https://seam-portaldot.vercel.app/console.html?view=defi) with a Polkadot wallet and existing tPOT. It reads V3's built-in DEX pools; no contract deployment, EVM wallet or market setup is needed for this route. Every swap binds the exact input and minimum output, checks a signed dry run, broadcasts once and saves a recoverable hash. See the [native route review and wallet test](docs/native-swaps-v3.md). Wallet-signed swaps in both directions were finalized and independently re-read from V3; the [QA report](docs/live-qa-2026-11-06.md) distinguishes those executions from later build checks.

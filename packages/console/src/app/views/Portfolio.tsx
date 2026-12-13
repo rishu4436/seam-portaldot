@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, type StressRow } from "../api";
+import { api, clearPortfolio, type StressRow } from "../api";
 import { errText, useApp } from "../ctx";
 import { useAsync } from "../hooks";
 import { amount, units } from "../format";
@@ -40,6 +40,10 @@ export function Portfolio() {
     );
   const p = pf.data;
   const v = p?.valuation;
+  const refresh = () => {
+    clearPortfolio();
+    pf.reload();
+  };
   return (
     <>
       <PageHead title="Portfolio" status="read-only">
@@ -49,13 +53,20 @@ export function Portfolio() {
         testId="portfolio"
         title="Holdings"
         actions={
-          <button className="btn ghost sm" onClick={pf.reload}>
+          <button className="btn ghost sm" onClick={refresh} disabled={pf.loading}>
             Refresh
           </button>
         }
       >
-        <Err e={pf.error} retry={pf.reload} />
-        {pf.loading && <Skeleton rows={4} />}
+        <Err e={pf.error} retry={refresh} />
+        {pf.loading && (
+          <p role="status" className="hint">
+            {p
+              ? "Refreshing balances…"
+              : "Reading balances and liquidity positions from Portaldot…"}
+          </p>
+        )}
+        {pf.loading && !p && <Skeleton rows={4} />}
         {p && (
           <>
             <div className="grid stats inner">
@@ -68,7 +79,11 @@ export function Portfolio() {
                     {v?.complete === false && (
                       <small className="lb">
                         {" "}
-                        (lower bound: some holdings have no reliable price)
+                        (lower bound ·{" "}
+                        {v.unpriced?.length
+                          ? "some holdings have no reliable price"
+                          : "some reads are incomplete"}
+                        )
                       </small>
                     )}
                   </>
@@ -82,9 +97,15 @@ export function Portfolio() {
               />
             </div>
             {!p.holdings.length ? (
-              <Empty title="No balances on Portaldot V3 yet">
-                Get test tPOT from the Portaldot team or faucet, then refresh.
-              </Empty>
+              p.incomplete.length ? (
+                <Empty title="Balances could not be confirmed">
+                  Refresh to check the missing balances.
+                </Empty>
+              ) : (
+                <Empty title="No balances on Portaldot V3 yet">
+                  Get test tPOT from the Portaldot team or faucet, then refresh.
+                </Empty>
+              )
             ) : (
               <div className="table-wrap">
                 <table>
@@ -109,7 +130,12 @@ export function Portfolio() {
                             <b>{holdingLabel(h)}</b>
                             {pro && <small className="mono"> {h.id}</small>}
                           </td>
-                          <td className="num">{amount(h.amount, h.decimals, 6)}</td>
+                          <td className="num">
+                            {amount(h.amount, h.decimals, 6)}
+                            {!h.price && h.decimals === 0 && (
+                              <small className="muted"> base units</small>
+                            )}
+                          </td>
                           <td className="num">{val === null ? "—" : amount(val, 18)}</td>
                           <td>{h.price ? "DEX mid" : <span className="muted">no price</span>}</td>
                         </tr>

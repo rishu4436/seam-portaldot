@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api";
 import { readPools, type NativePool } from "../chain";
 import { useApp } from "../ctx";
@@ -12,20 +12,38 @@ export function poolLabel(p: NativePool) {
 
 export function Markets() {
   const { go } = useApp();
-  const pools = useAsync(() => readPools(), []);
+  const force = useRef(false);
+  const pools = useAsync(() => {
+    const fresh = force.current;
+    force.current = false;
+    return readPools(fresh);
+  }, []);
   const health = useAsync(() => api.health(), []);
   const [q, setQ] = useState("");
   const list = (pools.data?.pools ?? [])
-    .filter((p) => !q || `${p.symbol} ${p.assetId}`.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => (BigInt(b.nativeReserve) > BigInt(a.nativeReserve) ? 1 : -1));
+    .filter(
+      (p) => !q.trim() || `${p.symbol} ${p.assetId}`.toLowerCase().includes(q.trim().toLowerCase()),
+    )
+    .sort((a, b) => {
+      const n = BigInt(b.nativeReserve) - BigInt(a.nativeReserve);
+      return n > 0n ? 1 : n < 0n ? -1 : a.assetId - b.assetId;
+    });
   return (
     <>
       <PageHead title="Markets" status="read-only">
-        Every native DEX pool on Portaldot V3, read live from the chain. Prices are pool mid prices
-        in tPOT, not exchange quotes.
+        Compare Portaldot V3 pools by reserve size. Swap quotes can differ from these mid prices.
       </PageHead>
       <Card
         title="Native DEX pools"
+        sub={
+          pools.data
+            ? list.length +
+              " of " +
+              pools.data.pools.length +
+              " pools · Block #" +
+              pools.data.block.toLocaleString("en-US")
+            : undefined
+        }
         testId="markets"
         actions={
           <>
@@ -36,15 +54,41 @@ export function Markets() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <button className="btn ghost sm" onClick={() => (void readPools(true), pools.reload())}>
+            <button
+              className="btn ghost sm"
+              disabled={pools.loading}
+              onClick={() => {
+                force.current = true;
+                void pools.reload();
+              }}
+            >
               Refresh
             </button>
           </>
         }
       >
         <Err e={pools.error} retry={pools.reload} />
-        {pools.loading && <Skeleton rows={5} />}
-        {pools.data && !list.length && <Empty title="No pools match" />}
+        {pools.loading && (
+          <p role="status" className="hint">
+            {pools.data ? "Refreshing pools…" : "Reading native pools from Portaldot…"}
+          </p>
+        )}
+        {pools.loading && !pools.data && <Skeleton rows={5} />}
+        {pools.data?.stale && (
+          <Notice tone="warn">
+            Showing a cached snapshot from {ago(pools.data.readAt)}. Refresh for newer prices before
+            comparing pools.
+          </Notice>
+        )}
+        {pools.data && !list.length && (
+          <Empty title={q.trim() ? "No pools match" : "No tradable pools were returned"}>
+            {q && (
+              <button className="link" onClick={() => setQ("")}>
+                Clear filter
+              </button>
+            )}
+          </Empty>
+        )}
         {pools.data && list.length > 0 && (
           <div className="table-wrap">
             <table>
@@ -70,17 +114,39 @@ export function Markets() {
                 {list.map((p) => (
                   <tr key={p.assetId} data-pool={p.assetId}>
                     <td>
-                      <b>{poolLabel(p)}</b>{" "}
-                      <small className="muted">
-                        #{p.assetId} · {p.decimals} dp
-                      </small>
+                      <div className="market-asset">
+                        <span
+                          aria-hidden="true"
+                          className={"asset-initial tint-" + (p.assetId % 4)}
+                        >
+                          {poolLabel(p).charAt(0).toUpperCase()}
+                        </span>
+                        <span>
+                          <b>{poolLabel(p)}</b>
+                          <small className="muted">
+                            #{p.assetId} · {p.decimals} decimals
+                          </small>
+                        </span>
+                      </div>
                     </td>
-                    <td className="num">{midPrice(p.nativeReserve, p.assetReserve, p.decimals)}</td>
-                    <td className="num">{amount(p.nativeReserve, 14, 2)}</td>
-                    <td className="num">{amount(p.assetReserve, p.decimals, 2)}</td>
-                    <td className="num">{(p.feePpm / 10_000).toFixed(2)}%</td>
+                    <td className="num" data-label="Price (tPOT)">
+                      {midPrice(p.nativeReserve, p.assetReserve, p.decimals)}
+                    </td>
+                    <td className="num" data-label="tPOT reserve">
+                      {amount(p.nativeReserve, 14, 2)}
+                    </td>
+                    <td className="num" data-label="Asset reserve">
+                      {amount(p.assetReserve, p.decimals, 2)}
+                    </td>
+                    <td className="num" data-label="Fee">
+                      {(p.feePpm / 10_000).toFixed(2)}%
+                    </td>
                     <td>
-                      <button className="btn ghost sm" onClick={() => go("swap")}>
+                      <button
+                        className="btn sm trade-asset"
+                        aria-label={"Swap asset " + p.assetId}
+                        onClick={() => go("swap", p.assetId)}
+                      >
                         Swap
                       </button>
                     </td>
@@ -108,7 +174,11 @@ export function Markets() {
         )}
       </Card>
       <Card title="External market data">
-        {health.data?.marketData === "configured" ? (
+        {health.loading ? (
+          <Skeleton rows={1} />
+        ) : health.error ? (
+          <Err e={health.error} retry={health.reload} />
+        ) : health.data?.marketData === "configured" ? (
           <p>CoinGecko / CoinMarketCap adapters are configured on the API.</p>
         ) : (
           <Notice tone="info">

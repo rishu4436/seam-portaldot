@@ -9,7 +9,7 @@ export interface AppCtx {
   h160: string | null;
   kvm: KvmConnection | null;
   pro: boolean;
-  go: (t: ModuleId) => void;
+  go: (t: ModuleId, asset?: number) => void;
   openWallet: () => void;
 }
 export const Ctx = createContext<AppCtx>({

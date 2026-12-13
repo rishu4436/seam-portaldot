@@ -68,7 +68,7 @@ page.on("response", (r) => {
 });
 const apiResponses = [];
 page.on("response", (r) => {
-  if (/onrender\.com\/v1\//.test(r.url()))
+  if (/onrender\.com\/v1\//.test(r.url()) || r.url().startsWith(BASE + "/v1/"))
     apiResponses.push(`${r.status()} ${new URL(r.url()).pathname}`);
 });
 const go = (tab, extra = "") =>
@@ -85,17 +85,16 @@ await step("app loads with testnet labelling and a live V3 block height", async 
   await page.screenshot({ path: join(shots, "live-01-overview.png"), fullPage: true });
 });
 if (EXPECT_API)
-  await step(
-    "the hosted API answers across origins (CORS) — service status shows online",
-    async () => {
-      await page.getByText("SEAM API").waitFor({ timeout: 90_000 }); // Render free tier may cold-start
-      await page.locator(".kv b.ok", { hasText: "online" }).waitFor({ timeout: 90_000 });
-      assert.ok(
-        apiResponses.some((r) => r.startsWith("200 /v1/health")),
-        apiResponses.join(", "),
-      );
-    },
-  );
+  await step("the API answers a service status check", async () => {
+    const summary = page.getByText("Feature availability and service status");
+    if (await summary.isVisible()) await summary.click();
+    await page.getByText("SEAM API").waitFor({ timeout: 90_000 }); // Render free tier may cold-start
+    await page.locator(".kv b.ok", { hasText: "online" }).waitFor({ timeout: 90_000 });
+    assert.ok(
+      apiResponses.some((r) => r.startsWith("200 /v1/health")),
+      apiResponses.join(", "),
+    );
+  });
 await step("markets: real native DEX pools with prices read from the chain", async () => {
   await go("markets");
   await page.locator('[data-testid="markets"] tbody tr').first().waitFor({ timeout: 90_000 });
@@ -109,7 +108,8 @@ await step("swap: the native swap workspace renders inside the app", async () =>
   await go("swap");
   await page.getByRole("heading", { level: 1, name: "Swap" }).waitFor({ timeout: 60_000 });
   await page
-    .getByRole("heading", { name: "Swap with what you have." })
+    .getByRole("heading", { name: /^(Swap assets|Swap with what you have\.)$/ })
+    .first()
     .waitFor({ timeout: 60_000 });
   await page.waitForTimeout(4000);
   await page.screenshot({ path: join(shots, "live-03-swap.png"), fullPage: true });
@@ -174,13 +174,8 @@ await step("shield: decodes real call data with the live runtime and checks it",
   assert.match(await review.innerText(), /AssetConversion\.swap_exact_tokens_for_tokens/);
   await check.getByLabel("Call data").fill(SWAP_CALL);
   await check.getByRole("button", { name: "Check call" }).click();
-  await page.waitForFunction(
-    () =>
-      document.querySelector('[data-testid="shield-review"]')?.getAttribute("data-decision") !==
-      "block",
-    null,
-    { timeout: 90_000 },
-  );
+  await review.waitFor({ timeout: 90_000 });
+  assert.ok(["allow", "warn"].includes(await review.getAttribute("data-decision")));
   assert.match(await review.innerText(), /Swap native for asset:8801000/);
   console.log(`    decision: ${await review.getAttribute("data-decision")}`);
   await page.screenshot({ path: join(shots, "live-shield.png"), fullPage: true });

@@ -1,13 +1,14 @@
 # SEAM 2.0 build state
 
 Statuses: NOT_STARTED, IN_PROGRESS, IMPLEMENTED, LOCAL_VERIFIED, TESTNET_VERIFIED, PRODUCTION_VERIFIED, BLOCKED.
-An interface is not evidence that a feature works. Updated 2026-12-07 on `main` (SEAM 2.0 increments #13–#24).
+An interface is not evidence that a feature works. Hosting evidence reviewed 2026-12-13.
 
 **Overall readiness: testnet-stage, not production.** The execution kernel, native V3 swaps, advanced orders, the
 Shield, the V3 portfolio reader, the Yul P2P credit contract (3 reconciled lifecycles) and the read-only paper feed are
 testnet-verified. Strategies, the agent (memory, news adapter, refinancing), the API and the consumer web app are
-local-verified, including browser E2E against the real API with fixture data. Nothing is deployed or hosted, and no
-contract has been audited.
+local-verified, including browser E2E against the real API with fixture data. The hosted testnet deployment has
+[separate browser and Postgres evidence](../evidence/hosted/2026-12-13-hosted-e2e-postgres.json).
+No contract has been independently audited. The [usability pilot](TESTNET_PILOT.md) tracks human validation separately.
 
 | Module                                                                                                                       | Package                               | Status                                    | Evidence                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -48,11 +49,15 @@ contract has been audited.
 | Consumer web app (app.html: Overview, Agent, Strategies, Credit, Settings)                                                   | console (src/app)                     | LOCAL_VERIFIED                            | browser E2E against the real API (fixtures)                                                                 |
 | API service (sign-in, calculators, intents, prices, strategies, agent, memory, credit)                                       | services/api                          | LOCAL_VERIFIED                            | 14 HTTP tests on a real server with sr25519 sign-in; strategies, agent, memory, credit routes               |
 | Worker: durable queue, leases, retries, crash recovery, scheduling                                                           | services/worker                       | LOCAL_VERIFIED                            | 18 tests incl. crash-after-submit (no double spend) and the paper feed                                      |
-| Postgres persistence, hosted staging                                                                                         | —                                     | NOT_STARTED                               | needs hosting budget/approval                                                                               |
-| Browser E2E for new modules                                                                                                  | tests/e2e-app                         | LOCAL_VERIFIED                            | 11 steps, real Chromium + real API server                                                                   |
+| Postgres persistence, hosted staging                                                                                         | db, api, worker                       | TESTNET_VERIFIED                          | [Hosted checks](../evidence/hosted/2026-12-13-hosted-e2e-postgres.json) and [worker restart](../evidence/hosted/2026-12-13-worker-restart.json) |
+| Browser E2E for new modules                                                                                                  | tests/e2e-app                         | LOCAL_VERIFIED                            | Chromium, local API, fixture balances, simulated wallet and chain                                              |
 
-## Test totals (`main`)
+## Verification history
+
+The [local UX checks and testnet pilot](TESTNET_PILOT.md) describe the 13 December changes based on `214e8ce`.
+The older hosted evidence covers a different build.
 
 See `docs/TEST_REPORT.md` for commands and exact counts.
 
-Latest clean-clone CI (serial, `ci-clone.sh`): see the audit Increment log; the last full run before the app was 2,400 passed, 16 skipped, 0 failed, plus `npm run test:e2e:app` (11 steps).
+For historical comparison, the audit Increment log records an earlier clean-clone CI run
+with 2,400 passed, 16 skipped, 0 failed and 11 browser steps.

@@ -142,13 +142,63 @@ export interface StressRow {
   [k: string]: unknown;
 }
 
+// One in-memory snapshot shared by Overview, Portfolio and Liquidity. Only display reads use this.
+// Signing always uses fresh chain data. Limit reuse to 15 seconds from the start of a read.
+type Snapshot = { portfolio: Json; label: string };
+let snapshot: { path: string; at: number; pending: boolean; result: Promise<Snapshot> } | undefined;
+export function clearPortfolio() {
+  snapshot = undefined;
+}
+
+function portfolio(address: string) {
+  const path = "/v1/portfolio/v3/" + encodeURIComponent(address);
+  const at = Date.now();
+  if (
+    snapshot?.path === path &&
+    (snapshot.pending || (at >= snapshot.at && at - snapshot.at < 15_000))
+  ) {
+    return snapshot.result;
+  }
+  const result = call<Snapshot>("GET", path).then((data) => {
+    const p = data?.portfolio;
+    if (
+      !p ||
+      p.address !== address ||
+      !Array.isArray(p.holdings) ||
+      !Array.isArray(p.lpPositions) ||
+      !Array.isArray(p.incomplete)
+    ) {
+      throw new ApiError(
+        502,
+        "bad-portfolio",
+        "Could not confirm balances for this account. Refresh to try again.",
+      );
+    }
+    return data;
+  });
+  const entry = { path, at, pending: true, result };
+  snapshot = entry;
+  result.then(
+    ({ portfolio: p }) => {
+      entry.pending = false;
+      if (snapshot === entry && (p.incomplete as unknown[]).length) clearPortfolio();
+    },
+    () => {
+      if (snapshot === entry) clearPortfolio();
+    },
+  );
+  return result;
+}
+
 let token: string | null = null;
 export const session = {
   get: () => token,
   set: (t: string) => {
+    clearPortfolio();
     token = t;
   },
   clear: () => {
+    clearPortfolio();
     token = null;
   },
 };
@@ -163,6 +213,7 @@ export function apiBase(): string {
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const t = session.get();
   const r = await fetch(apiBase() + path, {
+    ...(method === "GET" ? { signal: AbortSignal.timeout(75_000) } : {}),
     method,
     headers: {
       ...(body !== undefined ? { "content-type": "application/json" } : {}),
@@ -175,13 +226,21 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
   try {
     j = isJson ? ((await r.json()) as Json) : {};
   } catch {
-    /* empty or malformed JSON body */
+    if (r.ok)
+      throw new ApiError(
+        502,
+        "bad-response",
+        "The SEAM API returned an unreadable response. Please retry.",
+      );
   }
   // A non-JSON 2xx means we reached something that is not the SEAM API (e.g. a static host); fail closed.
   if (r.ok && !isJson)
     throw new ApiError(502, "api-unreachable", "The SEAM API is not reachable from this page.");
   if (!r.ok) {
-    if (r.status === 401) session.clear();
+    if (r.status === 401 && t && t === token) {
+      session.clear();
+      window.dispatchEvent(new Event("seam:session-expired"));
+    }
     throw new ApiError(
       r.status,
       typeof j.error === "string" ? j.error : "error",
@@ -198,8 +257,7 @@ export const api = {
     call<{ token: string; address: string }>("POST", "/v1/auth/verify", { message, signature }),
   logout: () => call<Json>("POST", "/v1/auth/logout", {}),
   me: () => call<{ address: string; expiresAt: number }>("GET", "/v1/me"),
-  portfolio: (address: string) =>
-    call<{ portfolio: Json; label: string }>("GET", `/v1/portfolio/v3/${address}`),
+  portfolio,
   ask: (question: string, mode: AgentMode) =>
     call<{ answer: AgentAnswer; label: string }>("POST", "/v1/agent/ask", { question, mode }),
   memory: () => call<{ preferences: Preferences; note: string }>("GET", "/v1/agent/memory"),

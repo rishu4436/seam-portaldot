@@ -1,42 +1,76 @@
 // SEAM consumer app shell: navigation for every module, wallet sign-in, theme, command palette. Testnet only.
 // Every figure comes from the SEAM API or the Portaldot V3 chain (computed by SEAM, never by a model). Transactions are
 // reviewed in the app and signed only in the user's own wallet; this app never signs and never auto-signs.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Component,
+  type ReactNode,
+  useRef,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { api, apiBase, session } from "./api";
-import { Ctx, errText } from "./ctx";
+import { SubmissionProvider } from "./SubmissionProvider";
+import { Ctx } from "./ctx";
 import { MODULES, moduleById, type ModuleId } from "./modules";
 import { short } from "./format";
-import { Dialog, Err, Icon, Loading, StatusBadge } from "./ui";
-import {
-  KVM,
-  connectKvm,
-  evmProvider,
-  extFor,
-  injectedWallets,
-  listAccounts,
-  reviveH160,
-  signMessage,
-  switchToKvm,
-  walletLabel,
-  type KvmConnection,
-  type WalletAccount,
-} from "./wallet";
-import { browserKV } from "../lib/runstore";
-import { readBestBlock } from "./chain";
+import { Dialog, Icon, Loading, StatusBadge } from "./ui";
+import { evmProvider } from "./evm-provider";
+import type { KvmConnection } from "./wallet";
+import { browserKV } from "../lib/browser-kv";
+import { readBestBlock } from "./network-status";
 import { Overview } from "./views/Overview";
 import { Portfolio } from "./views/Portfolio";
-import { Markets } from "./views/Markets";
-import { Liquidity } from "./views/Liquidity";
-import { Credit } from "./views/Credit";
-import { Strategies } from "./views/Strategies";
-import { Agent } from "./views/Agent";
-import { Settings } from "./views/Settings";
-import { Activity } from "./views/Activity";
 import { Unavailable } from "./views/Unavailable";
+
+const loadWallet = () => import("./WalletDialog");
+const WalletDialog = lazy(loadWallet);
+const Markets = lazy(() => import("./views/Markets").then((m) => ({ default: m.Markets })));
+const Liquidity = lazy(() => import("./views/Liquidity").then((m) => ({ default: m.Liquidity })));
+const Credit = lazy(() => import("./views/Credit").then((m) => ({ default: m.Credit })));
+const Strategies = lazy(() =>
+  import("./views/Strategies").then((m) => ({ default: m.Strategies })),
+);
+const Agent = lazy(() => import("./views/Agent").then((m) => ({ default: m.Agent })));
+const Settings = lazy(() => import("./views/Settings").then((m) => ({ default: m.Settings })));
+const Activity = lazy(() => import("./views/Activity").then((m) => ({ default: m.Activity })));
 
 const Swap = lazy(() => import("./views/Swap"));
 const Shield = lazy(() => import("./views/Shield"));
 const Earn = lazy(() => import("./views/Earn"));
+
+// A failed import (e.g. an old tab after a deployment) must leave navigation usable.
+// Never reload automatically during a wallet interaction.
+class ViewBoundary extends Component<{ children: ReactNode; close?: () => void }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    const error = (
+      <div className="error" role="alert">
+        <span>
+          This view could not load. Check any pending wallet request before reloading. You will need
+          to sign in again.
+        </span>
+        <button className="btn sm" onClick={() => location.reload()}>
+          Reload app
+        </button>
+      </div>
+    );
+    return this.props.close ? (
+      <Dialog title="Wallet unavailable" open onClose={this.props.close}>
+        {error}
+      </Dialog>
+    ) : (
+      error
+    );
+  }
+}
 
 const THEME_KEY = "seam.app.theme.v1";
 type Theme = "dark" | "light";
@@ -44,10 +78,21 @@ const readTab = (): ModuleId => {
   const t = new URLSearchParams(location.search).get("tab");
   return moduleById(t ?? "")?.id ?? "overview";
 };
+function readAsset() {
+  const v = new URLSearchParams(location.search).get("asset");
+  return readTab() === "swap" && v && /^\d{1,10}$/.test(v) && Number(v) <= 0xffffffff
+    ? Number(v)
+    : undefined;
+}
 const initialTheme = (): Theme => {
   const q = new URLSearchParams(location.search).get("theme");
   if (q === "light" || q === "dark") return q;
-  const saved = browserKV()?.getItem(THEME_KEY);
+  let saved: string | null;
+  try {
+    saved = browserKV()?.getItem(THEME_KEY) ?? null;
+  } catch {
+    return "dark";
+  }
   if (saved === "light" || saved === "dark") return saved;
   return "dark";
 };
@@ -56,13 +101,36 @@ export function App() {
   const [tab, setTab] = useState<ModuleId>(readTab);
   const [user, setUser] = useState<string | null>(null);
   const [kvm, setKvm] = useState<KvmConnection | null>(null);
-  const [authErr, setAuthErr] = useState<string>();
+  const [h160, setH160] = useState<string | null>(null);
+  const [expired, setExpired] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [showLater, setShowLater] = useState(false);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [pro, setPro] = useState(false);
-  const [block, setBlock] = useState<number | null>(null);
+  const [block, setBlock] = useState<number | null>();
+  const [asset, setAsset] = useState<number | undefined>(() => readAsset());
+  const menu = useRef<HTMLButtonElement>(null);
+  const rail = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!navOpen) return;
+    const wide = window.matchMedia("(min-width: 901px)");
+    const close = () => setNavOpen(false);
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        close();
+        requestAnimationFrame(() => menu.current?.focus());
+      }
+    };
+    rail.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+    wide.addEventListener("change", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      wide.removeEventListener("change", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [navOpen]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -86,21 +154,42 @@ export function App() {
     };
   }, []);
   useEffect(() => {
-    if (!session.get()) return;
+    const current = session.get();
+    if (!current) return;
     api
       .me()
-      .then((m) => setUser(m.address))
-      .catch(() => session.clear());
+      .then(async (m) => {
+        const { reviveH160 } = await import("./wallet");
+        if (session.get() === current) {
+          setH160(reviveH160(m.address));
+          setUser(m.address);
+        }
+      })
+      .catch(() => {
+        if (session.get() === current) session.clear();
+      });
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"]') && !paletteOpen) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        setNavOpen(false);
         setPaletteOpen((o) => !o);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+  }, [paletteOpen]);
+  useEffect(() => {
+    const expire = () => {
+      setUser(null);
+      setH160(null);
+      setWalletOpen(false);
+      setExpired(true);
+    };
+    window.addEventListener("seam:session-expired", expire);
+    return () => window.removeEventListener("seam:session-expired", expire);
   }, []);
   // MetaMask account/network changes invalidate the KVM connection; the user reconnects explicitly.
   useEffect(() => {
@@ -115,26 +204,47 @@ export function App() {
     };
   }, []);
 
-  const go = useCallback((t: ModuleId) => {
-    const u = new URL(location.href);
-    u.searchParams.set("tab", t);
-    history.replaceState({}, "", u);
-    setTab(t);
+  const syncLocation = useCallback(() => {
+    setTab(readTab());
+    setAsset(readAsset());
     setNavOpen(false);
-    document.getElementById("main")?.focus({ preventScroll: true });
-    window.scrollTo?.({ top: 0 });
+    setWalletOpen(false);
+    setPaletteOpen(false);
+    requestAnimationFrame(() => {
+      document.getElementById("main")?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0 });
+    });
   }, []);
-  const signOut = async () => {
-    await api.logout().catch(() => undefined);
+  useEffect(() => {
+    window.addEventListener("popstate", syncLocation);
+    return () => window.removeEventListener("popstate", syncLocation);
+  }, [syncLocation]);
+  const go = useCallback(
+    (t: ModuleId, selectedAsset?: number) => {
+      const u = new URL(location.href);
+      u.searchParams.set("tab", t);
+      if (t === "swap" && selectedAsset !== undefined)
+        u.searchParams.set("asset", String(selectedAsset));
+      else u.searchParams.delete("asset");
+      if (u.href !== location.href) history.pushState({}, "", u);
+      syncLocation();
+    },
+    [syncLocation],
+  );
+  const signOut = () => {
+    void api.logout().catch(() => undefined);
+    setH160(null);
     session.clear();
     setUser(null);
   };
-  const h160 = useMemo(() => (user ? reviveH160(user) : null), [user]);
+
   const mod = moduleById(tab)!;
   const groups = useMemo(() => {
     const g = new Map<string, typeof MODULES>();
     for (const m of MODULES) g.set(m.group, [...(g.get(m.group) ?? []), m]);
-    return [...g.entries()];
+    return [...g.entries()].sort(
+      ([x], [y]) => Number(x === "Coming later") - Number(y === "Coming later"),
+    );
   }, []);
 
   return (
@@ -143,67 +253,104 @@ export function App() {
         Skip to content
       </a>
       <div className={`shell${navOpen ? " nav-open" : ""}`}>
-        <aside className="side" aria-label="SEAM">
+        <aside ref={rail} className="side" id="navigation" aria-label="SEAM">
           <div className="brand">
-            <span className="logo" aria-hidden="true">
-              S
-            </span>
-            <span>
-              SEAM
-              <small>Your entire DeFi world. Unified.</small>
-            </span>
+            <img src="/seam-mark.svg" alt="" width="33" height="33" />
+            SEAM
+            <button
+              className="btn ghost icon only-mobile"
+              aria-label="Close navigation"
+              onClick={() => {
+                setNavOpen(false);
+                requestAnimationFrame(() => menu.current?.focus());
+              }}
+            >
+              <Icon name="close" />
+            </button>
           </div>
           <nav aria-label="Sections">
             {groups.map(([g, mods]) => (
               <div key={g} className="nav-group">
-                <div className="nav-group-label">{g}</div>
-                {mods.map((m) => (
+                {g === "Coming later" ? (
                   <button
-                    key={m.id}
-                    className="nav-item"
-                    aria-current={tab === m.id ? "page" : undefined}
-                    onClick={() => go(m.id)}
+                    className="nav-group-label nav-fold"
+                    aria-expanded={showLater || mod.status === "blocked"}
+                    disabled={mod.status === "blocked"}
+                    onClick={() => setShowLater(!showLater)}
                   >
-                    <Icon name={m.id} />
-                    <span>{m.label}</span>
-                    {m.status === "blocked" && (
-                      <span className="nav-lock" aria-hidden="true" title="Not available yet">
-                        <Icon name="lock" size={13} />
-                      </span>
-                    )}
+                    {g} <Icon name="arrow" size={14} />
                   </button>
-                ))}
+                ) : (
+                  <div className="nav-group-label">{g}</div>
+                )}
+                {(g !== "Coming later" || showLater || mod.status === "blocked") &&
+                  mods.map((m) => (
+                    <button
+                      key={m.id}
+                      className="nav-item"
+                      aria-current={tab === m.id ? "page" : undefined}
+                      onClick={() => go(m.id)}
+                    >
+                      <Icon name={m.id} />
+                      <span>{m.label}</span>
+                      {m.status === "blocked" && (
+                        <span className="nav-lock" aria-hidden="true" title="Not available yet">
+                          <Icon name="lock" size={13} />
+                        </span>
+                      )}
+                    </button>
+                  ))}
               </div>
             ))}
           </nav>
           <div className="side-foot">
-            <span className="testnet">Portaldot V3 testnet · not audited</span>
+            <a
+              className="feedback-link"
+              href={feedbackUrl(mod.label)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Opens a public GitHub issue draft"
+            >
+              <Icon name="feedback" /> Give feedback <Icon name="external" size={14} />
+            </a>
           </div>
         </aside>
         <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
-        <div className="body">
+        <div className="body" inert={navOpen}>
           <header className="top">
             <button
               className="btn ghost icon only-mobile"
+              ref={menu}
+              aria-controls="navigation"
               aria-label="Open navigation"
               aria-expanded={navOpen}
               onClick={() => setNavOpen((o) => !o)}
             >
               <Icon name="menu" />
             </button>
-            <button className="search" onClick={() => setPaletteOpen(true)}>
+            <button
+              aria-label="Search modules and actions"
+              className="search"
+              onClick={() => setPaletteOpen(true)}
+            >
               <Icon name="search" />
-              <span>Search modules and actions</span>
+              <span>Search actions and pages</span>
               <kbd>Ctrl K</kbd>
             </button>
             <div className="top-right">
+              <span className="network-label">Portaldot V3 testnet · not audited</span>
+              <span className="mobile-testnet">Testnet · unaudited</span>
               <span
                 className={`net${block ? " ok" : ""}`}
                 title="Latest Portaldot V3 block, read from the public node"
                 data-testid="net-status"
               >
                 <span className="pulse" aria-hidden="true" />
-                {block ? `V3 #${block.toLocaleString("en-US")}` : "V3 node…"}
+                {block
+                  ? `V3 #${block.toLocaleString("en-US")}`
+                  : block === null
+                    ? "V3 unavailable"
+                    : "Connecting to V3…"}
               </span>
               <button
                 className="btn ghost icon"
@@ -231,6 +378,8 @@ export function App() {
                 <button
                   className="btn primary"
                   data-testid="sign-in"
+                  onPointerEnter={() => void loadWallet().catch(() => undefined)}
+                  onFocus={() => void loadWallet().catch(() => undefined)}
                   onClick={() => setWalletOpen(true)}
                 >
                   <Icon name="wallet" /> Connect wallet
@@ -238,53 +387,81 @@ export function App() {
               )}
             </div>
           </header>
-          <Err e={authErr} />
+
           <main id="main" tabIndex={-1} data-module={tab}>
-            {mod.status === "blocked" ? (
-              <Unavailable m={mod} />
-            ) : (
-              <Suspense fallback={<Loading label="Loading…" />}>
-                {tab === "overview" && <Overview />}
-                {tab === "portfolio" && <Portfolio />}
-                {tab === "markets" && <Markets />}
-                {tab === "swap" && <Swap />}
-                {tab === "liquidity" && <Liquidity />}
-                {tab === "credit" && <Credit />}
-                {tab === "shield" && <Shield />}
-                {tab === "earn" && <Earn />}
-                {tab === "strategies" && <Strategies />}
-                {tab === "agent" && <Agent />}
-                {tab === "activity" && <Activity />}
-                {tab === "settings" && (
-                  <Settings pro={pro} setPro={setPro} theme={theme} setTheme={setTheme} />
-                )}
-              </Suspense>
+            {expired && (
+              <div role="status" className="notice notice-warn">
+                Your session expired.{" "}
+                <button className="link" onClick={() => setWalletOpen(true)}>
+                  Sign in again
+                </button>
+              </div>
             )}
+            <SubmissionProvider key={user}>
+              {mod.status === "blocked" ? (
+                <Unavailable m={mod} />
+              ) : (
+                <ViewBoundary key={tab}>
+                  <Suspense fallback={<Loading label={"Opening " + mod.label + "…"} />}>
+                    {tab === "overview" && <Overview />}
+                    {tab === "portfolio" && <Portfolio />}
+                    {tab === "markets" && <Markets />}
+                    {tab === "swap" && <Swap key={asset} asset={asset} />}
+                    {tab === "liquidity" && <Liquidity />}
+                    {tab === "credit" && <Credit />}
+                    {tab === "shield" && <Shield />}
+                    {tab === "earn" && <Earn />}
+                    {tab === "strategies" && <Strategies />}
+                    {tab === "agent" && <Agent />}
+                    {tab === "activity" && <Activity />}
+                    {tab === "settings" && (
+                      <Settings pro={pro} setPro={setPro} theme={theme} setTheme={setTheme} />
+                    )}
+                  </Suspense>
+                </ViewBoundary>
+              )}
+            </SubmissionProvider>
           </main>
           <footer className="foot">
             <span>
-              API: {apiBase() || "same origin"} · Figures are computed by SEAM from chain and
-              provider data, never by an AI model.
+              <span title={apiBase() || "Same origin"}>Portaldot V3 testnet</span> · Unaudited ·
+              Test assets have no monetary value.
             </span>
             <span>
-              <a href="/console.html">Execution console</a> · <a href="/">About SEAM</a>
+              <a href={feedbackUrl(mod.label)} target="_blank" rel="noopener noreferrer">
+                Feedback on GitHub
+              </a>{" "}
+              · <a href="/console.html">Execution console</a> · <a href="/">About SEAM</a>
             </span>
           </footer>
         </div>
       </div>
-      <WalletDialog
-        open={walletOpen}
-        onClose={() => setWalletOpen(false)}
-        user={user}
-        kvm={kvm}
-        setKvm={setKvm}
-        onSignedIn={(a) => {
-          setUser(a);
-          setAuthErr(undefined);
-          setWalletOpen(false);
-        }}
-        onSignOut={() => void signOut()}
-      />
+      {walletOpen && (
+        <ViewBoundary close={() => setWalletOpen(false)}>
+          <Suspense
+            fallback={
+              <Dialog title="Connecting" open onClose={() => setWalletOpen(false)}>
+                <Loading label="Opening wallets…" />
+              </Dialog>
+            }
+          >
+            <WalletDialog
+              open={walletOpen}
+              onClose={() => setWalletOpen(false)}
+              user={user}
+              kvm={kvm}
+              setKvm={setKvm}
+              onSignedIn={(a, address) => {
+                setExpired(false);
+                setUser(a);
+                setH160(address);
+                setWalletOpen(false);
+              }}
+              onSignOut={() => void signOut()}
+            />
+          </Suspense>
+        </ViewBoundary>
+      )}
       <Palette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
@@ -305,173 +482,22 @@ export function App() {
   );
 }
 
-function WalletDialog({
-  open,
-  onClose,
-  user,
-  kvm,
-  setKvm,
-  onSignedIn,
-  onSignOut,
-}: {
-  open: boolean;
-  onClose: () => void;
-  user: string | null;
-  kvm: KvmConnection | null;
-  setKvm: (k: KvmConnection | null) => void;
-  onSignedIn: (address: string) => void;
-  onSignOut: () => void;
-}) {
-  const [accounts, setAccounts] = useState<WalletAccount[]>();
-  const [errs, setErrs] = useState<string[]>([]);
-  const [busy, setBusy] = useState<string>();
-  const [e, setE] = useState<string>();
-  const [kvmErr, setKvmErr] = useState<string>();
-  const wallets = open ? injectedWallets() : [];
-  useEffect(() => {
-    if (!open || user) return;
-    setE(undefined);
-    if (!injectedWallets().length) return setAccounts([]);
-    listAccounts()
-      .then((r) => (setAccounts(r.accounts), setErrs(r.errors)))
-      .catch((x) => setE(errText(x)));
-  }, [open, user]);
-  const signIn = async (a: WalletAccount) => {
-    setBusy(a.address);
-    setE(undefined);
-    try {
-      const { message } = await api.challenge(a.address);
-      const signature = await signMessage(extFor(a.source), a.address, message);
-      const v = await api.verify(message, signature);
-      session.set(v.token);
-      onSignedIn(v.address ?? a.address);
-    } catch (x) {
-      setE(errText(x));
-    } finally {
-      setBusy(undefined);
-    }
-  };
-  const kvmConnect = async () => {
-    setKvmErr(undefined);
-    try {
-      setKvm(await connectKvm());
-    } catch (x) {
-      setKvmErr(errText(x));
-    }
-  };
-  const kvmSwitch = async () => {
-    setKvmErr(undefined);
-    try {
-      await switchToKvm();
-      setKvm(await connectKvm());
-    } catch (x) {
-      setKvmErr(errText(x));
-    }
-  };
-  return (
-    <Dialog open={open} onClose={onClose} title={user ? "Your wallets" : "Connect a wallet"}>
-      <section className="wallet-sec">
-        <h3>Portaldot native account</h3>
-        <p className="hint">
-          Sign a one-time message to prove you own the account. It is not a transaction, costs
-          nothing and expires. SEAM never asks for your seed phrase or private key.
-        </p>
-        {user ? (
-          <div className="acct">
-            <span className="avatar" aria-hidden="true" />
-            <div>
-              <b>Signed in</b>
-              <code>{user}</code>
-              <small>KVM (revive) address derived from this account: {reviveH160(user)}</small>
-            </div>
-            <button className="btn ghost" onClick={onSignOut}>
-              Sign out
-            </button>
-          </div>
-        ) : !wallets.length ? (
-          <div className="empty">
-            <p className="empty-title">No Polkadot wallet extension found</p>
-            <div className="empty-body">
-              Install{" "}
-              <a href="https://polkadot.js.org/extension/" target="_blank" rel="noreferrer">
-                polkadot.js extension
-              </a>{" "}
-              and create or import a Portaldot account, then reload this page. Other Substrate
-              extensions that inject the same interface may work but are not yet tested by SEAM.
-            </div>
-          </div>
-        ) : !accounts ? (
-          <Loading label="Asking your wallet for accounts…" />
-        ) : (
-          <ul className="acct-list">
-            {accounts.map((a) => (
-              <li key={`${a.source}:${a.address}`}>
-                <button
-                  className="acct-btn"
-                  data-testid="account-option"
-                  disabled={!!busy}
-                  onClick={() => void signIn(a)}
-                >
-                  <span className="avatar" aria-hidden="true" />
-                  <span>
-                    <b>{a.name ?? "Account"}</b>
-                    <small>
-                      {short(a.address, 8, 6)} · {walletLabel(a.source)}
-                    </small>
-                  </span>
-                  <span className="go">
-                    {busy === a.address ? "Check your wallet…" : "Sign in"}
-                  </span>
-                </button>
-              </li>
-            ))}
-            {!accounts.length && (
-              <li className="hint">Your wallet shared no Substrate accounts.</li>
-            )}
-          </ul>
-        )}
-        {errs.map((x) => (
-          <p className="hint" key={x}>
-            {x}
-          </p>
-        ))}
-        <Err e={e} />
-      </section>
-      <section className="wallet-sec">
-        <h3>
-          KVM (EVM) account <span className="badge badge-read-only">Read-only</span>
-        </h3>
-        <p className="hint">
-          Portaldot documents MetaMask for KVM (chain {KVM.chainId}, {KVM.symbol}, 18 decimals).
-          SEAM can connect, check the network and read the balance. It does not yet send KVM
-          transactions from MetaMask, and it treats this address as a separate account unless an
-          on-chain mapping is proven.
-        </p>
-        {kvm ? (
-          <div className="acct">
-            <span className="avatar evm" aria-hidden="true" />
-            <div>
-              <b>{kvm.isMetaMask ? "MetaMask" : "EVM wallet"}</b>
-              <code>{kvm.address}</code>
-              <small>
-                {kvm.onKvm ? "On Portaldot KVM testnet" : `Wrong network (chain ${kvm.chainId})`}
-              </small>
-            </div>
-            {!kvm.onKvm && (
-              <button className="btn" onClick={() => void kvmSwitch()}>
-                Switch network
-              </button>
-            )}
-          </div>
-        ) : (
-          <button className="btn" onClick={() => void kvmConnect()} disabled={!evmProvider()}>
-            {evmProvider() ? "Connect MetaMask" : "MetaMask not detected"}
-          </button>
-        )}
-        <Err e={kvmErr} />
-      </section>
-    </Dialog>
+// Only the public section name goes to GitHub. Never include the current URL, account or activity.
+export function feedbackUrl(section: string) {
+  const url = new URL("https://github.com/rishu4436/seam-portaldot/issues/new");
+  url.searchParams.set("title", "[Testnet feedback] " + section);
+  url.searchParams.set(
+    "body",
+    [
+      "This report is public. Leave out wallet addresses, signatures, keys, and personal details.",
+      "Section — " + section,
+      "What I tried — ",
+      "Result (finished, needed help, or blocked) — ",
+      "Where I waited or got confused — ",
+      "Device and browser — ",
+    ].join("\n\n"),
   );
+  return url.href;
 }
 
 function Palette({
@@ -513,6 +539,9 @@ function Palette({
     }));
     return [...mods, ...acts].filter((x) => !needle || x.hay.includes(needle));
   }, [q, actions, go]);
+  useEffect(() => {
+    if (open) document.getElementById("pal-" + i)?.scrollIntoView?.({ block: "nearest" });
+  }, [open, i]);
   const pick = (n: number) => {
     const it = items[n];
     if (!it) return;
@@ -538,7 +567,7 @@ function Palette({
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
             e.preventDefault();
-            setI((x) => Math.min(items.length - 1, x + 1));
+            setI((x) => Math.max(0, Math.min(items.length - 1, x + 1)));
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
             setI((x) => Math.max(0, x - 1));

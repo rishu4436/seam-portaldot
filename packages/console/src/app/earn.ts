@@ -1,7 +1,8 @@
 // Earn in the browser: live nomination-pool reads and the wallet-signed member actions. Reads go to the public V3 node;
 // the only writes are calls the user signs in their own wallet (the same prepare / sign / verify / dry-run / submit-once
 // path as Shield's revoke). Every figure shown comes from the chain; SEAM computes no yield.
-import type { Hex } from "@seam/compiler/facts";
+import { blake2AsHex } from "@polkadot/util-crypto";
+import type { Hex, RuntimeFacts } from "@seam/compiler/facts";
 import type { EarnAction, EarnCheck, EarnOverview, EarnPosition } from "@seam/chain/browser";
 import { readContext, v3Send } from "./chain";
 import { withReadTimeout } from "../lib/read-timeout";
@@ -27,9 +28,13 @@ export async function loadEarn(who: string | null, force = false): Promise<EarnD
 }
 
 /** The unsigned call for an action, checked by decoding it back. Throws on invalid input. */
-export async function earnCall(who: string, a: EarnAction, spans = 0): Promise<Hex> {
+async function earnCall(
+  facts: RuntimeFacts,
+  who: string,
+  a: EarnAction,
+  spans: number,
+): Promise<Hex> {
   const c = await import("@seam/chain/browser");
-  const { facts } = await readContext();
   switch (a.kind) {
     case "join":
       return c.earnJoinCall(facts, a.poolId, a.amount);
@@ -47,6 +52,10 @@ export async function earnCall(who: string, a: EarnAction, spans = 0): Promise<H
 }
 
 export interface EarnReview {
+  signer: string;
+  poolId: number;
+  action: EarnAction;
+  snapshot: EarnData;
   callHex: Hex;
   fee: bigint;
   nonce: number;
@@ -58,8 +67,10 @@ export interface EarnReview {
 export async function reviewEarn(who: string, data: EarnData, a: EarnAction): Promise<EarnReview> {
   const c = await import("@seam/chain/browser");
   const ctx = await readContext(true);
-  const spans = data.position?.member?.slashingSpans ?? 0;
-  const callHex = await earnCall(who, a, spans);
+  const member = data.position?.member;
+  const poolId = a.kind === "join" ? a.poolId : member?.poolId;
+  if (poolId == null) throw new Error("Refresh your pool position and check again.");
+  const callHex = await earnCall(ctx.facts, who, a, member?.slashingSpans ?? 0);
   const p = await withReadTimeout(c.prepareNativeCall(v3Send(), who, callHex, ctx), 30_000);
   const check = c.checkEarnAction({
     action: a,
@@ -67,25 +78,131 @@ export async function reviewEarn(who: string, data: EarnData, a: EarnAction): Pr
     position: { wallet: data.position?.wallet ?? null, member: data.position?.member ?? null },
     fee: BigInt(p.fee),
   });
-  return { callHex, fee: BigInt(p.fee), nonce: p.nonce, check, block: ctx.block.number };
+  return {
+    signer: who,
+    poolId,
+    action: a,
+    snapshot: data,
+    callHex,
+    fee: BigInt(p.fee),
+    nonce: p.nonce,
+    check,
+    block: ctx.block.number,
+  };
 }
 
-/**
- * Wallet-signed submit: rebuild the exact request at a fresh block, ask the wallet (the user reviews it there), verify the
- * signed bytes, dry-run, then submit once. Returns the transaction hash.
- */
+export interface EarnSubmission {
+  hash: Hex;
+  fromBlock: number;
+  status: "sending" | "submitted" | "unknown";
+}
+
+/** A changed fee, nonce, position or call requires a new review. Never retry after a lost submit response. */
 export async function submitEarn(
   signer: string,
-  callHex: Hex,
+  review: EarnReview,
   sign: (payload: unknown) => Promise<{ signature: string }>,
-): Promise<Hex> {
+  signal: AbortSignal,
+  onBroadcast: (tx: EarnSubmission) => void,
+): Promise<EarnSubmission> {
+  signal.throwIfAborted();
+  if (!review.check.ok || signer !== review.signer) throw new Error("Check this action again.");
   const c = await import("@seam/chain/browser");
   const ctx = await readContext(true);
-  const p = await c.prepareNativeCall(v3Send(), signer, callHex, ctx);
-  if (BigInt(p.fee) > c.EARN_FEE_LIMIT)
-    throw new Error("The network fee is above SEAM's 1 tPOT limit for Earn.");
+  const send = v3Send();
+  const a = review.action;
+  const bonding = a.kind === "join" || a.kind === "bond_extra" || a.kind === "compound";
+  const priorTerms = review.snapshot.overview;
+  const [p, position, overview] = await withReadTimeout(
+    Promise.all([
+      c.prepareNativeCall(send, signer, review.callHex, ctx),
+      c.readEarnPosition(send, ctx, signer),
+      // A pool can change its commission without changing the signer's balance or nonce.
+      bonding && priorTerms.block.hash !== ctx.block.hash
+        ? c.readEarnOverview(send, ctx)
+        : priorTerms,
+    ]),
+    45_000,
+  );
+  signal.throwIfAborted();
+  if (bonding) {
+    const before = priorTerms.pools.find((pool) => pool.id === review.poolId);
+    const now = overview.pools.find((pool) => pool.id === review.poolId);
+    if (
+      !before ||
+      !now ||
+      before.commissionPpb !== now.commissionPpb ||
+      before.state !== now.state ||
+      (a.kind === "join" && priorTerms.minJoinBond !== overview.minJoinBond) ||
+      priorTerms.bondingEras !== overview.bondingEras ||
+      priorTerms.bondingDays !== overview.bondingDays ||
+      priorTerms.existentialDeposit !== overview.existentialDeposit
+    )
+      throw new Error(
+        "Pool terms changed. Close this review, refresh your position and check again.",
+      );
+  }
+  const poolId = a.kind === "join" ? a.poolId : position.member?.poolId;
+  const rebuilt = await earnCall(ctx.facts, signer, a, position.member?.slashingSpans ?? 0);
+  const checked = c.checkEarnAction({
+    action: a,
+    overview,
+    position,
+    fee: BigInt(p.fee),
+  });
+  const prior = review.snapshot.position?.member;
+  if (
+    poolId !== review.poolId ||
+    !checked.ok ||
+    rebuilt !== review.callHex ||
+    p.nonce !== review.nonce ||
+    BigInt(p.fee) !== review.fee ||
+    checked.freeAfter !== review.check.freeAfter ||
+    (a.kind === "unbond" &&
+      (position.member?.points !== prior?.points || position.member?.bonded !== prior?.bonded))
+  )
+    throw new Error("Your account, fee or pool changed. Refresh your position and check again.");
+  signal.throwIfAborted();
   const { signature } = await sign(p.request.payload);
-  return c.submitPreparedNativeCall(v3Send(), p, signature);
+  signal.throwIfAborted();
+  const fromBlock = ctx.block.number + 1;
+  let attempted: Hex | undefined;
+  try {
+    const hash = await c.submitPreparedNativeCall(
+      async (method, params) => {
+        signal.throwIfAborted();
+        if (method === "author_submitExtrinsic") {
+          // Preserve the exact signed hash even if the HTTP response is lost.
+          attempted = blake2AsHex(params[0] as Hex, 256);
+          onBroadcast({ hash: attempted, fromBlock, status: "sending" });
+        }
+        return send(method, params);
+      },
+      p,
+      signature,
+    );
+    return { hash, fromBlock, status: "submitted" };
+  } catch (error) {
+    if (!attempted) throw error;
+    return { hash: attempted, fromBlock, status: "unknown" };
+  }
+}
+
+/** Scan finalized blocks only. An absent hash or missing event is not a successful transaction. */
+export async function checkSubmission(tx: EarnSubmission) {
+  const c = await import("@seam/chain/browser");
+  const ctx = await readContext(true);
+  if (ctx.block.number < tx.fromBlock) return null;
+  const result = await withReadTimeout(
+    c.lookupTxByHash(v3Send(), {
+      txHash: tx.hash,
+      fromBlock: tx.fromBlock,
+      toBlock: ctx.block.number,
+      maxBlocks: 64, // prepareNativeCall's mortality window
+    }),
+  );
+  if (result.status === "unknown") throw new Error(result.reason);
+  return result.status === "found" ? result : null;
 }
 
 /** Points to unbond for a typed amount: ceil(amount × points ÷ bonded), never above the member's points. */

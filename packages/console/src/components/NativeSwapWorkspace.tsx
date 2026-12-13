@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatUnits, parseUnits } from "viem";
 import {
   discoverNativePools,
@@ -51,15 +51,20 @@ function storage() {
 export default function NativeSwapWorkspace({
   onBusyChange,
   embedded = false,
+  initialAsset,
+  preferredAccount,
 }: {
   onBusyChange: (busy: boolean) => void;
   /** Rendered inside the consumer app, which owns the page's h1. */
   embedded?: boolean;
+  /** Explicit Portaldot V3 Assets pallet ID selected in Markets. */
+  initialAsset?: number;
+  preferredAccount?: string | null;
 }) {
   const Title = embedded ? "h2" : "h1";
   const [pools, setPools] = useState<NativePool[]>([]),
     [context, setContext] = useState<NativeSwapContext>(),
-    [assetId, setAssetId] = useState(8801000);
+    [assetId, setAssetId] = useState(initialAsset ?? 8801000);
   const [accounts, setAccounts] = useState<WalletAccount[]>([]),
     [selected, setSelected] = useState("");
   const [reverse, setReverse] = useState(false),
@@ -125,7 +130,7 @@ export default function NativeSwapWorkspace({
     onBusyChange(busy);
     return () => onBusyChange(false);
   }, [busy, onBusyChange]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -165,13 +170,22 @@ export default function NativeSwapWorkspace({
       try {
         const ctx = await readNativeSwapContext(send);
         // Start with one live pool, avoiding a full-catalog request fan-out on every page load.
-        const next = await readNativePool(send, ctx, 8801000)
+        const next = await readNativePool(send, ctx, initialAsset ?? 8801000)
           .then((p) => [p])
-          .catch(() => discoverNativePools(send, ctx));
+          .catch((e: unknown) => {
+            if (initialAsset !== undefined)
+              throw new Error(
+                "Could not load the requested pool for asset " + initialAsset + ". " + message(e),
+              );
+            return discoverNativePools(send, ctx);
+          });
         if (!cancelled) {
+          if (initialAsset !== undefined && !next.some((p) => p.assetId === initialAsset))
+            throw Error(`Could not load the requested pool for asset ${initialAsset}.`);
           setContext(ctx);
           setPools(next);
-          if (!next.some((p) => p.assetId === 8801000) && next[0]) setAssetId(next[0].assetId);
+          if (!next.some((p) => p.assetId === (initialAsset ?? 8801000)) && next[0])
+            setAssetId(next[0].assetId);
           if (!next.length)
             setProblem("No usable native pools were found. Retry the live pool read.");
         }
@@ -214,8 +228,15 @@ export default function NativeSwapWorkspace({
       invalidate();
       const result = await listWalletAccounts();
       if (!result.ok) throw Error(result.message);
+      const account = preferredAccount
+        ? result.value.find((a) => sameWalletAccount(a.address, preferredAccount))
+        : result.value[0];
+      if (!account)
+        throw new Error(
+          "Share your signed-in account with SEAM in the wallet extension, then reconnect.",
+        );
       setAccounts(result.value);
-      setSelected(`${result.value[0]!.source}:${result.value[0]!.address}`);
+      setSelected(account.source + ":" + account.address);
       setNotice("Wallet connected. Reading balances and quotes does not request a signature.");
     });
   const refresh = () =>
@@ -225,8 +246,14 @@ export default function NativeSwapWorkspace({
         next = await discoverNativePools(send, ctx);
       setContext(ctx);
       setPools(next);
-      if (!next.some((p) => p.assetId === assetId) && next[0]) setAssetId(next[0].assetId);
       setLoading(false);
+      if (!next.some((p) => p.assetId === assetId)) {
+        // The current pool may have disappeared or failed to load. Never substitute another asset.
+        amountByDirection.current = { native: "", asset: "" };
+        setAmount("");
+        setProblem(`Asset ${assetId} is unavailable. Refresh or choose a different pool.`);
+        return;
+      }
       setNotice(`${next.length} liquid native pools read from finalized V3 state.`);
     });
   const quote = () =>
@@ -297,8 +324,10 @@ export default function NativeSwapWorkspace({
     await browserExclusive(JOURNAL_LOCK, async () => {
       storage().save(next);
     });
-    refreshRows();
-    setNotice(verification.message);
+    if (mounted.current) {
+      refreshRows();
+      setNotice(verification.message);
+    }
     return next;
   };
   const recoverManually = async (row: NativeSwapRow) => {
@@ -319,43 +348,63 @@ export default function NativeSwapWorkspace({
     run(async () => {
       if (!wallet || !plan || !ack) throw Error("Review and acknowledge the current quote first.");
       const approved = plan,
-        who = wallet;
+        who = wallet,
+        atRevision = revision.current;
+      const assertActive = () => {
+        if (!mounted.current || revision.current !== atRevision)
+          throw Error("The swap review closed or changed. Nothing was submitted.");
+      };
       setPlan(undefined);
       setAck(false);
       const provider = await walletProviderFor({ address: who.address, extension: who.source });
+      assertActive();
       if (!provider.signer?.signPayload)
         throw Error("This wallet cannot sign native transaction payloads.");
       const assertAccount = async () => {
+        assertActive();
         const current = await provider.accounts.get();
+        assertActive();
         if (!current.some((a) => sameWalletAccount(a.address, approved.signer)))
           throw Error(
             "The approved account is no longer shared by the wallet. Nothing was submitted.",
           );
       };
       const row = await submitNativeSwap({
-        send,
+        send: (method, params) => {
+          assertActive();
+          // Once broadcast starts, let the journal retain the hash and actual outcome even after navigation.
+          return send(method, params);
+        },
         plan: approved,
         store: storage(),
-        sign: (p) => provider.signer!.signPayload!(p),
+        sign: async (p) => {
+          assertActive();
+          const signed = await provider.signer!.signPayload!(p);
+          assertActive();
+          return signed;
+        },
         assertAccount,
         notify: setNotice,
       });
+      if (!mounted.current) return;
       refreshRows();
       for (let i = 0; i < 8 && mounted.current; i++) {
         const next = await recover(row);
+        if (!mounted.current) return;
         if (["verified", "reverted", "expired"].includes(next.state)) break;
         if (i < 7) await new Promise((resolve) => setTimeout(resolve, 3000));
       }
+      if (!mounted.current) return;
       setAssetBalance(undefined);
       setNativeBalance(undefined);
-      if (mounted.current) {
-        const ctx = await readNativeSwapContext(send),
-          b = await readAccountReadiness(send, ctx.facts, who.address, [String(assetId)], {
-            at: ctx.block.hash,
-          });
-        if (b.native.known) setNativeBalance(b.native.value.free);
-        if (b.assets[0]?.balance.known) setAssetBalance(b.assets[0].balance.value.balance);
-      }
+      const ctx = await readNativeSwapContext(send);
+      if (!mounted.current) return;
+      const b = await readAccountReadiness(send, ctx.facts, who.address, [String(assetId)], {
+        at: ctx.block.hash,
+      });
+      if (!mounted.current) return;
+      if (b.native.known) setNativeBalance(b.native.value.free);
+      if (b.assets[0]?.balance.known) setAssetBalance(b.assets[0].balance.value.balance);
     });
   const pending = rows.some((r) => ["submitted", "uncertain"].includes(r.state)),
     latest = rows.find((r) => r.hash),
@@ -382,42 +431,59 @@ export default function NativeSwapWorkspace({
     outputSymbol = reverse ? "tPOT" : (pool?.symbol ?? "Asset");
   return (
     <section className="defi-workspace native-swap" aria-label="Native V3 swaps">
-      <header className="defi-heading">
-        <div>
-          <p className="eyebrow">PORTALDOT V3 · NATIVE DEX</p>
-          <Title>Swap with what you have.</Title>
-          <p>Your native wallet. Existing liquidity. A result you can verify.</p>
-        </div>
-        <div className="native-connection">
-          <span className={`defi-environment ${verified ? "ready" : ""}`}>
-            {verified ? "VERIFIED EXECUTION" : pending ? "RECOVERY AVAILABLE" : "V3 TESTNET"}
-          </span>
-          {!wallet && (
-            <button className="defi-primary" disabled={busy} onClick={() => void connect()}>
-              Connect Polkadot wallet
-            </button>
-          )}
-        </div>
-      </header>
-      <div className="defi-network-note">
-        <span aria-hidden="true">⇄</span>
-        <p>
-          <strong>No contract deployment required.</strong> Use the tPOT already in your native
-          account. Swaps use V3’s built-in DEX. Pool assets are community-created test tokens with
-          no promised value.
+      {!embedded && (
+        <>
+          <header className="defi-heading">
+            <div>
+              <p className="eyebrow">PORTALDOT V3 · NATIVE DEX</p>
+              <Title>Swap with what you have.</Title>
+              <p>Your native wallet. Existing liquidity. A result you can verify.</p>
+            </div>
+            <div className="native-connection">
+              <span className={`defi-environment ${verified ? "ready" : ""}`}>
+                {verified ? "VERIFIED EXECUTION" : pending ? "RECOVERY AVAILABLE" : "V3 TESTNET"}
+              </span>
+              {!wallet && (
+                <button className="defi-primary" disabled={busy} onClick={() => void connect()}>
+                  Connect Polkadot wallet
+                </button>
+              )}
+            </div>
+          </header>
+          <div className="defi-network-note">
+            <span aria-hidden="true">⇄</span>
+            <p>
+              <strong>No contract deployment required.</strong> Use the tPOT already in your native
+              account. Swaps use V3’s built-in DEX. Pool assets are community-created test tokens
+              with no promised value.
+            </p>
+          </div>
+        </>
+      )}
+      {embedded && (verified || pending) && (
+        <p className="defi-notice" role="status">
+          {verified
+            ? "Last swap verified on chain."
+            : "A swap needs verification. Check Native swap activity before signing again."}
         </p>
-      </div>
+      )}
       {notice && (
         <p className="defi-notice" role="status">
           {notice}
         </p>
       )}
-      {!wallet && <WalletInstallHelp />}
+      {!wallet && !embedded && <WalletInstallHelp />}
       <div className="defi-grid">
         <section className="defi-card defi-trade">
           <div className="defi-card-top">
             <h2>Swap assets</h2>
-            <span className="defi-small">NATIVE ROUTE</span>
+            {embedded ? (
+              <button disabled={busy || loading} onClick={() => void refresh()}>
+                Refresh pools
+              </button>
+            ) : (
+              <span className="defi-small">NATIVE ROUTE</span>
+            )}
           </div>
           <label>
             Pool
@@ -425,11 +491,17 @@ export default function NativeSwapWorkspace({
               aria-label="Native pool"
               disabled={busy || loading}
               value={assetId}
-              onChange={(e) => edit(() => setAssetId(Number(e.target.value)))}
+              onChange={(e) =>
+                edit(() => {
+                  setAssetId(Number(e.target.value));
+                  amountByDirection.current.asset = "";
+                  if (reverse) setAmount("");
+                })
+              }
             >
-              {!pools.length && (
-                <option value={8801000}>
-                  {loading ? "Reading live liquidity…" : "No pool available"}
+              {!pool && (
+                <option value={assetId} disabled>
+                  {loading ? "Reading live liquidity…" : `Asset ${assetId} · unavailable`}
                 </option>
               )}
               {pools.map((p) => (
@@ -439,9 +511,25 @@ export default function NativeSwapWorkspace({
               ))}
             </select>
           </label>
-          <button disabled={busy || loading} onClick={() => void refresh()}>
-            Refresh live pools
-          </button>
+          {!embedded && (
+            <button disabled={busy || loading} onClick={() => void refresh()}>
+              Refresh live pools
+            </button>
+          )}
+          {embedded && !wallet && (
+            <button
+              disabled={busy}
+              className="defi-primary native-connect"
+              onClick={() => void connect()}
+            >
+              {preferredAccount ? "Use signed-in account for swaps" : "Connect Polkadot wallet"}
+            </button>
+          )}
+          {embedded && problem && (
+            <p className="defi-error" role="alert">
+              {problem}
+            </p>
+          )}
           {wallet && (
             <>
               <label>
@@ -483,7 +571,7 @@ export default function NativeSwapWorkspace({
                 <strong>{inputSymbol}</strong>
               </div>
             </label>
-            {wallet && (
+            {wallet && pool && (
               <p className="defi-small">
                 Balance:{" "}
                 {(reverse ? assetBalance : nativeBalance) !== undefined
@@ -581,7 +669,7 @@ export default function NativeSwapWorkspace({
                 : "Reading finalized V3 liquidity…"
             }
           />
-          {problem && (
+          {!embedded && problem && (
             <p className="defi-error" role="alert">
               {problem}
             </p>
@@ -649,8 +737,14 @@ export default function NativeSwapWorkspace({
         </section>
         <aside>
           <section className="defi-card">
-            <p className="eyebrow">LIVE LIQUIDITY</p>
-            <h2>Already on V3.</h2>
+            {embedded ? (
+              <h2>Pool reserves</h2>
+            ) : (
+              <>
+                <p className="eyebrow">LIVE LIQUIDITY</p>
+                <h2>Already on V3.</h2>
+              </>
+            )}
             {pool ? (
               <dl className="native-facts">
                 <dt>Native reserve</dt>
@@ -676,21 +770,34 @@ export default function NativeSwapWorkspace({
               are required for every swap.
             </p>
           </section>
-          <section className="defi-card native-vault-note">
-            <p className="eyebrow">VAULTS</p>
-            <h2>Priced separately.</h2>
-            <p>
-              Native swaps do not require a vault. Contract vault setup remains under Contract
-              markets & vaults, with its own funding and code checks. No vault deployment or deposit
-              happens here.
-            </p>
-          </section>
+          {embedded ? (
+            !wallet && (
+              <section className="defi-card">
+                <h2>Wallet access</h2>
+                <p className="defi-small">
+                  Choose a native account to check your balance and request a quote. This step does
+                  not authorize a swap.
+                </p>
+                <WalletInstallHelp />
+              </section>
+            )
+          ) : (
+            <section className="defi-card native-vault-note">
+              <p className="eyebrow">VAULTS</p>
+              <h2>Priced separately.</h2>
+              <p>
+                Native swaps do not require a vault. Contract vault setup remains under Contract
+                markets & vaults, with its own funding and code checks. No vault deployment or
+                deposit happens here.
+              </p>
+            </section>
+          )}
         </aside>
       </div>
       <section className="defi-card native-journal">
         <div className="defi-card-top">
           <div>
-            <p className="eyebrow">PORTABLE EVIDENCE</p>
+            {!embedded && <p className="eyebrow">PORTABLE EVIDENCE</p>}
             <h2>Native swap activity</h2>
           </div>
           <div>
@@ -713,6 +820,7 @@ export default function NativeSwapWorkspace({
               ref={file}
               hidden
               type="file"
+              aria-label="Native swap archive file"
               accept="application/json,.json"
               onChange={(event) => {
                 const chosen = event.target.files?.[0];

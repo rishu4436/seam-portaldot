@@ -27,7 +27,13 @@ export function Liquidity() {
         {!user && <p className="hint">Connect your wallet to see your LP positions.</p>}
         <Err e={pf.error} retry={pf.reload} />
         {user && pf.loading && <Skeleton rows={2} />}
-        {pf.data && !pf.data.lpPositions.length && (
+        {!!pf.data?.incomplete.length && (
+          <Notice tone="warn">
+            Your portfolio is incomplete. Check Portfolio for details before relying on these
+            positions.
+          </Notice>
+        )}
+        {pf.data && !pf.data.incomplete.length && !pf.data.lpPositions.length && (
           <p className="hint">You have no LP positions.</p>
         )}
         {pf.data && pf.data.lpPositions.length > 0 && (
@@ -63,6 +69,14 @@ export function Liquidity() {
       </Card>
       <Card title="Pools" testId="liquidity-pools">
         <Err e={pools.error} retry={pools.reload} />
+        {pools.data?.stale && (
+          <Notice tone="warn">
+            This pool snapshot is cached.{" "}
+            <button className="link" onClick={() => void pools.reload()} disabled={pools.loading}>
+              Check for updates
+            </button>
+          </Notice>
+        )}
         {pools.loading && <Skeleton rows={4} />}
         {pools.data && (
           <>

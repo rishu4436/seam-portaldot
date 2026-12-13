@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useSubmissions, type RevokeResult } from "../SubmissionProvider";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { decodeAddress } from "@polkadot/util-crypto";
 import type { Hex } from "@seam/compiler/facts";
 import { errText, useApp } from "../ctx";
@@ -7,7 +8,7 @@ import { amount, short } from "../format";
 import { h160OfMapped } from "../chain";
 import {
   reviewCall,
-  revokeCallHex,
+  reviewRevoke,
   scanApprovals,
   submitRevoke,
   UNLIMITED,
@@ -23,13 +24,25 @@ const allowanceText = (v: string) =>
   BigInt(v) >= UNLIMITED ? "Unlimited" : `${BigInt(v).toLocaleString("en-US")} base units`;
 
 export function Shield() {
+  const { user } = useApp();
+  return <AccountShield key={user} />;
+}
+
+function AccountShield() {
   const { user, kvm, openWallet } = useApp();
   const [review, setReview] = useState<OwnedApproval | null>(null);
+  const { revoke: latest, setRevoke: setLatest } = useSubmissions();
   const scan = useAsync(
-    () => scanApprovals({ native: user, kvm: kvm?.address }),
+    () => scanApprovals({ native: user, kvm: kvm?.address }, true),
     [user, kvm?.address],
     !!(user || kvm),
   );
+  const rescan = scan.reload;
+  useEffect(() => {
+    if (!latest || latest.status === "sending") return;
+    const timer = setTimeout(rescan, 12_000);
+    return () => clearTimeout(timer);
+  }, [latest, rescan]);
   return (
     <>
       <PageHead title="Shield" status="read-only">
@@ -44,7 +57,12 @@ export function Shield() {
         sub="Assets-pallet approvals across every registered asset. Each one holds a refundable native deposit."
         actions={
           (user || kvm) && (
-            <button type="button" className="btn ghost sm" onClick={scan.reload}>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={scan.reload}
+              disabled={scan.loading}
+            >
               Rescan
             </button>
           )
@@ -58,15 +76,23 @@ export function Shield() {
             </button>
           </div>
         )}
+        {!review && latest && <RevokeStatus result={latest} />}
         <Err e={scan.error} retry={scan.reload} />
         {scan.loading && <Loading label="Scanning every asset on Portaldot V3…" />}
-        {scan.data && (
+        {scan.data && !scan.loading && (
           <>
-            {!scan.data.approvals.length ? (
-              <Notice tone="ok">
-                No allowances found. Nobody can spend your assets on your behalf.
+            {!scan.data.complete && (
+              <Notice tone="warn">
+                The scan was incomplete. Other allowances may still be active. Rescan to check
+                again.
               </Notice>
-            ) : (
+            )}
+            {scan.data.complete && !scan.data.approvals.length && (
+              <Notice tone="ok">
+                No open allowances found for the scanned accounts on Portaldot V3.
+              </Notice>
+            )}
+            {scan.data.approvals.length > 0 && (
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -113,6 +139,7 @@ export function Shield() {
                               <button
                                 type="button"
                                 className="btn sm"
+                                disabled={latest?.status === "sending"}
                                 onClick={() => setReview(a)}
                                 aria-label={`Revoke allowance on asset ${a.assetId} for ${a.delegate}`}
                               >
@@ -134,20 +161,21 @@ export function Shield() {
             )}
             <Provenance>
               {scan.data.assets} assets scanned at finalized block #
-              {scan.data.block.toLocaleString("en-US")}
-              {!scan.data.complete && " · the list may be incomplete (scan limit reached)"}.
+              {scan.data.block.toLocaleString("en-US")}.
             </Provenance>
           </>
         )}
       </Card>
       <CheckCall />
-      <RevokeDialog
-        a={review}
-        onClose={() => setReview(null)}
-        onDone={() => {
-          setTimeout(scan.reload, 12_000);
-        }}
-      />
+      {review && user && (
+        <RevokeDialog
+          key={`${review.assetId}:${review.delegate}`}
+          approval={review}
+          user={user}
+          onClose={() => setReview(null)}
+          onResult={setLatest}
+        />
+      )}
     </>
   );
 }
@@ -156,22 +184,9 @@ function CheckCall() {
   const { user } = useApp();
   const [signer, setSigner] = useState("");
   const [hex, setHex] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [e, setE] = useState<string>();
-  const [r, setR] = useState<CallReview>();
+  const [request, setRequest] = useState<{ signer: string; hex: string }>();
+  const check = useAsync(() => reviewCall(request!.signer, request!.hex), [request], !!request);
   const who = signer.trim() || user || "";
-  const run = async () => {
-    setBusy(true);
-    setE(undefined);
-    setR(undefined);
-    try {
-      setR(await reviewCall(who, hex));
-    } catch (x) {
-      setE(errText(x));
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <Card
       title="Check a transaction before you sign"
@@ -182,7 +197,7 @@ function CheckCall() {
         className="form-grid"
         onSubmit={(ev) => {
           ev.preventDefault();
-          void run();
+          if (!check.loading && who && hex.trim()) setRequest({ signer: who, hex: hex.trim() });
         }}
       >
         <label className="field">
@@ -190,7 +205,10 @@ function CheckCall() {
           <input
             className="input"
             value={signer}
-            onChange={(ev) => setSigner(ev.target.value)}
+            onChange={(ev) => {
+              setRequest(undefined);
+              setSigner(ev.target.value);
+            }}
             placeholder={user ?? "SS58 address"}
             autoComplete="off"
             spellCheck={false}
@@ -201,21 +219,28 @@ function CheckCall() {
           <textarea
             className="input mono"
             value={hex}
-            onChange={(ev) => setHex(ev.target.value)}
+            onChange={(ev) => {
+              setRequest(undefined);
+              setHex(ev.target.value);
+            }}
             rows={3}
             placeholder="0x4103…"
             spellCheck={false}
           />
         </label>
         <div className="form-actions">
-          <button type="submit" className="btn primary" disabled={busy || !who || !hex.trim()}>
-            {busy ? "Checking…" : "Check call"}
+          <button
+            type="submit"
+            className="btn primary"
+            disabled={check.loading || !who || !hex.trim()}
+          >
+            {check.loading ? "Checking…" : "Check call"}
           </button>
         </div>
       </form>
-      <Err e={e} />
-      {busy && <Loading label="Decoding and reading balances…" />}
-      {r && <ReviewView r={r} />}
+      <Err e={check.error} />
+      {check.loading && <Loading label="Decoding and reading balances…" />}
+      {check.data && <ReviewView r={check.data} />}
     </Card>
   );
 }
@@ -285,92 +310,116 @@ function ReviewView({ r }: { r: CallReview }) {
   );
 }
 
-function RevokeDialog({
-  a,
-  onClose,
-  onDone,
-}: {
-  a: OwnedApproval | null;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const { user } = useApp();
-  const [r, setR] = useState<CallReview>();
-  const [hex, setHex] = useState<Hex>();
-  const [e, setE] = useState<string>();
-  const [stage, setStage] = useState<"idle" | "checking" | "wallet" | "done">("idle");
-  const [tx, setTx] = useState<string>();
-  const key = a ? `${a.assetId}:${a.delegate}` : "";
-  useAsync(
-    async () => {
-      setR(undefined);
-      setE(undefined);
-      setTx(undefined);
-      setStage("checking");
-      try {
-        const h = await revokeCallHex(a!);
-        setHex(h);
-        setR(await reviewCall(user!, h));
-        setStage("idle");
-      } catch (x) {
-        setE(errText(x));
-        setStage("idle");
-      }
-    },
-    [key],
-    !!a && !!user,
+function RevokeStatus({ result }: { result: RevokeResult }) {
+  return (
+    <Notice tone={result.status === "unknown" ? "warn" : "info"}>
+      <div role="status">
+        {result.status === "sending"
+          ? "Sending the revoke. Closing this window won’t cancel it."
+          : result.status === "unknown"
+            ? "Submission outcome unknown. Check the transaction before trying again."
+            : "Revoke submitted. Rescan after finalization to confirm the allowance is gone."}
+        <p>
+          <code>{result.hash}</code>
+        </p>
+      </div>
+    </Notice>
   );
+}
+
+function RevokeDialog({
+  approval,
+  user,
+  onClose,
+  onResult,
+}: {
+  approval: OwnedApproval;
+  user: string;
+  onClose: () => void;
+  onResult: (result: RevokeResult) => void;
+}) {
+  const check = useAsync(() => reviewRevoke(user, approval), [user, approval]);
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [error, setError] = useState<string>();
+  const [result, setResult] = useState<RevokeResult>();
+  const pending = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => pending.current?.abort(), []);
+  const review = check.data;
+  const ready =
+    review &&
+    review.signer === user &&
+    review.approval === approval &&
+    review.analysis.decision !== "block" &&
+    !check.loading &&
+    !error;
   const sign = async () => {
-    setE(undefined);
-    setStage("wallet");
+    if (!ready || pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setWalletOpen(true);
+    // Keep the hash on Shield even when the dialog closes during the node response.
+    let attempted: Hex | undefined;
+    const report = (receipt: RevokeResult) => {
+      setResult(receipt);
+      onResult(receipt);
+    };
     try {
-      const signer = await payloadSigner(user!);
-      setTx(await submitRevoke(user!, hex!, signer));
-      setStage("done");
-      onDone();
+      const signer = await payloadSigner(user);
+      controller.signal.throwIfAborted();
+      const hash = await submitRevoke(user, review, signer, controller.signal, (hash) => {
+        attempted = hash;
+        report({ hash, status: "sending" });
+      });
+      report({ hash, status: "submitted" });
     } catch (x) {
-      setE(errText(x));
-      setStage("idle");
+      if (attempted) report({ hash: attempted, status: "unknown" });
+      else if (!controller.signal.aborted) setError(errText(x));
+    } finally {
+      pending.current = null;
+      setWalletOpen(false);
     }
   };
   return (
-    <Dialog open={!!a} onClose={onClose} title="Revoke allowance" wide>
-      {a && (
-        <div data-testid="revoke-dialog">
-          <p>
-            Cancels the allowance of <code>{short(a.delegate)}</code> on asset {a.assetId}. The{" "}
-            {amount(a.deposit, 14)} tPOT deposit is returned to you.
-          </p>
-          {stage === "checking" && <Loading label="Building and checking the revoke…" />}
-          {r && <ReviewView r={r} />}
-          <Err e={e} />
-          {tx ? (
-            <Notice tone="ok">
-              Submitted once. Transaction <code>{short(tx, 10, 8)}</code>. The list refreshes in a
-              few seconds.
-            </Notice>
+    <Dialog open onClose={onClose} title="Revoke allowance" wide>
+      <div data-testid="revoke-dialog">
+        <p>
+          Remove the allowance granted by <code title={user}>{short(user)}</code> to{" "}
+          <code title={approval.delegate}>{short(approval.delegate)}</code> on asset{" "}
+          {approval.assetId}. If finalized, the {amount(approval.deposit, 14)} tPOT deposit returns
+          to your account.
+        </p>
+        {check.loading && <Loading label="Building and checking the revoke…" />}
+        {review && !error && !result && <ReviewView r={review} />}
+        <Err e={check.error ?? error} retry={check.error ? check.reload : undefined} />
+        {result && <RevokeStatus result={result} />}
+        {walletOpen && !result && (
+          <Notice>
+            Closing this review discards any pending signature. Dismiss the request in your wallet
+            too.
+          </Notice>
+        )}
+        <div className="form-actions">
+          {result || error ? (
+            <button type="button" className="btn primary" onClick={onClose}>
+              {result ? "Done" : "Close review"}
+            </button>
           ) : (
-            <div className="form-actions">
+            <>
               <button
                 type="button"
                 className="btn primary"
-                data-autofocus
-                disabled={!r || r.analysis.decision === "block" || stage !== "idle"}
+                disabled={!ready || walletOpen}
                 onClick={() => void sign()}
               >
-                {stage === "wallet" ? "Waiting for your wallet…" : "Review in wallet and sign"}
+                {walletOpen ? "Waiting for your wallet…" : "Review in wallet and sign"}
               </button>
               <button type="button" className="btn ghost" onClick={onClose}>
-                Cancel
+                {walletOpen ? "Discard request" : "Cancel"}
               </button>
-            </div>
+            </>
           )}
-          <small className="hint">
-            Your wallet shows the exact call. SEAM verifies the signed bytes and dry-runs them
-            before submitting once; it never signs for you.
-          </small>
         </div>
-      )}
+      </div>
     </Dialog>
   );
 }

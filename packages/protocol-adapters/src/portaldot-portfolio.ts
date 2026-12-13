@@ -8,11 +8,12 @@
  */
 import {
   decodeRuntime,
-  discoverNativePools,
+  discoverNativePoolsReport,
   readAccountReadiness,
   readNativeSwapContext,
   storageKey,
   type NativePool,
+  type NativeSwapContext,
   type RpcSend,
 } from "@seam/chain";
 import {
@@ -24,6 +25,7 @@ import {
   type PortfolioValuation,
 } from "@seam/finance";
 import { NATIVE_ASSET, assetKeyFor } from "./portaldot-native-dex.js";
+import { portfolioRpc } from "./portfolio-rpc.js";
 
 export const NATIVE_DECIMALS = 14;
 
@@ -165,6 +167,7 @@ export function buildV3Portfolio(input: V3PortfolioInput, network: string): V3Po
   const valuation = valuePortfolio(holdings, [], input.observedAt, 300);
   if (valuation.unpriced.length)
     incomplete.push(`no native pool price for ${valuation.unpriced.join(", ")}`);
+  if (incomplete.length) valuation.complete = false;
   return {
     address: input.address,
     network,
@@ -181,22 +184,38 @@ export function buildV3Portfolio(input: V3PortfolioInput, network: string): V3Po
 type Num = { toBigInt(): bigint };
 type Entry = ((...a: unknown[]) => Uint8Array) & { meta: unknown };
 
-/** Read everything at the current finalized block and value it. */
-export async function readV3Portfolio(
+async function balancesAt(
   send: RpcSend,
+  ctx: NativeSwapContext,
   address: string,
-  options: { maxAssetPages?: number; now?: () => number } = {},
-): Promise<V3Portfolio> {
-  const ctx = await readNativeSwapContext(send);
+  maxPages: number,
+) {
   const at = ctx.block.hash;
-  const pools = await discoverNativePools(send, ctx);
+  const { assets: entries } = decodeRuntime(ctx.facts).decorated().query;
+  // The kernel validates discovery keys, balances and asset data. Prefetch a page together
+  // instead of waiting for each group of four asset details and then four account balances.
+  const balanceRpc: RpcSend = async (method, params) => {
+    const page = await send(method, params);
+    if (method === "state_getKeysPaged" && Array.isArray(page) && page.length <= 32) {
+      const keys: string[] = [];
+      for (const key of page) {
+        // V3 Assets.Asset is Blake2_128Concat(u32). Never speculate on a non-round-tripping key.
+        if (typeof key !== "string" || !/^0x[0-9a-f]{104}$/i.test(key)) return page;
+        const id = Number.parseInt(key.slice(-8).match(/../g)!.reverse().join(""), 16);
+        if (storageKey(entries.asset, id) !== key.toLowerCase()) return page;
+        keys.push(key.toLowerCase(), storageKey(entries.account, id, address));
+      }
+      await Promise.allSettled(keys.map((key) => send("state_getStorage", [key, at])));
+    }
+    return page;
+  };
   let after: string | undefined;
   let native: V3PortfolioInput["native"] = null;
   const assets: V3PortfolioInput["assets"] = [];
   const unreadable: string[] = [];
   let complete = false;
-  for (let page = 0; page < (options.maxAssetPages ?? 8); page += 1) {
-    const r = await readAccountReadiness(send, ctx.facts, address, [], {
+  for (let page = 0; page < maxPages; page += 1) {
+    const r = await readAccountReadiness(balanceRpc, ctx.facts, address, [], {
       discover: true,
       after,
       at,
@@ -240,6 +259,12 @@ export async function readV3Portfolio(
     }
   }
 
+  return { native, assets, unreadable, discoveryComplete: complete };
+}
+
+async function liquidityAt(send: RpcSend, ctx: NativeSwapContext, address: string) {
+  const at = ctx.block.hash;
+  const { pools, failed } = await discoverNativePoolsReport(send, ctx);
   // LP tokens: AssetConversion.Pools[(Native, WithId(id))] -> lp token id in PoolAssets.
   const q = decodeRuntime(ctx.facts).decorated().query as unknown as {
     assetConversion: { pools: Entry };
@@ -266,40 +291,55 @@ export async function readV3Portfolio(
       Num
     > | null;
   };
-  const lp: V3PortfolioInput["lp"] = [];
-  for (const pool of pools) {
-    try {
+  const results = await Promise.allSettled(
+    pools.map(async (pool) => {
       const info = await read(q.assetConversion.pools, [
         [{ Native: null }, { WithId: pool.assetId }],
       ]);
-      if (!info?.lpToken) continue;
+      if (!info?.lpToken) throw new Error("Pool has no LP token.");
       const lpTokenId = Number(info.lpToken.toBigInt());
       const acct = await read(q.poolAssets.account, [lpTokenId, address]);
-      const balance = acct?.balance?.toBigInt() ?? 0n;
-      if (balance === 0n) continue;
+      const balance = acct ? acct.balance.toBigInt() : 0n;
+      if (balance === 0n) return null;
       const asset = await read(q.poolAssets.asset, [lpTokenId]);
-      lp.push({
+      return {
         lpTokenId,
         assetId: pool.assetId,
         balance,
         supply: asset?.supply?.toBigInt() ?? 0n,
-      });
-    } catch {
-      unreadable.push(`lp-for-${pool.assetId}`);
-    }
-  }
+      };
+    }),
+  );
+  const lp: V3PortfolioInput["lp"] = [];
+  const unreadable = failed.map(({ assetId }) => `pool-${assetId}`);
+  results.forEach((r, i) => {
+    if (r.status === "rejected") unreadable.push(`lp-for-${pools[i].assetId}`);
+    else if (r.value) lp.push(r.value);
+  });
+  return { pools, lp, unreadable };
+}
+
+/** Read everything at the current finalized block and value it. */
+export async function readV3Portfolio(
+  raw: RpcSend,
+  address: string,
+  options: { maxAssetPages?: number; now?: () => number } = {},
+): Promise<V3Portfolio> {
+  const send = portfolioRpc(raw);
+  const ctx = await readNativeSwapContext(send);
+  const [account, liquidity] = await Promise.all([
+    balancesAt(send, ctx, address, options.maxAssetPages ?? 8),
+    liquidityAt(send, ctx, address),
+  ]);
   const nowS = Math.floor((options.now ?? Date.now)() / 1000);
   return buildV3Portfolio(
     {
       address,
       block: ctx.block,
       observedAt: nowS,
-      native,
-      assets,
-      unreadable,
-      pools,
-      lp,
-      discoveryComplete: complete,
+      ...account,
+      ...liquidity,
+      unreadable: [...account.unreadable, ...liquidity.unreadable],
     },
     NATIVE_ASSET.split("/")[0],
   );

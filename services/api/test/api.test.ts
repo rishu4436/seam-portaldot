@@ -111,7 +111,33 @@ describe("SEAM API", () => {
     expect(r.status).toBe(200);
     expect(r.headers.get("content-security-policy")).toContain("default-src 'none'");
     expect(r.headers.get("x-content-type-options")).toBe("nosniff");
-    expect((await r.json()).marketData).toBe("configured");
+    const health = await r.json();
+    expect(health.marketData).toBe("configured");
+    expect(health).not.toHaveProperty("sourceCommit");
+  });
+
+  it.each([
+    ["Ab12".repeat(10), "ab12".repeat(10)],
+    ["123abcd", undefined],
+    ["z".repeat(40), undefined],
+    ["a".repeat(40) + "extra", undefined],
+  ] as const)("only exposes full Git SHAs in health (%s)", async (sourceCommit, expected) => {
+    const { server } = createApi({
+      domain: "app.seam.test",
+      origin: ORIGIN,
+      chainId: CHAIN,
+      sessionSecret: "s".repeat(40),
+      sourceCommit,
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const port = (server.address() as AddressInfo).port;
+      const health = await (await fetch(`http://127.0.0.1:${port}/v1/health`)).json();
+      expect(health.ok).toBe(true);
+      expect(health.sourceCommit).toBe(expected);
+    } finally {
+      server.close();
+    }
   });
 
   it("signs in with a wallet signature, rejects replay and wrong signer", async () => {
@@ -311,8 +337,58 @@ describe("portfolio route", () => {
     expect((await fetch(`${b}/v1/portfolio/v3/${bad}`)).status).toBe(400);
     fail = true;
     expect((await fetch(`${b}/v1/portfolio/v3/${bob.address}`)).status).toBe(502);
+    fail = false;
+    const retry = await (await fetch(`${b}/v1/portfolio/v3/${bob.address}`)).json();
+    expect(retry.portfolio.address).toBe(bob.address);
     server.close();
     expect((await fetch(`${base}/v1/portfolio/v3/${alice.address}`)).status).toBe(503);
+  });
+
+  it("shares a slow in-flight read only for the same address without extending its TTL", async () => {
+    let t = 1_800_000_000_000;
+    let calls = 0;
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started!: () => void;
+    const reading = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const { server } = createApi({
+      domain: "x.test",
+      origin: ORIGIN,
+      chainId: CHAIN,
+      sessionSecret: "s".repeat(40),
+      now: () => t,
+      portfolio: async (address) => {
+        const n = ++calls;
+        if (n === 1) {
+          started();
+          await pending;
+        }
+        return { address, n };
+      },
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const get = async (address: string) => {
+      const b = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      return (await (await fetch(`${b}/v1/portfolio/v3/${address}`)).json()).portfolio;
+    };
+    try {
+      const first = get(alice.address);
+      await reading;
+      t += 31_000;
+      expect(await get(bob.address)).toEqual({ address: bob.address, n: 2 });
+      // Let the second request reach the handler before resuming the held read.
+      server.once("request", () => setImmediate(release));
+      expect(await get(alice.address)).toEqual(await first);
+      expect(calls).toBe(2);
+      expect(await get(alice.address)).toEqual({ address: alice.address, n: 3 });
+    } finally {
+      release();
+      server.close();
+    }
   });
 });
 

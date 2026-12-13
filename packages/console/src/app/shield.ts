@@ -2,7 +2,9 @@
 // Reads go straight to the public V3 node. The only write is a revoke the user signs in their own wallet.
 import type { Analysis } from "@seam/shield";
 import type { Hex } from "@seam/compiler/facts";
+import { blake2AsHex } from "@polkadot/util-crypto";
 import { mappedAccountOf, readApprovals, readContext, v3Send, type NativeApproval } from "./chain";
+import { sameWalletAccount } from "../lib/extensionsigner";
 import { withReadTimeout } from "../lib/read-timeout";
 
 /** The runtime Shield's rules were reviewed against. A different live runtime is a blocking finding. */
@@ -21,27 +23,29 @@ export interface OwnedApproval extends NativeApproval {
 }
 
 /** Scans every registered asset for allowances granted by the given owners (native SS58 and/or a MetaMask H160). */
-export async function scanApprovals(owners: { native?: string | null; kvm?: string | null }) {
+export async function scanApprovals(
+  owners: { native?: string | null; kvm?: string | null },
+  force = false,
+) {
   const c = await import("@seam/chain/browser");
-  const ctx = await readContext();
+  const ctx = await readContext(force);
   const { ids, complete: allAssets } = await withReadTimeout(
     c.listNativeAssetIds(v3Send(), ctx),
     30_000,
   );
   const out: OwnedApproval[] = [];
   let complete = allAssets;
-  let block = ctx.block.number;
+  // Pin every read to the same finalized block, even when discovery outlives the context cache.
   for (const [kind, owner] of [
     ["native", owners.native],
     ["kvm", owners.kvm ? mappedAccountOf(owners.kvm) : null],
   ] as const) {
     if (!owner) continue;
-    const r = await readApprovals(owner, ids);
+    const r = await readApprovals(owner, ids, ctx);
     complete &&= r.complete;
-    block = r.block.number;
     out.push(...r.approvals.map((a) => ({ ...a, ownerKind: kind })));
   }
-  return { approvals: out, assets: ids.length, complete, block };
+  return { approvals: out, assets: ids.length, complete, block: ctx.block.number };
 }
 
 export interface CallReview {
@@ -56,9 +60,13 @@ export interface CallReview {
  * Decodes call bytes with the live runtime, reads the signer's real balances and a fee estimate, and runs Shield.
  * Any read that fails throws: no analysis is better than one built on guesses.
  */
-export async function reviewCall(signer: string, callHex: string): Promise<CallReview> {
+export async function reviewCall(
+  signer: string,
+  callHex: string,
+  snapshot?: Awaited<ReturnType<typeof readContext>>,
+): Promise<CallReview> {
   const [c, s] = await Promise.all([import("@seam/chain/browser"), import("@seam/shield")]);
-  const ctx = await readContext(true);
+  const ctx = snapshot ?? (await readContext(true));
   const text = callHex.trim().toLowerCase();
   const decoded = c.decodeNativeCall(ctx.facts, text);
   const fp = ctx.facts.fingerprint;
@@ -100,27 +108,83 @@ export async function reviewCall(signer: string, callHex: string): Promise<CallR
   return { decoded, analysis, fee, nonce: prepared.nonce, block: ctx.block.number };
 }
 
-/** Builds the revoke call for an allowance the signed-in native account granted. */
-export async function revokeCallHex(a: NativeApproval): Promise<Hex> {
-  const c = await import("@seam/chain/browser");
-  const ctx = await readContext(true);
-  return c.cancelApprovalCall(ctx.facts, a.assetId, a.delegate);
+export interface RevokeReview extends CallReview {
+  signer: string;
+  approval: OwnedApproval;
+  callHex: Hex;
 }
 
-/**
- * Wallet-signed revoke: rebuild the exact request at a fresh block, ask the wallet (the user reviews it there),
- * verify the signed bytes, dry-run, then submit once. Returns the transaction hash.
- */
-export async function submitRevoke(
-  signer: string,
-  callHex: Hex,
-  sign: (payload: unknown) => Promise<{ signature: string }>,
-): Promise<Hex> {
+/** Build and analyze the same revoke at the same finalized block. */
+export async function reviewRevoke(signer: string, approval: OwnedApproval): Promise<RevokeReview> {
+  if (approval.ownerKind !== "native" || !sameWalletAccount(signer, approval.owner))
+    throw new Error("This allowance belongs to another account. Rescan your allowances.");
   const c = await import("@seam/chain/browser");
   const ctx = await readContext(true);
-  const p = await c.prepareNativeCall(v3Send(), signer, callHex, ctx);
+  const callHex = c.cancelApprovalCall(ctx.facts, approval.assetId, approval.delegate);
+  const review = await reviewCall(signer, callHex, ctx);
+  return { ...review, signer, approval, callHex };
+}
+
+/** Recheck the exact allowance before requesting a signature. A closed review cannot broadcast. */
+export async function submitRevoke(
+  signer: string,
+  review: RevokeReview,
+  sign: (payload: unknown) => Promise<{ signature: string }>,
+  signal: AbortSignal,
+  onBroadcast: (hash: Hex) => void,
+): Promise<Hex> {
+  signal.throwIfAborted();
+  const a = review.approval;
+  if (
+    a.ownerKind !== "native" ||
+    signer !== review.signer ||
+    !sameWalletAccount(signer, a.owner) ||
+    review.analysis.decision === "block"
+  )
+    throw new Error("Check this allowance again with its original account.");
+  const c = await import("@seam/chain/browser");
+  const ctx = await readContext(true);
+  const fp = ctx.facts.fingerprint;
+  if (
+    fp.genesisHash.toLowerCase() !== REVIEWED_RUNTIME.genesisHash ||
+    fp.specName !== REVIEWED_RUNTIME.specName ||
+    fp.specVersion !== REVIEWED_RUNTIME.specVersion
+  )
+    throw new Error("The chain or runtime changed. Review this allowance again.");
+  const callHex = c.cancelApprovalCall(ctx.facts, a.assetId, a.delegate);
+  const send = v3Send();
+  const [p, scan] = await withReadTimeout(
+    Promise.all([
+      c.prepareNativeCall(send, signer, callHex, ctx),
+      c.readNativeApprovals(send, ctx, signer, [a.assetId]),
+    ]),
+    45_000,
+  );
+  const current = scan.approvals.find(
+    (row) => row.assetId === a.assetId && sameWalletAccount(row.delegate, a.delegate),
+  );
+  if (
+    callHex !== review.callHex ||
+    p.nonce !== review.nonce ||
+    BigInt(p.fee) !== review.fee ||
+    !current ||
+    !sameWalletAccount(current.owner, signer) ||
+    current.amount !== a.amount ||
+    current.deposit !== a.deposit
+  )
+    throw new Error("The allowance, account or fee changed. Close this review and rescan.");
   if (BigInt(p.fee) > SHIELD_FEE_LIMIT)
     throw new Error("The network fee is above Shield's 1 tPOT limit.");
+  signal.throwIfAborted();
   const { signature } = await sign(p.request.payload);
-  return c.submitPreparedNativeCall(v3Send(), p, signature);
+  signal.throwIfAborted();
+  return c.submitPreparedNativeCall(
+    async (method, params) => {
+      signal.throwIfAborted();
+      if (method === "author_submitExtrinsic") onBroadcast(blake2AsHex(params[0] as Hex, 256));
+      return send(method, params);
+    },
+    p,
+    signature,
+  );
 }

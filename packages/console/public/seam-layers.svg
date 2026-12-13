@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 600 324" fill="none">
+  <defs>
+    <linearGradient id="line"><stop stop-color="#30dda6" stop-opacity="0"/><stop offset=".45" stop-color="#30dda6"/><stop offset="1" stop-color="#40c4da"/></linearGradient>
+    <linearGradient id="edge" x2=".92" y2=".3"><stop stop-color="#27d6a3"/><stop offset=".32" stop-color="#cefff4"/><stop offset=".72" stop-color="#20cfaf"/><stop offset="1" stop-color="#269e97"/></linearGradient>
+    <linearGradient id="side"><stop stop-color="#18977d"/><stop offset=".08" stop-color="#0e554d"/><stop offset=".47" stop-color="#167663"/><stop offset=".5" stop-color="#36d1a7"/><stop offset=".54" stop-color="#0c524a"/><stop offset=".9" stop-color="#073931"/><stop offset="1" stop-color="#198779"/></linearGradient>
+    <linearGradient id="face" x2=".94" y2=".5"><stop stop-color="#38bf90"/><stop offset=".39" stop-color="#12584c"/><stop offset=".8" stop-color="#0c3637"/><stop offset="1" stop-color="#1c6460"/></linearGradient>
+    <linearGradient id="mark" x2=".25" y2="1"><stop stop-color="#e7fff9"/><stop offset=".5" stop-color="#79ffd3"/><stop offset="1" stop-color="#24daae"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#18f6b1" stop-opacity=".65"/><stop offset="1" stop-color="#16dcb1" stop-opacity="0"/></radialGradient>
+    <pattern id="grid" width="88" height="44" patternUnits="userSpaceOnUse">
+      <path d="M0 0 88 44M88 0 0 44" stroke="#54dfbf" stroke-opacity=".16" stroke-width=".75"/>
+      <circle cx="44" cy="22" r="1.3" fill="#60ffda" opacity=".5"/>
+    </pattern>
+    <path id="shape" d="M-130 -7 -14 -65 Q0 -72 14 -65L130 -7Q144 0 130 7L14 65Q0 72 -14 65L-130 7Q-144 0 -130 -7Z"/>
+    <g id="tier">
+      <path d="M-137 0v12q0 4 7 7l116 58q14 7 28 0l116-58q7-3 7-7V0" fill="url(#side)" stroke="#41d5ac" stroke-opacity=".7"/>
+      <use xlink:href="#shape" fill="url(#face)" stroke="url(#edge)" stroke-width="1.5"/>
+      <use xlink:href="#shape" transform="scale(.92)" fill="url(#grid)" stroke="#76ffcb" stroke-opacity=".4"/>
+      <path d="m-123 13 4 2m4 2 4 2m4 2 4 2m4 2 4 2" stroke="#77ffdf" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g id="node">
+      <circle r="13" fill="url(#light)"/>
+      <circle r="3" fill="#b0ffe6" stroke="#27efac"/>
+    </g>
+    <g id="trace" stroke="url(#line)" stroke-width="1.15">
+      <path d="M0 75 128 139H212L301 183M36 262 172 194H202L334 128M34 196 118 154H183L243 184M100 298 187 255H242L307 222M341 141 558 33H600M400 178 511 123H566L600 106M390 198 510 258H579L600 268M446 160 518 196H600"/>
+      <path opacity=".55" d="M0 70 127 133H213L304 179M0 274 172 188H201L328 125M120 296 188 261H242L310 227M360 140 562 39H600M406 182 513 129H569L600 113M392 206 509 264H576L600 276M442 164 517 202H600"/>
+    </g>
+  </defs>
+  <rect width="600" height="324" fill="url(#grid)"/>
+  <use xlink:href="#trace" opacity=".7"/>
+  <use xlink:href="#node" x="128" y="139"/><use xlink:href="#node" x="187" y="255"/><use xlink:href="#node" x="511" y="123"/><use xlink:href="#node" x="518" y="196"/><use xlink:href="#node" x="569" y="258"/>
+  <g transform="translate(340 108)">
+    <ellipse cy="64" rx="242" ry="166" fill="url(#light)" opacity=".54"/>
+    <use xlink:href="#shape" transform="translate(0 114) scale(1.18)" stroke="#29d3b0" stroke-opacity=".48" stroke-dasharray="4 5"/>
+    <use xlink:href="#tier" y="100" opacity=".7"/>
+    <ellipse cy="104" rx="151" ry="77" fill="url(#light)"/>
+    <use xlink:href="#tier" y="50" opacity=".9"/>
+    <ellipse cy="54" rx="150" ry="78" fill="url(#light)"/>
+    <use xlink:href="#tier"/>
+    <g transform="matrix(2.1 -1.05 2.1 1.05 -84 0)" fill="url(#mark)">
+      <path d="M2 15 15 2h23L27 13H16l-2 2h13L16 26H2zM38 25 25 38H2l11-11h11l2-2H13l11-11h14z"/>
+    </g>
+    <g stroke="#8affe1" stroke-dasharray="2 5" opacity=".68"><path d="M-137 -36V100M137 -36V100M0 71V181"/></g>
+    <use xlink:href="#node" x="-137" y="-36"/><use xlink:href="#node" x="137" y="-36"/>
+  </g>
+</svg>

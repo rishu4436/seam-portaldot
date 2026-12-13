@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { api, type LoanView } from "../api";
 import { useApp } from "../ctx";
 import { useAsync } from "../hooks";
-import { MODULES } from "../modules";
+import { MODULES, moduleById } from "../modules";
 import { amount } from "../format";
 import { asPortfolio, allocation } from "../portfolio-model";
 import {
@@ -17,9 +18,15 @@ import {
   StatusBadge,
 } from "../ui";
 
+const workspace = [
+  ["portfolio", "markets", "liquidity", "credit"],
+  ["strategies", "agent", "activity", "settings"],
+].map((group) => group.map((id) => moduleById(id)!));
+
 export function Overview() {
   const { user, h160, go, openWallet } = useApp();
-  const health = useAsync(() => api.health(), []);
+  const [showHealth, setShowHealth] = useState(false);
+  const health = useAsync(() => api.health(), [], showHealth);
   const pf = useAsync(
     () => api.portfolio(user!).then((r) => asPortfolio(r.portfolio)),
     [user],
@@ -27,12 +34,19 @@ export function Overview() {
   );
   const loans = useAsync(() => api.loansOf(h160!).then((r) => r.loans), [h160], !!h160);
   const p = pf.data;
+  const parts = p ? allocation(p.holdings) : [];
   const alerts: {
     tone: "warn" | "danger" | "info";
     text: string;
     to?: Parameters<typeof go>[0];
   }[] = [];
-  if (p?.valuation?.complete === false)
+  if (p?.incomplete.length)
+    alerts.push({
+      tone: "warn",
+      text: "Some balances or prices are missing. Net worth is a lower bound.",
+      to: "portfolio",
+    });
+  else if (p?.valuation?.complete === false)
     alerts.push({
       tone: "info",
       text: `${p.valuation.unpriced?.length ?? 0} holding(s) have no reliable on-chain price, so net worth is a lower bound.`,
@@ -53,50 +67,33 @@ export function Overview() {
   }
   return (
     <>
-      <PageHead title={user ? "Overview" : "Welcome to SEAM"}>
-        {user
-          ? "Your Portaldot V3 testnet position, read live from the chain."
-          : "Your entire DeFi world. Unified. Self-custodial, on Portaldot. Explore freely; connect a wallet to see your own positions."}
-      </PageHead>
-      {!user && (
-        <Card className="hero">
-          <div className="hero-grid">
-            <div>
-              <h2>Everything SEAM can do today, in one place</h2>
-              <p>
-                Swap on the native DEX, borrow and lend peer to peer, test strategies on real data
-                and ask the SEAM Agent about your positions. Every number is traced to the chain or
-                a named source. You sign every transaction in your own wallet.
-              </p>
-              <div className="row">
-                <button className="btn primary" onClick={openWallet}>
-                  <Icon name="wallet" /> Connect wallet
-                </button>
-                <button className="btn" onClick={() => go("markets")}>
-                  Explore markets
-                </button>
-              </div>
+      {user ? (
+        <PageHead title="Overview">Your positions on Portaldot V3 testnet.</PageHead>
+      ) : (
+        <section className="hero" aria-labelledby="welcome">
+          <img className="hero-art" alt="" src="/seam-layers.svg" width="600" height="324" />
+          <div className="hero-copy">
+            <span className="hero-tag">
+              <span aria-hidden="true" /> Portaldot V3 testnet
+            </span>
+            <h1 id="welcome">Welcome to SEAM</h1>
+            <p>
+              Sign in with your wallet to track your portfolio, swap tokens and stake tPOT. You
+              approve every transaction.
+            </p>
+            <div className="row">
+              <button className="btn primary" onClick={openWallet}>
+                <Icon name="wallet" /> Connect wallet
+              </button>
+              <button className="btn ghost" onClick={() => go("markets")}>
+                Explore markets <Icon name="arrow" size={17} />
+              </button>
             </div>
-            <ul className="facts">
-              <li>
-                <b>Testnet only</b>
-                <span>Portaldot V3. Test assets have no value.</span>
-              </li>
-              <li>
-                <b>Not audited</b>
-                <span>Contracts and app have not been independently audited.</span>
-              </li>
-              <li>
-                <b>No custody</b>
-                <span>SEAM never holds keys or signs for you.</span>
-              </li>
-            </ul>
           </div>
-          <p className="hint">Sign in with your wallet to see your portfolio, loans and agent.</p>
-        </Card>
+        </section>
       )}
       {user && (
-        <div className="grid stats">
+        <div className="grid stats overview-stats">
           <Card>
             <Stat
               label="Net worth (tPOT)"
@@ -112,7 +109,7 @@ export function Overview() {
               }
               hint={
                 p?.valuation?.complete === false
-                  ? "Lower bound: some holdings unpriced"
+                  ? "Lower bound · partial valuation"
                   : p
                     ? `Block #${p.block?.number ?? "?"}`
                     : undefined
@@ -145,15 +142,35 @@ export function Overview() {
             <Err e={pf.error} retry={pf.reload} />
             {pf.loading && <Skeleton />}
             {p &&
-              (allocation(p.holdings).length ? (
-                <AllocationBar parts={allocation(p.holdings)} />
+              (parts.length ? (
+                <AllocationBar parts={parts} />
               ) : (
                 <p className="hint">Nothing priced yet.</p>
               ))}
             {p && <Provenance>Prices: {p.priceSource ?? "unknown source"}</Provenance>}
           </Card>
-          <Card title="Alerts" testId="alerts">
-            {!alerts.length && <p className="hint">Nothing needs your attention.</p>}
+          <Card
+            title="Alerts"
+            testId="alerts"
+            actions={
+              <button className="link" onClick={() => go("activity")}>
+                View activity
+              </button>
+            }
+          >
+            <Err e={loans.error} retry={loans.reload} />
+            {(pf.loading || loans.loading) && (
+              <p className="hint" role="status">
+                Checking portfolio and loans…
+              </p>
+            )}
+            {!alerts.length && !pf.loading && !loans.loading && (
+              <p className="hint">
+                {!p || !loans.data
+                  ? "Some checks are unavailable."
+                  : "No portfolio or loan alerts."}
+              </p>
+            )}
             {alerts.map((a, i) => (
               <Notice key={i} tone={a.tone}>
                 {a.text}{" "}
@@ -167,52 +184,86 @@ export function Overview() {
           </Card>
         </div>
       )}
-      <Card
-        title="Modules"
-        sub="What works today, and what is honestly not available yet"
-        testId="modules"
-      >
-        <ul className="mod-grid">
-          {MODULES.filter((m) => m.id !== "overview").map((m) => (
-            <li key={m.id}>
-              <button className="mod" onClick={() => go(m.id)}>
-                <span className="mod-icon">
-                  <Icon name={m.id} />
-                </span>
-                <span className="mod-text">
-                  <b>{m.label}</b>
-                  <small>{m.summary}</small>
-                </span>
-                <StatusBadge status={m.status} />
-              </button>
-            </li>
+
+      <section className="actions" aria-labelledby="quick-actions">
+        <h2 id="quick-actions">Quick actions</h2>
+        <div className="action-grid">
+          {(
+            [
+              ["swap", "Swap", "Trade on the native DEX"],
+              ["earn", "Earn", "Stake tPOT in a pool"],
+              ["shield", "Shield", "Review access to your assets"],
+            ] as const
+          ).map(([id, title, detail]) => (
+            <button key={id} className={"action action-" + id} onClick={() => go(id)}>
+              <span className="action-icon">
+                <Icon name={id} size={24} />
+              </span>
+              <span>
+                <b>{title}</b>
+                <small>{detail}</small>
+              </span>
+              <Icon name="arrow" size={18} />
+            </button>
           ))}
-        </ul>
-      </Card>
-      <Card title="Service status">
-        <Err e={health.error} retry={health.reload} />
-        {health.data && (
-          <ul className="kv">
-            <li>
-              <span>SEAM API</span>
-              <b className="ok">online</b>
-            </li>
-            <li>
-              <span>Native chain</span>
-              <b>{health.data.chainId.replace("polkadot:", "genesis ").slice(0, 24)}…</b>
-            </li>
-            <li>
-              <span>External market data</span>
-              <b>
-                {health.data.marketData === "configured"
-                  ? "configured"
-                  : `waiting for provider keys (${health.data.missingProviderKeys.join(", ") || "none"})`}
-              </b>
-            </li>
+        </div>
+      </section>
+      <section className="directory" data-testid="modules" aria-labelledby="workspace">
+        <h2 id="workspace">Workspace</h2>
+        <div className="directory-grid">
+          {workspace.map((group) => (
+            <div className="directory-list" key={group[0]!.id}>
+              {group.map((m) => (
+                <button className="mod" key={m.id} onClick={() => go(m.id)}>
+                  <span className="mod-icon">
+                    <Icon name={m.id} size={21} />
+                  </span>
+                  <span className="mod-text">
+                    <b>{m.label}</b>
+                    <small>{m.summary}</small>
+                  </span>
+                  <Icon name="arrow" size={16} />
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+        <details className="availability" onToggle={(e) => setShowHealth(e.currentTarget.open)}>
+          <summary>Feature availability and service status</summary>
+          <ul className="availability-list">
+            {MODULES.filter((m) => m.id !== "overview").map((m) => (
+              <li key={m.id}>
+                <button className="link" onClick={() => go(m.id)}>
+                  {m.label}
+                </button>
+                <StatusBadge status={m.status} />
+              </li>
+            ))}
           </ul>
-        )}
-        {health.loading && <Skeleton rows={2} />}
-      </Card>
+          <Err e={health.error} retry={health.reload} />
+          {health.data && (
+            <ul className="kv">
+              <li>
+                <span>SEAM API</span>
+                <b className="ok">online</b>
+              </li>
+              <li>
+                <span>Native chain</span>
+                <b>{health.data.chainId.replace("polkadot:", "genesis ").slice(0, 24)}…</b>
+              </li>
+              <li>
+                <span>External market data</span>
+                <b>
+                  {health.data.marketData === "configured"
+                    ? "configured"
+                    : `waiting for provider keys (${health.data.missingProviderKeys.join(", ") || "none"})`}
+                </b>
+              </li>
+            </ul>
+          )}
+          {health.loading && <Skeleton rows={2} />}
+        </details>
+      </section>
     </>
   );
 }
