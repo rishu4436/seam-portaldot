@@ -136,6 +136,19 @@ for (const tab of [
     if (["credit", "earn", "strategies"].includes(tab))
       await page.screenshot({ path: join(shots, `live-${tab}.png`), fullPage: true });
   });
+await step(
+  "earn: every nomination pool is read live from the chain with commission and the unbonding period",
+  async () => {
+    await go("earn");
+    await page.locator('[data-testid="earn-pools"] tbody tr').first().waitFor({ timeout: 90_000 });
+    const t = await page.getByTestId("earn-pools").innerText();
+    assert.match(t, /Open|Blocked|Destroying/);
+    assert.match(t, /\d+(\.\d+)?%|None set/);
+    assert.match(await page.locator("main").innerText(), /Unbonding takes \d+ eras/);
+    assert.match(t, /Read at finalized block #\d+/);
+    await page.screenshot({ path: join(shots, "live-earn-pools.png"), fullPage: true });
+  },
+);
 if (EXPECT_API)
   await step("credit: the deployment record comes from the API", async () => {
     await go("credit");

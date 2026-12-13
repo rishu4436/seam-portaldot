@@ -1,0 +1,107 @@
+{
+ "kind": "seam3-earn-app-path",
+ "network": "Portaldot V3 testnet",
+ "specVersion": 3003,
+ "who": "5GQsdXYrNPne8zKoWur4tx5tuZUzwry4TqQHagF3Hdt6tarD",
+ "poolId": 1,
+ "amount": "100000000000000",
+ "note": "Same code path as the app (chain helpers), keyring signature in place of a browser wallet. Each call: SEAM check, prepareNativeCall, signature verified against the request, signed dry run, one submit.",
+ "before": {
+  "block": 877812,
+  "wallet": {
+   "free": "250000000000000",
+   "reserved": "0",
+   "frozen": "0"
+  },
+  "member": null
+ },
+ "afterBond": {
+  "block": 877818,
+  "wallet": {
+   "free": "148799611108731",
+   "reserved": "100000000000000",
+   "frozen": "0"
+  },
+  "member": {
+   "poolId": 1,
+   "points": "100000000000000",
+   "bonded": "100000000000000",
+   "claimable": "0",
+   "chunks": [],
+   "slashingSpans": 0
+  }
+ },
+ "after": {
+  "block": 877822,
+  "wallet": {
+   "free": "147309224036914",
+   "reserved": "100000000000000",
+   "frozen": "0"
+  },
+  "member": {
+   "poolId": 1,
+   "points": "0",
+   "bonded": "0",
+   "claimable": "0",
+   "chunks": [
+    {
+     "era": 917,
+     "points": "100000000000000",
+     "balance": "100000000000000",
+     "withdrawable": false
+    }
+   ],
+   "slashingSpans": 0
+  }
+ },
+ "steps": [
+  {
+   "label": "join",
+   "call": "join",
+   "callHex": "0x3e000b00407a10f35a01000000",
+   "hash": "0x375221a3777266d358fd890e74ff50a4c02a7efe618f60569a98266ca7e6f6e5",
+   "fee": "1200388893375",
+   "nonce": 0,
+   "checkWarnings": [
+    "Pool 1 keeps 100% of rewards as commission.",
+    "Bonded funds are locked. To get them back you must unbond and wait 672 eras (about 168 days)."
+   ]
+  },
+  {
+   "label": "unbond",
+   "call": "unbond",
+   "callHex": "0x3e0300c052be000348d12c992d781e452a92e14c4152250b128075cefb04b87f784e1d0b00407a10f35a",
+   "hash": "0x92afea64166ba9a589ba57d10a747ceb23987fe99051c247390bb4bdbc50bf06",
+   "fee": "1490387073212",
+   "nonce": 1,
+   "checkWarnings": [
+    "Unbonding takes 672 eras (about 168 days). The unbonded amount earns nothing and cannot be cancelled or moved while it waits."
+   ]
+  }
+ ],
+ "refusals": {
+  "claimNotMemberOrNoRewards": [
+   "This account is not in a pool."
+  ],
+  "withdrawNothingUnlocked": [
+   "This account is not in a pool."
+  ],
+  "joinBelowMinimum": [
+   "The minimum to join is 100000000000000 base units."
+  ]
+ },
+ "joinTwiceRefused": [
+  "This account is already in pool 1. Use Add to my stake instead."
+ ],
+ "afterFullyUnbondedBondExtra": [
+  "This account has unbonded everything from pool 1 and can no longer bond, compound or claim there. Withdraw its unlocked funds after the unbonding period, then join again."
+ ],
+ "checks": {
+  "bondedAmount": true,
+  "joinTwiceRefused": true,
+  "unbondChunkAtActiveEraPlusBonding": true,
+  "chunkNotWithdrawable": true,
+  "fullyUnbondedBondExtraRefused": true,
+  "refusalsHeld": true
+ }
+}

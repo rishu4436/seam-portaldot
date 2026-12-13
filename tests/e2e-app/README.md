@@ -25,7 +25,10 @@ SEAM API server (`services/api` `createApi`) with fixture data sources. The app 
     shows no review when the chain cannot be read;
   - Activity: a due-soon alert from the account's real loans (not from loans it only lends), the allowance read failure
     shown instead of "nothing needs your attention", an empty swap journal, and the alert's link into Credit;
-  - blocked modules (Earn, Pooled lending, RWA, Bridge, Perpetuals) render "Not available yet" with reasons;
+  - blocked modules (Pooled lending, RWA, Bridge, Perpetuals) render "Not available yet" with reasons;
+  - Earn against a mocked V3 chain (`earn-chain.mjs`: real metadata, SCALE storage, state that signed calls change): pools
+    with commission, the unbonding warning, a below-minimum join refused before the wallet, a wallet-signed join, a failed
+    signed dry run that is not submitted, a partial unbond with its unlock era, and a withdraw once the era passes;
   - command palette (Ctrl+K), theme toggle, Escape closes dialogs;
   - accessibility audit of every module in dark and light themes, signed in: accessible names, one h1, one main,
     labelled nav, unique ids, WCAG AA text contrast;

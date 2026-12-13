@@ -36,6 +36,7 @@ import { Unavailable } from "./views/Unavailable";
 
 const Swap = lazy(() => import("./views/Swap"));
 const Shield = lazy(() => import("./views/Shield"));
+const Earn = lazy(() => import("./views/Earn"));
 
 const THEME_KEY = "seam.app.theme.v1";
 type Theme = "dark" | "light";
@@ -250,6 +251,7 @@ export function App() {
                 {tab === "liquidity" && <Liquidity />}
                 {tab === "credit" && <Credit />}
                 {tab === "shield" && <Shield />}
+                {tab === "earn" && <Earn />}
                 {tab === "strategies" && <Strategies />}
                 {tab === "agent" && <Agent />}
                 {tab === "activity" && <Activity />}
