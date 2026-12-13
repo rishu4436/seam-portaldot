@@ -14,9 +14,19 @@ import { buildSigningRequest, verifySignedAgainstRequest } from "./signing.js";
 import { outcomeForExtrinsic, type ChainEvent } from "./events.js";
 import { V3_RPC_IDENTITY } from "./resilient-rpc.js";
 
-export const NATIVE_SWAP_SPEC = 3002;
-export const NATIVE_SWAP_LAYOUT =
-  "0x221ba8f7dd81e0341fca9f0074a3e433659c97300cbbb2f874dbd5f0d998b304";
+/**
+ * Runtimes the native swap call layout was reviewed against (spec version -> metadata layout hash).
+ * 3003 (live since 2026-12): a metadata diff against 3002 showed identical pallets, call and storage layouts and an
+ * identical type registry; only System.Version and the Contracts/Revive deposit constants changed (the swap path
+ * touches none of them). Any other spec or layout still fails closed.
+ */
+export const NATIVE_SWAP_REVIEWED: Readonly<Record<number, string>> = Object.freeze({
+  3002: "0x221ba8f7dd81e0341fca9f0074a3e433659c97300cbbb2f874dbd5f0d998b304",
+  3003: "0x6bdf89635efccbe2d5b54bbd4c6920f2096f07b8d8fa80aa03319a902d9c94ec",
+});
+/** Newest reviewed spec (what new quotes are expected to run on). */
+export const NATIVE_SWAP_SPEC = 3003;
+export const NATIVE_SWAP_LAYOUT = NATIVE_SWAP_REVIEWED[NATIVE_SWAP_SPEC]!;
 export const NATIVE_SWAP_MORTALITY = 32;
 export const NATIVE_SWAP_QUOTE_MS = 120000;
 export const NATIVE_SWAP_SCALE = 100000000000000n;
@@ -83,15 +93,16 @@ function runtime(facts: RuntimeFacts) {
   requireThat(
     facts.fingerprint.genesisHash === V3_RPC_IDENTITY.genesisHash &&
       facts.fingerprint.specName === V3_RPC_IDENTITY.specName &&
-      facts.fingerprint.specVersion === NATIVE_SWAP_SPEC &&
+      Object.hasOwn(NATIVE_SWAP_REVIEWED, facts.fingerprint.specVersion) &&
       facts.fingerprint.transactionVersion === 2 &&
       facts.fingerprint.tokenDecimals === 14 &&
       facts.fingerprint.tokenSymbol === "tPOT",
-    "Native swaps require the reviewed V3 testnet runtime (spec 3002).",
+    `Native swaps require a reviewed V3 testnet runtime (spec ${Object.keys(NATIVE_SWAP_REVIEWED).join(" or ")}).`,
   );
   const rt = decodeRuntime(facts);
   requireThat(
-    metadataLayoutHash(facts.source.metadataHex) === NATIVE_SWAP_LAYOUT,
+    metadataLayoutHash(facts.source.metadataHex) ===
+      NATIVE_SWAP_REVIEWED[facts.fingerprint.specVersion],
     "The native runtime layout differs from the reviewed V3 layout. A new review is required.",
   );
   const pallet = rt.metadata.asLatest.pallets.find((p) => p.name.toString() === "AssetConversion");
