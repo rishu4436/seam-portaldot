@@ -219,3 +219,12 @@ export {
 } from "./recipient-readiness.js";
 export * from "./native-swap.js";
 export * from "./native-approvals.js";
+export * from "./kvm/denomination.js";
+export * from "./kvm/account-mapping.js";
+export * from "./kvm/json-rpc.js";
+export * from "./kvm/settlement.js";
+export * from "./kvm/kvm-adapter.js";
+export * from "./kvm/log-indexer.js";
+export * from "./kasm/kasm-adapter.js";
+export * from "./runtime-adapters.js";
+export * from "./kvm/revive-events.js";
