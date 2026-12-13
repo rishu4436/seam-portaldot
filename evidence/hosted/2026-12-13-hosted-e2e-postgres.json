@@ -1,0 +1,112 @@
+{
+  "at": "2026-12-13T09:09:21.604Z",
+  "app": "https://seam-portaldot.vercel.app",
+  "api": "https://seam-portaldot-api-ccsv.onrender.com",
+  "phase": "all",
+  "health": {
+    "ok": true,
+    "chainId": "polkadot:d4f9acbcf7f52388d8b095abe3c198d1",
+    "marketData": "not-configured",
+    "missingProviderKeys": [
+      "COINGECKO_API_KEY",
+      "COINMARKETCAP_API_KEY"
+    ],
+    "persistence": "postgres"
+  },
+  "results": [
+    {
+      "name": "API is up (cold start allowed) and reports its persistence mode",
+      "ok": true,
+      "ms": 306,
+      "detail": {
+        "persistence": "postgres",
+        "missingProviderKeys": [
+          "COINGECKO_API_KEY",
+          "COINMARKETCAP_API_KEY"
+        ]
+      }
+    },
+    {
+      "name": "CORS allows only the hosted frontend origin",
+      "ok": true,
+      "ms": 575
+    },
+    {
+      "name": "hosted page / loads without script errors",
+      "ok": true,
+      "ms": 3783,
+      "detail": {
+        "title": "SEAM \u00b7 Execution layer for Portaldot"
+      }
+    },
+    {
+      "name": "hosted page /console.html loads without script errors",
+      "ok": true,
+      "ms": 3433,
+      "detail": {
+        "title": "New transaction \u00b7 SEAM"
+      }
+    },
+    {
+      "name": "hosted page /console.html?view=defi loads without script errors",
+      "ok": true,
+      "ms": 7163,
+      "detail": {
+        "title": "Swap & vaults \u00b7 SEAM"
+      }
+    },
+    {
+      "name": "hosted page /app.html loads without script errors",
+      "ok": true,
+      "ms": 3287,
+      "detail": {
+        "title": "SEAM app \u00b7 Portaldot V3 testnet"
+      }
+    },
+    {
+      "name": "hosted app: wallet sign-in against the hosted API (real signature check)",
+      "ok": true,
+      "ms": 6502,
+      "detail": {
+        "address": "5Dh9z7LKpUCSVhdifSmyL9NKoDJAdD6kgy9wpwRkb5pmq5DL",
+        "consoleProblems": []
+      }
+    },
+    {
+      "name": "hosted app: live V3 portfolio read for the signed-in address renders",
+      "ok": true,
+      "ms": 66628,
+      "detail": {
+        "netWorth": "0 tPOT"
+      }
+    },
+    {
+      "name": "persistence write: sign in, save preferences and an intent",
+      "ok": true,
+      "ms": 5620,
+      "detail": {
+        "intentId": "a6883172-1705-4f1f-8606-7cf1a732b651",
+        "user": "5Dh9z7LKpUCSVhdifSmyL9NKoDJAdD6kgy9wpwRkb5pmq5DL"
+      }
+    },
+    {
+      "name": "persistence verify: same session token, preferences and intent survive",
+      "ok": true,
+      "ms": 3893,
+      "detail": {
+        "intents": 8,
+        "preferences": {
+          "watchlist": [
+            "DOT"
+          ],
+          "riskTolerance": "low"
+        }
+      }
+    },
+    {
+      "name": "logout revokes the session in the database",
+      "ok": true,
+      "ms": 1200
+    }
+  ]
+}

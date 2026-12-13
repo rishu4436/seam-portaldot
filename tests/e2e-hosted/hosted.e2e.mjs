@@ -161,6 +161,13 @@ if (phase === "all" || phase === "browser") {
         timeout: 90_000,
       });
       await page.getByTestId("sign-in").click();
+      // The UI shell (#28) opens a "Connect a wallet" dialog; pick the injected account there.
+      const account = page
+        .locator('[role="dialog"] button')
+        .filter({ hasText: "seam-hosted-e2e" })
+        .first();
+      await account.waitFor({ timeout: 30_000 });
+      await account.click();
       await page.getByTestId("signed-in").waitFor({ timeout: 90_000 });
       assert.equal(await page.getByTestId("signed-in").getAttribute("title"), ME);
       await page.waitForTimeout(3_000);
@@ -169,6 +176,12 @@ if (phase === "all" || phase === "browser") {
     },
   );
   await step("hosted app: live V3 portfolio read for the signed-in address renders", async () => {
+    // net-worth lives on the Portfolio view (the UI shell moved it off Overview).
+    // Client-side navigation keeps the in-memory session (a reload would sign out).
+    await page
+      .getByRole("navigation", { name: "Sections" })
+      .getByRole("button", { name: "Portfolio", exact: true })
+      .click();
     await page.getByTestId("net-worth").waitFor({ timeout: 90_000 });
     return { netWorth: (await page.getByTestId("net-worth").innerText()).slice(0, 120) };
   });
