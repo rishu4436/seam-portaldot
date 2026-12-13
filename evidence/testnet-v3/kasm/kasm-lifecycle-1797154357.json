@@ -1,0 +1,1314 @@
+{
+ "kind": "seam3-kasm-lifecycle",
+ "network": "Portaldot V3 testnet",
+ "specVersion": 3003,
+ "origin": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+ "toolchain": {
+  "ink": "5.1.1",
+  "cargoContract": "5.0.3",
+  "rustc": "1.86.0"
+ },
+ "dryRun": {
+  "ok": true,
+  "reasons": [],
+  "storageDeposit": "5176840000000000",
+  "gasRequired": {
+   "refTime": "188153539",
+   "proofSize": "26547"
+  },
+  "account": "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+  "needWithMargin": "5376840000000000",
+  "free": "78320650794458372"
+ },
+ "initial": false,
+ "unauthorized": {
+  "ownerSet": {
+   "reverted": true,
+   "data": "0x000100",
+   "decoded": {
+    "lang": "ok",
+    "payload": "0x0100",
+    "inner": "err"
+   }
+  },
+  "terminate": {
+   "reverted": true,
+   "data": "0x000100"
+  }
+ },
+ "checks": {
+  "instantiated": true,
+  "initialFalse": true,
+  "flipFlipsAndEmits": true,
+  "eventSignatureTopicMatchesMetadata": true,
+  "errRolledBack": true,
+  "trapRolledBack": true,
+  "unknownSelectorFails": true,
+  "insufficientWeightFails": true,
+  "ownerSetWorks": true,
+  "unauthorizedRefused": true,
+  "terminateSucceeded": true,
+  "codeRemoved": true
+ },
+ "netSpendPlanck": "43863344902153",
+ "netSpendTpot": "0.43863344902153",
+ "steps": [
+  {
+   "label": "instantiate_with_code(seam_flipper,new(false))",
+   "submitted": true,
+   "call": "contracts.instantiateWithCode",
+   "txHash": "0xf2ef360fd739c6366f9337f51e664fca52863ccddaaff09af4cdbe6a5c6f4f94",
+   "extrinsicIndex": 1,
+   "block": {
+    "number": 876804,
+    "hash": "0x17c3e667e798fa49e9ba3e5ca85028874f7be0fa8a9e460ab01ed3f26cb28ebf"
+   },
+   "finalized": true,
+   "success": true,
+   "dryRunOutcome": "ok",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      32791617022308
+     ],
+     "topics": [],
+     "eventIndex": 1
+    },
+    {
+     "section": "balances",
+     "method": "Held",
+     "data": [
+      {
+       "contracts": "CodeUploadDepositReserve"
+      },
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      3826800000000000
+     ],
+     "topics": [],
+     "eventIndex": 2
+    },
+    {
+     "section": "contracts",
+     "method": "CodeStored",
+     "data": [
+      "0xc8a9a7e00d20405a932bb197809efecbebf71f398467fb908e855d17f3ec43fd",
+      3826800000000000,
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+     ],
+     "topics": [],
+     "eventIndex": 3
+    },
+    {
+     "section": "system",
+     "method": "NewAccount",
+     "data": [
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx"
+     ],
+     "topics": [],
+     "eventIndex": 4
+    },
+    {
+     "section": "balances",
+     "method": "Endowed",
+     "data": [
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      10000000000000
+     ],
+     "topics": [],
+     "eventIndex": 5
+    },
+    {
+     "section": "balances",
+     "method": "Transfer",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      10000000000000
+     ],
+     "topics": [],
+     "eventIndex": 6
+    },
+    {
+     "section": "contracts",
+     "method": "Instantiated",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx"
+     ],
+     "topics": [],
+     "eventIndex": 7
+    },
+    {
+     "section": "balances",
+     "method": "TransferAndHold",
+     "data": [
+      {
+       "contracts": "StorageDepositReserve"
+      },
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      1297440000000000
+     ],
+     "topics": [],
+     "eventIndex": 8
+    },
+    {
+     "section": "contracts",
+     "method": "StorageDepositTransferredAndHeld",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      1297440000000000
+     ],
+     "topics": [],
+     "eventIndex": 9
+    },
+    {
+     "section": "balances",
+     "method": "TransferAndHold",
+     "data": [
+      {
+       "contracts": "StorageDepositReserve"
+      },
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      42600000000000
+     ],
+     "topics": [],
+     "eventIndex": 10
+    },
+    {
+     "section": "contracts",
+     "method": "StorageDepositTransferredAndHeld",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      42600000000000
+     ],
+     "topics": [],
+     "eventIndex": 11
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      4350369
+     ],
+     "topics": [],
+     "eventIndex": 12
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      32791612671939
+     ],
+     "topics": [],
+     "eventIndex": 13
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      32791612671939,
+      0
+     ],
+     "topics": [],
+     "eventIndex": 14
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicSuccess",
+     "data": [
+      {
+       "weight": {
+        "refTime": 13574279588,
+        "proofSize": 28287
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ],
+     "topics": [],
+     "eventIndex": 15
+    }
+   ],
+   "nativeDelta": {
+    "free": "-5209631612671939",
+    "reserved": "3826800000000000"
+   },
+   "receipt": {
+    "dispatchOk": true,
+    "emitted": [],
+    "instantiated": [
+     {
+      "deployer": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      "contract": "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx"
+     }
+    ],
+    "codeStored": [
+     "0xc8a9a7e00d20405a932bb197809efecbebf71f398467fb908e855d17f3ec43fd"
+    ],
+    "terminated": [],
+    "called": [],
+    "depositEvents": [
+     {
+      "method": "balances.Held",
+      "data": [
+       {
+        "contracts": "CodeUploadDepositReserve"
+       },
+       "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+       3826800000000000
+      ]
+     },
+     {
+      "method": "balances.Endowed",
+      "data": [
+       "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+       10000000000000
+      ]
+     },
+     {
+      "method": "balances.TransferAndHold",
+      "data": [
+       {
+        "contracts": "StorageDepositReserve"
+       },
+       "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+       "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+       1297440000000000
+      ]
+     },
+     {
+      "method": "StorageDepositTransferredAndHeld",
+      "data": [
+       "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+       "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+       1297440000000000
+      ]
+     },
+     {
+      "method": "balances.TransferAndHold",
+      "data": [
+       {
+        "contracts": "StorageDepositReserve"
+       },
+       "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+       "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+       42600000000000
+      ]
+     },
+     {
+      "method": "StorageDepositTransferredAndHeld",
+      "data": [
+       "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+       "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+       42600000000000
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "flip()",
+   "submitted": true,
+   "call": "contracts.call",
+   "txHash": "0x122bc54cdb37b00b0e95ede100272fc4c11850c14542d724c56c3fd578f502aa",
+   "extrinsicIndex": 1,
+   "block": {
+    "number": 876807,
+    "hash": "0xea94a4ff9a2b8ceaac5abbc5148d64da5b779834db49c7d76ff9a868e221d1a1"
+   },
+   "finalized": true,
+   "success": true,
+   "dryRunOutcome": "ok",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1580294839353
+     ],
+     "topics": [],
+     "eventIndex": 1
+    },
+    {
+     "section": "contracts",
+     "method": "ContractEmitted",
+     "data": [
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a804846701"
+     ],
+     "topics": [
+      "0xc57157d946ace20b481377675e6153ef9787806ab17ac072c557201d006c3b40",
+      "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467"
+     ],
+     "eventIndex": 2
+    },
+    {
+     "section": "contracts",
+     "method": "Called",
+     "data": [
+      {
+       "signed": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+      },
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx"
+     ],
+     "topics": [],
+     "eventIndex": 3
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      12228632
+     ],
+     "topics": [],
+     "eventIndex": 4
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      1580282610721
+     ],
+     "topics": [],
+     "eventIndex": 5
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1580282610721,
+      0
+     ],
+     "topics": [],
+     "eventIndex": 6
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicSuccess",
+     "data": [
+      {
+       "weight": {
+        "refTime": 1669612186,
+        "proofSize": 45575
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ],
+     "topics": [],
+     "eventIndex": 7
+    }
+   ],
+   "nativeDelta": {
+    "free": "-1580282610721",
+    "reserved": "0"
+   },
+   "preflight": {
+    "ok": true,
+    "reasons": [],
+    "reverted": false,
+    "data": "0x00",
+    "gasRequired": {
+     "refTime": "543478382",
+     "proofSize": "45805"
+    },
+    "storageDeposit": "0"
+   },
+   "receipt": {
+    "dispatchOk": true,
+    "emitted": [
+     {
+      "contract": "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      "data": "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a804846701",
+      "topics": [
+       "0xc57157d946ace20b481377675e6153ef9787806ab17ac072c557201d006c3b40",
+       "0x80270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a8048467"
+      ]
+     }
+    ],
+    "instantiated": [],
+    "codeStored": [],
+    "terminated": [],
+    "called": [
+     {
+      "caller": {
+       "signed": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+      },
+      "contract": "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx"
+     }
+    ],
+    "depositEvents": []
+   },
+   "valueAfter": true
+  },
+  {
+   "label": "set_then_err(false) [Err -> revert flag]",
+   "submitted": true,
+   "call": "contracts.call",
+   "txHash": "0x2494c83fab151a3944f4b805cb28a029ebdafb446df2bf3adcab24b495a8d797",
+   "extrinsicIndex": 1,
+   "block": {
+    "number": 876810,
+    "hash": "0xe4aa87ea433e1f144578cb73ec34de85c0250bef8f3e21bc30c28a944a1ddf08"
+   },
+   "finalized": true,
+   "success": false,
+   "dispatchError": "contracts.ContractReverted",
+   "dryRunOutcome": "contracts.ContractReverted",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1590245198488
+     ],
+     "topics": [],
+     "eventIndex": 1
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      12496076
+     ],
+     "topics": [],
+     "eventIndex": 2
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      1590232702412
+     ],
+     "topics": [],
+     "eventIndex": 3
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1590232702412,
+      0
+     ],
+     "topics": [],
+     "eventIndex": 4
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicFailed",
+     "data": [
+      {
+       "module": {
+        "index": 21,
+        "error": "0x1b000000"
+       }
+      },
+      {
+       "weight": {
+        "refTime": 1222914169,
+        "proofSize": 29439
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ],
+     "topics": [],
+     "eventIndex": 5
+    }
+   ],
+   "nativeDelta": {
+    "free": "-1590232702412",
+    "reserved": "0"
+   },
+   "preflight": {
+    "ok": false,
+    "reasons": [
+     "contract reverted (REVERT flag)"
+    ],
+    "reverted": true,
+    "data": "0x000101",
+    "gasRequired": {
+     "refTime": "103935322",
+     "proofSize": "29669"
+    },
+    "storageDeposit": "0"
+   },
+   "receipt": {
+    "dispatchOk": false,
+    "emitted": [],
+    "instantiated": [],
+    "codeStored": [],
+    "terminated": [],
+    "called": [],
+    "depositEvents": [],
+    "dispatchError": "contracts.ContractReverted"
+   },
+   "valueAfter": true
+  },
+  {
+   "label": "set_then_trap(false) [trap]",
+   "submitted": true,
+   "call": "contracts.call",
+   "txHash": "0x4a936036eaa824d235be1d06c3454a3620b3ed766f5599761720a9c30de1ceff",
+   "extrinsicIndex": 1,
+   "block": {
+    "number": 876813,
+    "hash": "0xb8179057f2a788881f55ba928f1b1dac5150c10c133fbf915ce3894dc7f07ced"
+   },
+   "finalized": true,
+   "success": false,
+   "dispatchError": "contracts.ContractTrapped",
+   "dryRunOutcome": "contracts.ContractTrapped",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1590245197461
+     ],
+     "topics": [],
+     "eventIndex": 1
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      12627562
+     ],
+     "topics": [],
+     "eventIndex": 2
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      1590232569899
+     ],
+     "topics": [],
+     "eventIndex": 3
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1590232569899,
+      0
+     ],
+     "topics": [],
+     "eventIndex": 4
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicFailed",
+     "data": [
+      {
+       "module": {
+        "index": 21,
+        "error": "0x0c000000"
+       }
+      },
+      {
+       "weight": {
+        "refTime": 1221736441,
+        "proofSize": 29439
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ],
+     "topics": [],
+     "eventIndex": 5
+    }
+   ],
+   "nativeDelta": {
+    "free": "-1590232569899",
+    "reserved": "0"
+   },
+   "preflight": {
+    "ok": false,
+    "reasons": [
+     "dispatch error: contracts.ContractTrapped"
+    ],
+    "reverted": false,
+    "data": "0x",
+    "gasRequired": {
+     "refTime": "103935322",
+     "proofSize": "29669"
+    },
+    "storageDeposit": "0"
+   },
+   "receipt": {
+    "dispatchOk": false,
+    "emitted": [],
+    "instantiated": [],
+    "codeStored": [],
+    "terminated": [],
+    "called": [],
+    "depositEvents": [],
+    "dispatchError": "contracts.ContractTrapped"
+   },
+   "valueAfter": true
+  },
+  {
+   "label": "unknown selector 0xdeadbeef",
+   "submitted": true,
+   "call": "contracts.call",
+   "txHash": "0x3802d385cef23c3d96db1b651ac2744629373de74eedc777fd7193345c965d94",
+   "extrinsicIndex": 1,
+   "block": {
+    "number": 876816,
+    "hash": "0x49a31f258db304be3a953a557b2b286839379c4cf469e75bf2c31239bbdca9e8"
+   },
+   "finalized": true,
+   "success": false,
+   "dispatchError": "contracts.ContractReverted",
+   "dryRunOutcome": "contracts.ContractReverted",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1560226201670
+     ],
+     "topics": [],
+     "eventIndex": 1
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      2114540
+     ],
+     "topics": [],
+     "eventIndex": 2
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      1560224087130
+     ],
+     "topics": [],
+     "eventIndex": 3
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1560224087130,
+      0
+     ],
+     "topics": [],
+     "eventIndex": 4
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicFailed",
+     "data": [
+      {
+       "module": {
+        "index": 21,
+        "error": "0x1b000000"
+       }
+      },
+      {
+       "weight": {
+        "refTime": 1145817705,
+        "proofSize": 19244
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ],
+     "topics": [],
+     "eventIndex": 5
+    }
+   ],
+   "nativeDelta": {
+    "free": "-1560224087130",
+    "reserved": "0"
+   },
+   "preflight": {
+    "ok": false,
+    "reasons": [
+     "contract reverted (REVERT flag)"
+    ],
+    "reverted": true,
+    "data": "0x0101",
+    "gasRequired": {
+     "refTime": "18926705",
+     "proofSize": "3123"
+    },
+    "storageDeposit": "0"
+   },
+   "receipt": {
+    "dispatchOk": false,
+    "emitted": [],
+    "instantiated": [],
+    "codeStored": [],
+    "terminated": [],
+    "called": [],
+    "depositEvents": [],
+    "dispatchError": "contracts.ContractReverted"
+   },
+   "valueAfter": true
+  },
+  {
+   "label": "flip() with ref_time below required",
+   "submitted": true,
+   "call": "contracts.call",
+   "txHash": "0x3bc1b9de4236fbdac9b9fc0e1c0d05234d5f7786880f01f69fbd04acb93580f6",
+   "extrinsicIndex": 1,
+   "block": {
+    "number": 876819,
+    "hash": "0x080bcecfa6b6544b793a170b59b796f06d430bf169e2fe8b338b7b9c76e1ebd3"
+   },
+   "finalized": true,
+   "success": false,
+   "dispatchError": "contracts.OutOfGas",
+   "dryRunOutcome": "contracts.OutOfGas",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1580237151324
+     ],
+     "topics": [],
+     "eventIndex": 1
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      3694986
+     ],
+     "topics": [],
+     "eventIndex": 2
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      1580233456338
+     ],
+     "topics": [],
+     "eventIndex": 3
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1580233456338,
+      0
+     ],
+     "topics": [],
+     "eventIndex": 4
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicFailed",
+     "data": [
+      {
+       "module": {
+        "index": 21,
+        "error": "0x02000000"
+       }
+      },
+      {
+       "weight": {
+        "refTime": 1229687483,
+        "proofSize": 29439
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ],
+     "topics": [],
+     "eventIndex": 5
+    }
+   ],
+   "nativeDelta": {
+    "free": "-1580233456338",
+    "reserved": "0"
+   },
+   "preflight": {
+    "ok": true,
+    "reasons": [],
+    "reverted": false,
+    "data": "0x00",
+    "gasRequired": {
+     "refTime": "543478382",
+     "proofSize": "45805"
+    },
+    "storageDeposit": "0"
+   },
+   "receipt": {
+    "dispatchOk": false,
+    "emitted": [],
+    "instantiated": [],
+    "codeStored": [],
+    "terminated": [],
+    "called": [],
+    "depositEvents": [],
+    "dispatchError": "contracts.OutOfGas"
+   },
+   "valueAfter": true
+  },
+  {
+   "label": "owner_set(false) by owner",
+   "submitted": true,
+   "call": "contracts.call",
+   "txHash": "0xc7e5764d2ab963dc85185b8a411908b57ce198674463d2342d9b26d3a42fc1fc",
+   "extrinsicIndex": 1,
+   "block": {
+    "number": 876822,
+    "hash": "0x2b7d55006d6c7abc20f7839d63651bd52338ee48d0a0673cbd715a8aea08c04f"
+   },
+   "finalized": true,
+   "success": true,
+   "dryRunOutcome": "ok",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1590259307024
+     ],
+     "topics": [],
+     "eventIndex": 1
+    },
+    {
+     "section": "contracts",
+     "method": "Called",
+     "data": [
+      {
+       "signed": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+      },
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx"
+     ],
+     "topics": [],
+     "eventIndex": 2
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      6299948
+     ],
+     "topics": [],
+     "eventIndex": 3
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      1590253007076
+     ],
+     "topics": [],
+     "eventIndex": 4
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1590253007076,
+      0
+     ],
+     "topics": [],
+     "eventIndex": 5
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicSuccess",
+     "data": [
+      {
+       "weight": {
+        "refTime": 1404692123,
+        "proofSize": 39635
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ],
+     "topics": [],
+     "eventIndex": 6
+    }
+   ],
+   "nativeDelta": {
+    "free": "-1590253007076",
+    "reserved": "0"
+   },
+   "preflight": {
+    "ok": true,
+    "reasons": [],
+    "reverted": false,
+    "data": "0x0000",
+    "gasRequired": {
+     "refTime": "278492648",
+     "proofSize": "39865"
+    },
+    "storageDeposit": "0"
+   },
+   "receipt": {
+    "dispatchOk": true,
+    "emitted": [],
+    "instantiated": [],
+    "codeStored": [],
+    "terminated": [],
+    "called": [
+     {
+      "caller": {
+       "signed": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+      },
+      "contract": "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx"
+     }
+    ],
+    "depositEvents": []
+   },
+   "valueAfter": false
+  },
+  {
+   "label": "terminate() by owner",
+   "submitted": true,
+   "call": "contracts.call",
+   "txHash": "0xe9435bd54d8540284a44eefe771163632050767263fa848f93f5478c2579d7f5",
+   "extrinsicIndex": 1,
+   "block": {
+    "number": 876825,
+    "hash": "0x0321220a599b5b2133d636805cd0fdcdd1b835adc5e94fac62f306c43ef0b7f8"
+   },
+   "finalized": true,
+   "success": true,
+   "dryRunOutcome": "ok",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1580284161959
+     ],
+     "topics": [],
+     "eventIndex": 1
+    },
+    {
+     "section": "contracts",
+     "method": "Terminated",
+     "data": [
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+     ],
+     "topics": [],
+     "eventIndex": 2
+    },
+    {
+     "section": "contracts",
+     "method": "Called",
+     "data": [
+      {
+       "signed": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+      },
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx"
+     ],
+     "topics": [],
+     "eventIndex": 3
+    },
+    {
+     "section": "balances",
+     "method": "TransferOnHold",
+     "data": [
+      {
+       "contracts": "StorageDepositReserve"
+      },
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1340040000000000
+     ],
+     "topics": [],
+     "eventIndex": 4
+    },
+    {
+     "section": "contracts",
+     "method": "StorageDepositTransferredAndReleased",
+     "data": [
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1340040000000000
+     ],
+     "topics": [],
+     "eventIndex": 5
+    },
+    {
+     "section": "balances",
+     "method": "Released",
+     "data": [
+      {
+       "revive": "AddressMapping"
+      },
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      0
+     ],
+     "topics": [],
+     "eventIndex": 6
+    },
+    {
+     "section": "system",
+     "method": "KilledAccount",
+     "data": [
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx"
+     ],
+     "topics": [],
+     "eventIndex": 7
+    },
+    {
+     "section": "balances",
+     "method": "Transfer",
+     "data": [
+      "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      10000000000000
+     ],
+     "topics": [],
+     "eventIndex": 8
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      10365321
+     ],
+     "topics": [],
+     "eventIndex": 9
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      1580273796638
+     ],
+     "topics": [],
+     "eventIndex": 10
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1580273796638,
+      0
+     ],
+     "topics": [],
+     "eventIndex": 11
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicSuccess",
+     "data": [
+      {
+       "weight": {
+        "refTime": 1590788025,
+        "proofSize": 33086
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ],
+     "topics": [],
+     "eventIndex": 12
+    }
+   ],
+   "nativeDelta": {
+    "free": "1348459726203362",
+    "reserved": "0"
+   },
+   "preflight": {
+    "ok": true,
+    "reasons": [],
+    "reverted": false,
+    "data": "0x",
+    "gasRequired": {
+     "refTime": "463897025",
+     "proofSize": "29669"
+    },
+    "storageDeposit": "-1340040000000000"
+   },
+   "receipt": {
+    "dispatchOk": true,
+    "emitted": [],
+    "instantiated": [],
+    "codeStored": [],
+    "terminated": [
+     "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx"
+    ],
+    "called": [
+     {
+      "caller": {
+       "signed": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+      },
+      "contract": "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx"
+     }
+    ],
+    "depositEvents": [
+     {
+      "method": "balances.TransferOnHold",
+      "data": [
+       {
+        "contracts": "StorageDepositReserve"
+       },
+       "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+       "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+       1340040000000000
+      ]
+     },
+     {
+      "method": "StorageDepositTransferredAndReleased",
+      "data": [
+       "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+       "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+       1340040000000000
+      ]
+     },
+     {
+      "method": "balances.Released",
+      "data": [
+       {
+        "revive": "AddressMapping"
+       },
+       "5EAj6Vka2GzWLwRkvdDX74AYEK72Sgpf8aRizXCwncaqQHjx",
+       0
+      ]
+     }
+    ]
+   },
+   "valueAfter": false
+  },
+  {
+   "label": "remove_code(seam_flipper)",
+   "submitted": true,
+   "call": "contracts.removeCode",
+   "txHash": "0x0cae84459f07bbab29169be6c781be20dc554ebd843559e2c2328934e82e18ea",
+   "extrinsicIndex": 1,
+   "block": {
+    "number": 876828,
+    "hash": "0xbe5d7d3ab373c1c3f2546c2b563dd66ca271abc9ae30d0ce6d5304b8c6954d3b"
+   },
+   "finalized": true,
+   "success": true,
+   "dryRunOutcome": "ok",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1420209798932
+     ],
+     "topics": [],
+     "eventIndex": 1
+    },
+    {
+     "section": "balances",
+     "method": "Released",
+     "data": [
+      {
+       "contracts": "CodeUploadDepositReserve"
+      },
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      3826800000000000
+     ],
+     "topics": [],
+     "eventIndex": 2
+    },
+    {
+     "section": "contracts",
+     "method": "CodeRemoved",
+     "data": [
+      "0xc8a9a7e00d20405a932bb197809efecbebf71f398467fb908e855d17f3ec43fd",
+      3826800000000000,
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1"
+     ],
+     "topics": [],
+     "eventIndex": 3
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      1420209798932
+     ],
+     "topics": [],
+     "eventIndex": 4
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+      0,
+      0
+     ],
+     "topics": [],
+     "eventIndex": 5
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicSuccess",
+     "data": [
+      {
+       "weight": {
+        "refTime": 1017955000,
+        "proofSize": 15827
+       },
+       "class": "Normal",
+       "paysFee": "No"
+      }
+     ],
+     "topics": [],
+     "eventIndex": 6
+    }
+   ],
+   "nativeDelta": {
+    "free": "3826800000000000",
+    "reserved": "-3826800000000000"
+   }
+  }
+ ]
+}

@@ -98,7 +98,7 @@ describe("build", () => {
     expect(fresh.contracts.SeamP2PCredit.runtime).toBe(CREDIT_BUILD.SeamP2PCredit.runtime);
     expect(fresh.yulSourceHash).toBe(CREDIT_BUILD.yulSourceHash);
     expect(fresh.referenceSourceHash).toBe(CREDIT_BUILD.referenceSourceHash);
-    // V3 charges ~0.078 tPOT storage deposit per code byte; keep the deployed runtime small
+    // V3 charged ~0.078 tPOT deposit per code byte on spec 3002 (~0.0156 since spec 3003); keep the deployed runtime small
     expect((CREDIT_BUILD.SeamP2PCredit.runtime.length - 2) / 2).toBeLessThan(1700);
   });
 });

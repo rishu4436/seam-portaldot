@@ -61,26 +61,34 @@ if (timing.epochDurationBlocks && timing.expectedBlockTimeMs)
       timing.expectedBlockTimeMs) /
     86_400_000;
 const s0 = await snap("before");
-if (s0.member)
-  throw new Error(`already a member: ${JSON.stringify(s0.member)}; refusing to double-join`);
-const probes = {
-  joinBelowMin: (await signedDryRun(api, api.tx.nominationPools.join(minJoin - 1n, POOL), pair))
-    .outcome,
-  joinNonexistentPool: (await signedDryRun(api, api.tx.nominationPools.join(minJoin, 999), pair))
-    .outcome,
-  unbondWithoutMembership: (await signedDryRun(api, api.tx.nominationPools.unbond(O, 1n), pair))
-    .outcome,
-};
+// An account stays a pool member while it has unbonding funds; a returning member re-enters with bond_extra.
+const rejoin = !!s0.member;
+if (rejoin && (s0.member.poolId !== POOL || BigInt(s0.member.points) !== 0n))
+  throw new Error(`member of pool ${s0.member.poolId} with ${s0.member.points} points; refusing`);
+const dry = async (tx) => (await signedDryRun(api, tx, pair)).outcome;
+const probes = rejoin
+  ? {
+      joinWhileStillMember: await dry(api.tx.nominationPools.join(minJoin, POOL)),
+      unbondWithZeroPoints: await dry(api.tx.nominationPools.unbond(O, 1n)),
+    }
+  : {
+      joinBelowMin: await dry(api.tx.nominationPools.join(minJoin - 1n, POOL)),
+      joinNonexistentPool: await dry(api.tx.nominationPools.join(minJoin, 999)),
+      unbondWithoutMembership: await dry(api.tx.nominationPools.unbond(O, 1n)),
+    };
 const join = await submitFromWallet(
   api,
   pair,
-  api.tx.nominationPools.join(minJoin, POOL),
-  `join(pool ${POOL}, ${minJoin} planck)`,
+  rejoin
+    ? api.tx.nominationPools.bondExtra({ FreeBalance: minJoin })
+    : api.tx.nominationPools.join(minJoin, POOL),
+  `${rejoin ? "bond_extra (returning member)" : "join"}(pool ${POOL}, ${minJoin} planck)`,
 );
 const s1 = await snap("after join");
-probes.joinTwice = (
-  await signedDryRun(api, api.tx.nominationPools.join(minJoin, POOL), pair)
-).outcome;
+if (!rejoin)
+  probes.joinTwice = (
+    await signedDryRun(api, api.tx.nominationPools.join(minJoin, POOL), pair)
+  ).outcome;
 let pending;
 try {
   pending = (await api.call.nominationPoolsApi.pendingRewards(O)).toString();
@@ -106,7 +114,7 @@ probes.withdrawBeforeUnlock = (
   await signedDryRun(api, api.tx.nominationPools.withdrawUnbonded(O, 0), pair)
 ).outcome;
 const unb = s2.member?.unbondingEras ?? {};
-const unlockEra = Number(Object.keys(unb)[0]);
+const unlockEra = Math.max(...Object.keys(unb).map(Number));
 const checks = {
   joined: join.success && s1.member?.poolId === POOL && BigInt(s1.member.points) > 0n,
   poolPointsUp: BigInt(s1.poolPoints) - BigInt(s0.poolPoints) === BigInt(s1.member.points),
@@ -116,6 +124,7 @@ const checks = {
       : null,
   walletFreeDown: BigInt(s0.wallet.free) - BigInt(s1.wallet.free) >= minJoin,
   pointsToBalanceEqualsBond: pointsToBalance === minJoin.toString(),
+  rejoin,
   unbonded: unbond.success && BigInt(s2.member.points) === 0n,
   unlockEraIsActivePlusBondingDuration: unlockEra === s2.activeEra + timing.bondingDurationEras,
   failuresRefused: Object.values(probes).every((o) => o !== "ok"),
