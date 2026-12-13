@@ -228,3 +228,11 @@ export * from "./kvm/log-indexer.js";
 export * from "./kasm/kasm-adapter.js";
 export * from "./runtime-adapters.js";
 export * from "./kvm/revive-events.js";
+
+export {
+  V3_DEPOSIT_CONSTANTS,
+  depositConstantsForSpec,
+  codeDepositUpperBoundForSpec,
+  estimateReviveInstantiateDeposit,
+  type DepositConstants,
+} from "./deposit-constants.js";
