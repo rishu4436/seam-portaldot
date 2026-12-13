@@ -194,7 +194,9 @@ const paperTick = async () => {
   } catch (e) {
     if (!(e instanceof DocumentConflictError)) throw e;
     paper = await openPaperFeed();
-    throw new Error("paper feed state changed elsewhere (deploy overlap); reopened");
+    throw new Error("paper feed state changed elsewhere (deploy overlap); reopened", {
+      cause: e,
+    });
   }
   if (r.delivered) await persistStrategies();
   const st = paper!.feed.state();
