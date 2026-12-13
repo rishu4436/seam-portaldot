@@ -6,7 +6,11 @@ import {
   registerDefaultMappings,
   type FetchLike,
 } from "@seam/market-data";
-import { createJsonRpcTransport } from "@seam/chain";
+import {
+  createJsonRpcTransport,
+  discoverNativePoolsReport,
+  readNativeSwapContext,
+} from "@seam/chain";
 import { readV3PoolPrice, readV3Portfolio } from "@seam/protocol-adapters";
 import { createPublicClient, http } from "viem";
 import { CreditReader, assetPrecompileAddress, creditDeploymentFor } from "@seam/credit";
@@ -406,6 +410,25 @@ const { server } = createApi({
   providers,
   missingProviderKeys: missingKeys,
   marketAssets,
+  pools:
+    env.SEAM_V3_POOLS === "0"
+      ? undefined
+      : async () => {
+          const send = v3Rpc();
+          const ctx = await readNativeSwapContext(send);
+          const r = await discoverNativePoolsReport(send, ctx);
+          if (!r.pools.length && r.failed.length) throw new Error(r.failed[0]!.error);
+          return {
+            pools: r.pools,
+            unusable: r.unusable,
+            failed: r.failed.map((f) => f.assetId),
+            block: ctx.block.number,
+            blockHash: ctx.block.hash,
+            readAt: Date.now(),
+            source: "portaldot-v3 finalized AssetConversion state (read by the SEAM API)",
+            label: "testnet, read-only",
+          };
+        },
   secureCookies: env.SEAM_INSECURE_COOKIES !== "1",
   strategies,
   credit: creditReader && {

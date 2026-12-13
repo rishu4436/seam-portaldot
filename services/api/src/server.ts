@@ -65,6 +65,14 @@ export interface ApiOptions {
   afterWrite?: (area: "strategies" | "intents" | "memory") => Promise<void>;
   /** Public, read-only status of the persistence layer and worker (for /v1/health and /v1/status). */
   status?: () => Promise<Record<string, unknown>>;
+  /**
+   * Native DEX pool snapshot (served cached by /v1/markets/pools so browsers do not fan out to the public node).
+   * Fresh for `poolsCacheSeconds` (default 30); an older snapshot up to `poolsMaxStaleSeconds` (default 300) is
+   * served with `stale: true` while one background refresh runs. Never older than that: fail closed.
+   */
+  pools?: () => Promise<{ block: number } & Record<string, unknown>>;
+  poolsCacheSeconds?: number;
+  poolsMaxStaleSeconds?: number;
   /** Assets with reviewed provider mappings (served by /v1/markets/assets). */
   marketAssets?: { asset: string; providers: string[] }[];
 }
@@ -86,6 +94,34 @@ export function createApi(o: ApiOptions): {
 } {
   const now = o.now ?? Date.now;
   const portfolioCache = new Map<string, { at: number; value: Promise<unknown> }>();
+  let poolsGood: { at: number; value: { block: number } & Record<string, unknown> } | undefined;
+  let poolsInflight: Promise<{ block: number } & Record<string, unknown>> | undefined;
+  const refreshPools = () =>
+    (poolsInflight ??= o.pools!()
+      .then((value) => {
+        poolsGood = { at: now(), value };
+        return value;
+      })
+      .finally(() => {
+        poolsInflight = undefined;
+      }));
+  const readPoolsCached = async () => {
+    const fresh = (o.poolsCacheSeconds ?? 30) * 1000;
+    const maxStale = (o.poolsMaxStaleSeconds ?? 300) * 1000;
+    const age = poolsGood ? now() - poolsGood.at : Infinity;
+    if (poolsGood && age < fresh)
+      return { ...poolsGood.value, cachedAt: poolsGood.at, ageMs: age, stale: false };
+    if (poolsGood && age < maxStale) {
+      refreshPools().catch(() => {});
+      return { ...poolsGood.value, cachedAt: poolsGood.at, ageMs: age, stale: true };
+    }
+    try {
+      const value = await refreshPools();
+      return { ...value, cachedAt: poolsGood!.at, ageMs: 0, stale: false };
+    } catch {
+      throw new HttpError(502, "The Portaldot V3 node could not be read.", "chain-unavailable");
+    }
+  };
   const issuer = new ChallengeIssuer({
     domain: o.domain,
     audience: o.origin,
@@ -345,6 +381,11 @@ export function createApi(o: ApiOptions): {
         return send(res, 200, { portfolio: value, label: "testnet, read-only" }, extra);
       }
 
+      if (method === "GET" && path === "/v1/markets/pools") {
+        if (!o.pools) throw new HttpError(404, "Pool reads are not configured.", "not-configured");
+        const snap = await readPoolsCached();
+        return send(res, 200, snap, extra);
+      }
       if (method === "GET" && path === "/v1/markets/assets") {
         return send(
           res,

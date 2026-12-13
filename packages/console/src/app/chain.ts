@@ -3,6 +3,7 @@ import type { NativeApproval, NativePool, NativeSwapContext } from "@seam/chain/
 import { RpcError, httpTransport } from "../lib/chainclient";
 import { V3_HTTPS_RPC } from "../lib/v3facts";
 import { withReadTimeout } from "../lib/read-timeout";
+import { apiBase } from "./api";
 
 export type { NativePool };
 export interface PoolSnapshot {
@@ -50,11 +51,33 @@ function limited(inner: Send, max: number): Send {
 let head: ReturnType<typeof httpTransport> | undefined;
 let cached: { at: number; p: Promise<PoolSnapshot> } | undefined;
 
+/**
+ * The SEAM API's cached pool snapshot (one server-side read shared by all visitors, CORS-enabled), when an API is
+ * configured. Shape-checked; anything unexpected falls back to reading the node directly.
+ */
+async function poolsFromApi(): Promise<PoolSnapshot | null> {
+  const base = apiBase();
+  if (!base) return null;
+  const r = await fetch(`${base}/v1/markets/pools`, { headers: { accept: "application/json" } });
+  if (!r.ok || !/json/i.test(r.headers.get("content-type") ?? "")) return null;
+  const j = (await r.json()) as Partial<PoolSnapshot> & { cachedAt?: number };
+  if (!Array.isArray(j.pools) || typeof j.block !== "number") return null;
+  return {
+    pools: j.pools,
+    unusable: Array.isArray(j.unusable) ? j.unusable : [],
+    failed: Array.isArray(j.failed) ? j.failed : [],
+    block: j.block,
+    readAt: typeof j.cachedAt === "number" ? j.cachedAt : Date.now(),
+  };
+}
+
 /** Every native DEX pool (assetConversion.pools) at one block. Cached for 30 s per page. */
 export function readPools(force = false): Promise<PoolSnapshot> {
   if (!force && cached && Date.now() - cached.at < 30_000) return cached.p;
   const p = withReadTimeout(
     (async () => {
+      const viaApi = await poolsFromApi().catch(() => null);
+      if (viaApi) return viaApi;
       // Loaded on demand: the runtime decoder is large and only needed on pages that read pools.
       const { readNativeSwapContext, discoverNativePoolsReport } =
         await import("@seam/chain/browser");
