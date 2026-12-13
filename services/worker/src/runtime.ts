@@ -60,6 +60,11 @@ export interface RuntimeOptions {
     stream: string;
     create: (store: ChainEventStore) => { tick(): Promise<{ caughtUp: boolean }> };
   }[];
+  /**
+   * Periodic background tasks (e.g. the paper-trading price feed). Like indexers they never block the
+   * job loop, are bounded by `indexerTimeoutMs`, and report under `status.tasks`.
+   */
+  tasks?: { name: string; intervalMs: number; run: () => Promise<unknown> }[];
   idleMs?: number;
   indexerIntervalMs?: number;
   /** An indexer tick taking longer than this is abandoned and retried with backoff (default 3 min). */
@@ -70,6 +75,14 @@ export interface RuntimeOptions {
   now?: () => number;
 }
 
+export interface TaskStatus {
+  lastRunAt?: number;
+  lastResult?: unknown;
+  lastError?: string;
+  halted?: boolean;
+  runs?: number;
+}
+
 export interface RuntimeStatus {
   workerId: string;
   startedAt: number;
@@ -77,10 +90,8 @@ export interface RuntimeStatus {
   jobsProcessed: number;
   lastLoopAt?: number;
   lastError?: string;
-  indexers: Record<
-    string,
-    { lastRunAt?: number; lastResult?: unknown; lastError?: string; halted?: boolean }
-  >;
+  indexers: Record<string, TaskStatus>;
+  tasks: Record<string, TaskStatus & { runs?: number }>;
   recent: WorkerEvent[];
 }
 
@@ -95,6 +106,9 @@ export class WorkerRuntime {
     ix: { tick(): Promise<{ caughtUp: boolean }> };
     nextAt: number;
     failures: number;
+    /** Per-entry interval (tasks); indexers use indexerIntervalMs. */
+    intervalMs?: number;
+    status: TaskStatus;
     /** Generation of the in-flight tick (undefined when idle); stale results are ignored. */
     running?: number;
     gen: number;
@@ -124,6 +138,7 @@ export class WorkerRuntime {
       loops: 0,
       jobsProcessed: 0,
       indexers: {},
+      tasks: {},
       recent: [],
     };
     const gated = new Set([SELFTEST_JOB, ...(o.gated ?? [])]);
@@ -153,6 +168,7 @@ export class WorkerRuntime {
         nextAt: 0,
         failures: 0,
         gen: 0,
+        status: (this.status.indexers[cfg.stream] = {}),
       })),
       ...(o.customIndexers ?? []).map((c) => ({
         stream: c.stream,
@@ -160,9 +176,18 @@ export class WorkerRuntime {
         nextAt: 0,
         failures: 0,
         gen: 0,
+        status: (this.status.indexers[c.stream] = {}),
+      })),
+      ...(o.tasks ?? []).map((t) => ({
+        stream: t.name,
+        ix: { tick: async () => ({ caughtUp: true, result: await t.run() }) },
+        nextAt: 0,
+        failures: 0,
+        gen: 0,
+        intervalMs: t.intervalMs,
+        status: (this.status.tasks[t.name] = { runs: 0 }),
       })),
     ];
-    for (const i of this.indexers) this.status.indexers[i.stream] = {};
   }
 
   get id(): string {
@@ -194,7 +219,7 @@ export class WorkerRuntime {
    */
   private runIndexers(): void {
     for (const i of this.indexers) {
-      const s = this.status.indexers[i.stream]!;
+      const s = i.status;
       if (s.halted || i.running !== undefined || this.now() < i.nextAt) continue;
       const gen = ++i.gen;
       i.running = gen;
@@ -209,11 +234,14 @@ export class WorkerRuntime {
         .then(
           (r) => {
             if (i.running !== gen) return;
-            s.lastResult = r;
+            const res = r as { caughtUp: boolean; result?: unknown };
+            s.lastResult = i.intervalMs !== undefined ? res.result : r;
+            if (s.runs !== undefined) s.runs += 1;
             delete s.lastError;
             i.failures = 0;
+            const every = i.intervalMs ?? this.indexerMs;
             // gap backfill: while behind finality, run again right away (jobs keep running)
-            i.nextAt = r.caughtUp ? this.now() + this.indexerMs : this.now();
+            i.nextAt = r.caughtUp ? this.now() + every : this.now();
           },
           (e: unknown) => {
             if (i.running !== gen) return;
@@ -221,7 +249,8 @@ export class WorkerRuntime {
             if (e instanceof RecoveryRequiredError) s.halted = true;
             i.failures += 1;
             // retry with capped exponential backoff
-            i.nextAt = this.now() + Math.min(this.indexerMs, 5_000 * 2 ** Math.min(i.failures, 10));
+            const every = i.intervalMs ?? this.indexerMs;
+            i.nextAt = this.now() + Math.min(every, 5_000 * 2 ** Math.min(i.failures, 10));
           },
         )
         .finally(() => {

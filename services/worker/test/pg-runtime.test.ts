@@ -1,8 +1,15 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { freshTestDb, testDatabaseUrl, type Db } from "@seam/db";
-import { SELFTEST_JOB, WorkerRuntime } from "../src/index.js";
+import { PgDocument, freshTestDb, testDatabaseUrl, type Db } from "@seam/db";
+import {
+  PaperFeed,
+  SELFTEST_JOB,
+  WorkerRuntime,
+  initialFeedState,
+  type Bar,
+  type FeedState,
+} from "../src/index.js";
 
 const url = testDatabaseUrl();
 const d = url ? describe : describe.skip;
@@ -97,6 +104,66 @@ d("worker runtime on a real Postgres", () => {
     }
     expect(ticks).toBeGreaterThanOrEqual(1);
   }, 20_000);
+
+  it("periodic task: a Postgres-backed paper feed delivers bars to sessions and resumes forward-only after restart", async () => {
+    let clock = 1_800_000_000; // seconds, bar-aligned to 60
+    const prices = [1.0, 1.02, 0.99, 1.01, 1.03, 1.0];
+    let k = 0;
+    const got: Bar[] = [];
+    const sink = {
+      paperSessionsForFeed: () => [{ id: "s1" }],
+      paperBar: (_f: string, _s: string, bar: Bar) => got.push(bar),
+    };
+    const makeFeed = async () => {
+      const doc = await PgDocument.open<FeedState>(db, "paper-feed:test", initialFeedState);
+      const feed = new PaperFeed({
+        feed: "seam-worker",
+        barSeconds: 60,
+        doc,
+        sink,
+        now: () => clock,
+        sample: async () => ({ t: clock, price: prices[k++ % prices.length]!, source: "test" }),
+      });
+      return { doc, feed };
+    };
+    const run = async (p: Awaited<ReturnType<typeof makeFeed>>, ticks: number) => {
+      const rt = new WorkerRuntime({
+        db,
+        workerId: "paper",
+        idleMs: 50,
+        tasks: [
+          {
+            name: "paper",
+            intervalMs: 10,
+            run: async () => {
+              const r = await p.feed.tick();
+              await p.doc.flush();
+              clock += 60;
+              return r.emitted.length;
+            },
+          },
+        ],
+      });
+      await rt.start();
+      await until(async () => (rt.status.tasks.paper?.runs ?? 0) >= ticks, 10_000);
+      await rt.stop();
+      return rt;
+    };
+    const first = await run(await makeFeed(), 3);
+    expect(first.status.tasks.paper?.lastError).toBeUndefined();
+    const afterFirst = got.length;
+    expect(afterFirst).toBeGreaterThanOrEqual(2);
+    // "restart": a new process reopens the persisted state and continues strictly forward
+    await run(await makeFeed(), 3);
+    expect(got.length).toBeGreaterThan(afterFirst);
+    const ts = got.map((b) => b.t);
+    expect(ts).toEqual([...new Set(ts)].sort((a, b) => a - b));
+    const persisted = (
+      await PgDocument.open<FeedState>(db, "paper-feed:test", initialFeedState)
+    ).get();
+    expect(persisted.lastEmittedT).toBe(ts.at(-1));
+    expect(persisted.stats.deliveries).toBe(got.length);
+  }, 30_000);
 
   it("SIGKILL mid-job: lease expires, a new process recovers the job, the effect is not executed twice", async () => {
     const rt = new WorkerRuntime({ db, workerId: "seed" });
