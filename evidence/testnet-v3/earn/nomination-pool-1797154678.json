@@ -1,0 +1,389 @@
+{
+ "kind": "seam3-earn-nomination-pool",
+ "network": "Portaldot V3 testnet",
+ "specVersion": 3003,
+ "pool": 1,
+ "bondedAccount": "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+ "minJoinBond": "100000000000000",
+ "timing": {
+  "bondingDurationEras": 672,
+  "sessionsPerEra": 6,
+  "epochDurationBlocks": 600,
+  "expectedBlockTimeMs": 6000,
+  "unbondingDays": 168
+ },
+ "pendingRewards": "0",
+ "pointsToBalance": "100000000000000",
+ "snapshots": [
+  {
+   "label": "before",
+   "member": null,
+   "poolPoints": "20000000000000000",
+   "poolMembers": 7,
+   "wallet": {
+    "free": 130000000000000,
+    "reserved": 0,
+    "frozen": 0,
+    "flags": "0x80000000000000000000000000000000"
+   },
+   "poolLedger": {
+    "stash": "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+    "total": "0x0000000000000000004e83d539894000",
+    "active": "0x000000000000000000470de4df820000",
+    "unlocking": [
+     {
+      "value": 2000000000000000,
+      "era": 753
+     },
+     {
+      "value": 100000000000000,
+      "era": 892
+     }
+    ],
+    "legacyClaimedRewards": []
+   },
+   "activeEra": 245
+  },
+  {
+   "label": "after join",
+   "member": {
+    "poolId": 1,
+    "points": 100000000000000,
+    "lastRecordedRewardCounter": 0,
+    "unbondingEras": {}
+   },
+   "poolPoints": "20100000000000000",
+   "poolMembers": 8,
+   "wallet": {
+    "free": 28799610448942,
+    "reserved": 100000000000000,
+    "frozen": 0,
+    "flags": "0x80000000000000000000000000000000"
+   },
+   "poolLedger": {
+    "stash": "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+    "total": "0x0000000000000000004edec84a038000",
+    "active": "0x0000000000000000004768d7effc4000",
+    "unlocking": [
+     {
+      "value": 2000000000000000,
+      "era": 753
+     },
+     {
+      "value": 100000000000000,
+      "era": 892
+     }
+    ],
+    "legacyClaimedRewards": []
+   },
+   "activeEra": 245
+  },
+  {
+   "label": "after unbond",
+   "member": {
+    "poolId": 1,
+    "points": 0,
+    "lastRecordedRewardCounter": 0,
+    "unbondingEras": {
+     "917": 100000000000000
+    }
+   },
+   "poolPoints": "20000000000000000",
+   "poolMembers": 8,
+   "wallet": {
+    "free": 27309222720214,
+    "reserved": 100000000000000,
+    "frozen": 0,
+    "flags": "0x80000000000000000000000000000000"
+   },
+   "poolLedger": {
+    "stash": "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+    "total": "0x0000000000000000004edec84a038000",
+    "active": "0x000000000000000000470de4df820000",
+    "unlocking": [
+     {
+      "value": 2000000000000000,
+      "era": 753
+     },
+     {
+      "value": 100000000000000,
+      "era": 892
+     },
+     {
+      "value": 100000000000000,
+      "era": 917
+     }
+    ],
+    "legacyClaimedRewards": []
+   },
+   "activeEra": 245
+  }
+ ],
+ "steps": [
+  {
+   "label": "join(pool 1, 100000000000000 planck)",
+   "submitted": true,
+   "call": "nominationPools.join",
+   "txHash": "0xb35dbf5eb2f55280f54310416c978aa139f98534b299941cd10451342a21cab6",
+   "extrinsicIndex": 1,
+   "block": {
+    "number": 876878,
+    "hash": "0x8bcef519846629179b5c6c7015ba0360dc4ac3d4221bf79d82a0fb34848c0d23"
+   },
+   "finalized": true,
+   "success": true,
+   "dryRunOutcome": "ok",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5DkD3huANd3XPvZ6iHj3dh5qUdXM7M13KpvwD8XGhePm49FX",
+      1200389551058
+     ],
+     "topics": [],
+     "eventIndex": 1
+    },
+    {
+     "section": "balances",
+     "method": "Held",
+     "data": [
+      {
+       "delegatedStaking": "StakingDelegation"
+      },
+      "5DkD3huANd3XPvZ6iHj3dh5qUdXM7M13KpvwD8XGhePm49FX",
+      100000000000000
+     ],
+     "topics": [],
+     "eventIndex": 2
+    },
+    {
+     "section": "delegatedStaking",
+     "method": "Delegated",
+     "data": [
+      "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+      "5DkD3huANd3XPvZ6iHj3dh5qUdXM7M13KpvwD8XGhePm49FX",
+      100000000000000
+     ],
+     "topics": [],
+     "eventIndex": 3
+    },
+    {
+     "section": "voterList",
+     "method": "ScoreUpdated",
+     "data": [
+      "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+      184403669724770
+     ],
+     "topics": [],
+     "eventIndex": 4
+    },
+    {
+     "section": "voterList",
+     "method": "Rebagged",
+     "data": [
+      "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+      183915817337347,
+      195470394601017
+     ],
+     "topics": [],
+     "eventIndex": 5
+    },
+    {
+     "section": "staking",
+     "method": "Bonded",
+     "data": [
+      "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+      100000000000000
+     ],
+     "topics": [],
+     "eventIndex": 6
+    },
+    {
+     "section": "nominationPools",
+     "method": "Bonded",
+     "data": [
+      "5DkD3huANd3XPvZ6iHj3dh5qUdXM7M13KpvwD8XGhePm49FX",
+      1,
+      100000000000000,
+      true
+     ],
+     "topics": [],
+     "eventIndex": 7
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      1200389551058
+     ],
+     "topics": [],
+     "eventIndex": 8
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5DkD3huANd3XPvZ6iHj3dh5qUdXM7M13KpvwD8XGhePm49FX",
+      1200389551058,
+      0
+     ],
+     "topics": [],
+     "eventIndex": 9
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicSuccess",
+     "data": [
+      {
+       "weight": {
+        "refTime": 2627233000,
+        "proofSize": 21061
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ],
+     "topics": [],
+     "eventIndex": 10
+    }
+   ],
+   "nativeDelta": {
+    "free": "-101200389551058",
+    "reserved": "100000000000000"
+   }
+  },
+  {
+   "label": "unbond(all points)",
+   "submitted": true,
+   "call": "nominationPools.unbond",
+   "txHash": "0xf210f50ed4df800b825c866f1d94b09c69d25c4164b8862b76b64dc4af1d99ae",
+   "extrinsicIndex": 1,
+   "block": {
+    "number": 876881,
+    "hash": "0x13898651bb031b9406bca5b3728a846977b425c09e4d35fb2b131258f64c66d3"
+   },
+   "finalized": true,
+   "success": true,
+   "dryRunOutcome": "ok",
+   "events": [
+    {
+     "section": "balances",
+     "method": "Withdraw",
+     "data": [
+      "5DkD3huANd3XPvZ6iHj3dh5qUdXM7M13KpvwD8XGhePm49FX",
+      1490387728728
+     ],
+     "topics": [],
+     "eventIndex": 1
+    },
+    {
+     "section": "voterList",
+     "method": "ScoreUpdated",
+     "data": [
+      "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+      183486238532110
+     ],
+     "topics": [],
+     "eventIndex": 2
+    },
+    {
+     "section": "voterList",
+     "method": "Rebagged",
+     "data": [
+      "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+      195470394601017,
+      183915817337347
+     ],
+     "topics": [],
+     "eventIndex": 3
+    },
+    {
+     "section": "staking",
+     "method": "Unbonded",
+     "data": [
+      "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+      100000000000000
+     ],
+     "topics": [],
+     "eventIndex": 4
+    },
+    {
+     "section": "nominationPools",
+     "method": "Unbonded",
+     "data": [
+      "5DkD3huANd3XPvZ6iHj3dh5qUdXM7M13KpvwD8XGhePm49FX",
+      1,
+      100000000000000,
+      100000000000000,
+      917
+     ],
+     "topics": [],
+     "eventIndex": 5
+    },
+    {
+     "section": "balances",
+     "method": "Deposit",
+     "data": [
+      "5EYCAe5ijiYfyeZ2JJCGq56LmPyNRAKzpG4QkoQkkQNB5e6Z",
+      1490387728728
+     ],
+     "topics": [],
+     "eventIndex": 6
+    },
+    {
+     "section": "transactionPayment",
+     "method": "TransactionFeePaid",
+     "data": [
+      "5DkD3huANd3XPvZ6iHj3dh5qUdXM7M13KpvwD8XGhePm49FX",
+      1490387728728,
+      0
+     ],
+     "topics": [],
+     "eventIndex": 7
+    },
+    {
+     "section": "system",
+     "method": "ExtrinsicSuccess",
+     "data": [
+      {
+       "weight": {
+        "refTime": 2610938000,
+        "proofSize": 40031
+       },
+       "class": "Normal",
+       "paysFee": "Yes"
+      }
+     ],
+     "topics": [],
+     "eventIndex": 8
+    }
+   ],
+   "nativeDelta": {
+    "free": "-1490387728728",
+    "reserved": "0"
+   }
+  }
+ ],
+ "probes": {
+  "joinBelowMin": "nominationPools.MinimumBondNotMet",
+  "joinNonexistentPool": "nominationPools.PoolNotFound",
+  "unbondWithoutMembership": "nominationPools.PoolMemberNotFound",
+  "joinTwice": "nominationPools.AccountBelongsToOtherPool",
+  "withdrawBeforeUnlock": "nominationPools.CannotWithdrawAny"
+ },
+ "unlockEra": 917,
+ "checks": {
+  "joined": true,
+  "poolPointsUp": true,
+  "poolLedgerActiveUp": true,
+  "walletFreeDown": true,
+  "pointsToBalanceEqualsBond": true,
+  "rejoin": false,
+  "unbonded": true,
+  "unlockEraIsActivePlusBondingDuration": true,
+  "failuresRefused": true
+ },
+ "followUp": "withdraw_unbonded(5DkD3huANd3XPvZ6iHj3dh5qUdXM7M13KpvwD8XGhePm49FX, 0) after era 917"
+}

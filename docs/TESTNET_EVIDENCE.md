@@ -117,3 +117,13 @@ See `evidence/testnet-v3/CHAIN_EVIDENCE_REPORT_v1.md` and `docs/PORTALDOT_KVM_KA
   OutOfGas, duplicate rejection, terminate and deposit refunds ran on a hand-written host-API probe.
 - Finding: eth_getLogs misses events from Substrate-origin revive calls (6 of 8 credit events). SEAM merges `Revive.ContractEmitted`.
 - Earn: nomination pool join and unbond verified (unbonding 672 eras ≈ 168 days).
+
+## 2026-12-13 15:00–15:10 IST: spec 3003 deposits, ink! KASM lifecycle, Earn (Portaldot V3 testnet, spec 3003)
+
+- Deposit cut measured: a salted Counter-sized Solidity contract `instantiate_with_code` cost **8.9919 tPOT**
+  (code 5.148 + contract 3.8439, plus a minted 0.1 ED; equal to the dry run). Tx `0xc9d5db8cb856ae6b4a02d4852df1626119c3e3dda7f6d1979115264f10317c44`
+  (#876793). On spec 3002 a Counter cost 52.05. Fit: ≈1.29 tPOT + 0.0156 tPOT per code byte. Evidence: `seam2/deposit-measure-1797154148.json`.
+- ink! seam_flipper full lifecycle (instantiate, flip + event topic, Err / trap rollback, OutOfGas, unauthorized,
+  terminate, remove_code): `kasm/kasm-lifecycle-1797154357.json`. Net 0.4386 tPOT; every deposit was returned.
+- Earn: a fresh key joined nomination pool 1 (1 tPOT) and unbonded: `earn/nomination-pool-1797154678.json`. The SEAM
+  wallet could not re-bond while fully unbonding (FullyUnbonding).

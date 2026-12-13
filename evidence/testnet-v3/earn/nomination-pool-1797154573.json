@@ -1,0 +1,189 @@
+{
+ "kind": "seam3-earn-nomination-pool",
+ "network": "Portaldot V3 testnet",
+ "specVersion": 3003,
+ "pool": 1,
+ "bondedAccount": "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+ "minJoinBond": "100000000000000",
+ "timing": {
+  "bondingDurationEras": 672,
+  "sessionsPerEra": 6,
+  "epochDurationBlocks": 600,
+  "expectedBlockTimeMs": 6000,
+  "unbondingDays": 168
+ },
+ "pendingRewards": "0",
+ "pointsToBalance": "0",
+ "snapshots": [
+  {
+   "label": "before",
+   "member": {
+    "poolId": 1,
+    "points": 0,
+    "lastRecordedRewardCounter": 0,
+    "unbondingEras": {
+     "892": 100000000000000
+    }
+   },
+   "poolPoints": "20000000000000000",
+   "poolMembers": 7,
+   "wallet": {
+    "free": "0x000000000000000001161852ce16ecfb",
+    "reserved": 440000000000000,
+    "frozen": 0,
+    "flags": "0x80000000000000000000000000000000"
+   },
+   "poolLedger": {
+    "stash": "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+    "total": "0x0000000000000000004e83d539894000",
+    "active": "0x000000000000000000470de4df820000",
+    "unlocking": [
+     {
+      "value": 2000000000000000,
+      "era": 753
+     },
+     {
+      "value": 100000000000000,
+      "era": 892
+     }
+    ],
+    "legacyClaimedRewards": []
+   },
+   "activeEra": 245
+  },
+  {
+   "label": "after join",
+   "member": {
+    "poolId": 1,
+    "points": 0,
+    "lastRecordedRewardCounter": 0,
+    "unbondingEras": {
+     "892": 100000000000000
+    }
+   },
+   "poolPoints": "20000000000000000",
+   "poolMembers": 7,
+   "wallet": {
+    "free": "0x000000000000000001161852ce16ecfb",
+    "reserved": 440000000000000,
+    "frozen": 0,
+    "flags": "0x80000000000000000000000000000000"
+   },
+   "poolLedger": {
+    "stash": "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+    "total": "0x0000000000000000004e83d539894000",
+    "active": "0x000000000000000000470de4df820000",
+    "unlocking": [
+     {
+      "value": 2000000000000000,
+      "era": 753
+     },
+     {
+      "value": 100000000000000,
+      "era": 892
+     }
+    ],
+    "legacyClaimedRewards": []
+   },
+   "activeEra": 245
+  },
+  {
+   "label": "after unbond",
+   "member": {
+    "poolId": 1,
+    "points": 0,
+    "lastRecordedRewardCounter": 0,
+    "unbondingEras": {
+     "892": 100000000000000
+    }
+   },
+   "poolPoints": "20000000000000000",
+   "poolMembers": 7,
+   "wallet": {
+    "free": "0x000000000000000001161852ce16ecfb",
+    "reserved": 440000000000000,
+    "frozen": 0,
+    "flags": "0x80000000000000000000000000000000"
+   },
+   "poolLedger": {
+    "stash": "5EYCAe5ijiYfAXEth5DCfmQ9jnv4BFmdonKpbxwrc2nAw5uj",
+    "total": "0x0000000000000000004e83d539894000",
+    "active": "0x000000000000000000470de4df820000",
+    "unlocking": [
+     {
+      "value": 2000000000000000,
+      "era": 753
+     },
+     {
+      "value": 100000000000000,
+      "era": 892
+     }
+    ],
+    "legacyClaimedRewards": []
+   },
+   "activeEra": 245
+  }
+ ],
+ "steps": [
+  {
+   "label": "bond_extra (returning member)(pool 1, 100000000000000 planck)",
+   "submitted": false,
+   "dryRun": {
+    "callHex": "0x3e010000407a10f35a00000000000000000000",
+    "call": "nominationPools.bondExtra",
+    "signedBytes": 127,
+    "raw": {
+     "ok": {
+      "err": {
+       "module": {
+        "index": 62,
+        "error": "0x05000000"
+       }
+      }
+     }
+    },
+    "outcome": "nominationPools.FullyUnbonding",
+    "docs": "The member is fully unbonded (and thus cannot access the bonded and reward pool anymore to, for example, collect rewards).",
+    "paymentInfoError": "4003: Client error: Execution failed: Execution aborted due to trap: wasm trap: wasm `unreachable` instruction executed\nWASM backtrace:\nerror while executing at wasm backtrace:\n    0: 0xb05441 - portaldot_v3_runtime.wasm!__rustc[4b1ee1ef74718a7b]::rust_begin_unwind\n    1:  0x1f602 - portaldot_v3_runtime.wasm!core[973facb28fb2967]::panicking::panic_fmt\n    2: 0x946742 - portaldot_v3_runtime.wasm!TransactionPaymentApi_query_info"
+   }
+  },
+  {
+   "label": "unbond(all points)",
+   "submitted": false,
+   "dryRun": {
+    "callHex": "0x3e030080270a11d7b2e2b8b2dfb1ca3a45ab3b3f2339613709108c72f04074a804846700",
+    "call": "nominationPools.unbond",
+    "signedBytes": 144,
+    "raw": {
+     "ok": {
+      "err": {
+       "module": {
+        "index": 62,
+        "error": "0x05000000"
+       }
+      }
+     }
+    },
+    "outcome": "nominationPools.FullyUnbonding",
+    "docs": "The member is fully unbonded (and thus cannot access the bonded and reward pool anymore to, for example, collect rewards).",
+    "paymentInfoError": "4003: Client error: Execution failed: Execution aborted due to trap: wasm trap: wasm `unreachable` instruction executed\nWASM backtrace:\nerror while executing at wasm backtrace:\n    0: 0xb05441 - portaldot_v3_runtime.wasm!__rustc[4b1ee1ef74718a7b]::rust_begin_unwind\n    1:  0x1f602 - portaldot_v3_runtime.wasm!core[973facb28fb2967]::panicking::panic_fmt\n    2: 0x946742 - portaldot_v3_runtime.wasm!TransactionPaymentApi_query_info"
+   }
+  }
+ ],
+ "probes": {
+  "joinWhileStillMember": "nominationPools.AccountBelongsToOtherPool",
+  "unbondWithZeroPoints": "nominationPools.MinimumBondNotMet",
+  "withdrawBeforeUnlock": "nominationPools.CannotWithdrawAny"
+ },
+ "unlockEra": 892,
+ "checks": {
+  "poolPointsUp": true,
+  "poolLedgerActiveUp": false,
+  "walletFreeDown": false,
+  "pointsToBalanceEqualsBond": false,
+  "rejoin": true,
+  "unlockEraIsActivePlusBondingDuration": false,
+  "failuresRefused": true
+ },
+ "followUp": "withdraw_unbonded(5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1, 0) after era 892"
+}

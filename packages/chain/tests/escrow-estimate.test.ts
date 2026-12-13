@@ -25,7 +25,7 @@ describe("escrow estimate helpers", () => {
     expect(art("SeamEscrow.pvm").length).toBe(info.pvm.bytes);
   });
   it("code deposit upper bound uses the V3 constants", () => {
-    // V3 spec 3002: depositPerByte 6e12, depositPerItem 15e12 planck
+    // V3 spec 3002 constants (depositPerByte 6e12, depositPerItem 15e12 planck); spec 3003 cut both to 20 % (1.2e12 / 3e12)
     expect(codeDepositUpperBound(11544, 6_000_000_000_000n, 15_000_000_000_000n)).toBe(
       69_279_000_000_000_000n,
     );

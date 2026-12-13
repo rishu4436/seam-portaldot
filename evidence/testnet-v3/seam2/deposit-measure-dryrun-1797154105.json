@@ -1,0 +1,78 @@
+{
+ "kind": "seam3-deposit-measure",
+ "network": "Portaldot V3 testnet",
+ "origin": "5ExjaoAwuDG42GbnX6GQBdhNugSv59nXj2HKiUXoS7qkhFV1",
+ "spec": 3003,
+ "consts": {
+  "depositPerByte": "1200000000000",
+  "depositPerItem": "3000000000000",
+  "depositPerChildTrieItem": "150000000000",
+  "codeHashLockupDepositPercent": "300000000"
+ },
+ "solcVersion": "0.8.24+commit.e11b9ed9.Emscripten.clang",
+ "settings": "optimizer runs 200, cancun",
+ "contracts": [
+  {
+   "name": "DepositProbeSmall",
+   "file": "DepositProbeSmall.sol",
+   "initCodeBytes": 494,
+   "runtimeBytes": 359,
+   "codeHash": "0x793dab24e036dd6abb004344ae4856fc156b99875ddcb72c5bde3857f031dca4",
+   "codeHashAlreadyOnChain": false,
+   "dryRun": {
+    "upload": {
+     "ok": {
+      "codeHash": "0x793dab24e036dd6abb004344ae4856fc156b99875ddcb72c5bde3857f031dca4",
+      "deposit": 676800000000000
+     }
+    },
+    "instantiate": {
+     "storageDeposit": {
+      "charge": 899190000000000
+     },
+     "weightRequired": {
+      "refTime": 174033452,
+      "proofSize": 10673
+     },
+     "result": "ok"
+    }
+   }
+  },
+  {
+   "name": "DepositProbeLarge",
+   "file": "DepositProbeLarge.sol",
+   "initCodeBytes": 2685,
+   "runtimeBytes": 2550,
+   "codeHash": "0x47ed54fa3de4a41cb6128e501c7c252516bfa24f6f6380de50f66d9298fcb30d",
+   "codeHashAlreadyOnChain": false,
+   "dryRun": {
+    "upload": {
+     "ok": {
+      "codeHash": "0x47ed54fa3de4a41cb6128e501c7c252516bfa24f6f6380de50f66d9298fcb30d",
+      "deposit": 3306000000000000
+     }
+    },
+    "instantiate": {
+     "storageDeposit": {
+      "charge": 4317150000000000
+     },
+     "weightRequired": {
+      "refTime": 174559292,
+      "proofSize": 10673
+     },
+     "result": "ok"
+    }
+   }
+  }
+ ],
+ "fit": {
+  "perCodeBytePlanck": "1560000000000",
+  "perCodeByteTpot": "0.01560000000000",
+  "fixedPlanck": "128550000000000",
+  "fixedTpot": "1.28550000000000",
+  "basis": "dry run"
+ },
+ "old": {
+  "note": "spec 3002 measurements (SeamP2PCredit / Counter): ~13.5 tPOT fixed + ~0.078 tPOT per runtime byte; depositPerByte 0.06, depositPerItem 0.15 tPOT"
+ }
+}
