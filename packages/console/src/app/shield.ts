@@ -9,7 +9,7 @@ import { withReadTimeout } from "../lib/read-timeout";
 export const REVIEWED_RUNTIME = {
   genesisHash: "0xd4f9acbcf7f52388d8b095abe3c198d19fc510e0343e643e87cfbccb155283bd",
   specName: "portaldot-v3",
-  specVersion: 3002,
+  specVersion: 3003,
 };
 /** Network-fee ceiling for anything SEAM asks a wallet to sign from Shield: 1 tPOT (14 decimals). */
 export const SHIELD_FEE_LIMIT = 10n ** 14n;
