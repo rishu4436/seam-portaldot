@@ -316,6 +316,44 @@ describe("portfolio route", () => {
   });
 });
 
+describe("pools route", () => {
+  it("serves one cached snapshot, refreshes stale ones in the background and fails closed when too old", async () => {
+    let t = 1_800_000_000_000;
+    let calls = 0;
+    let fail = false;
+    const { server } = createApi({
+      domain: "x.test",
+      origin: ORIGIN,
+      chainId: CHAIN,
+      sessionSecret: "s".repeat(40),
+      rateLimit: { perMinute: 1000 },
+      now: () => t,
+      pools: async () => {
+        calls += 1;
+        if (fail) throw new Error("node down");
+        return { pools: [{ assetId: 272431, nativeReserve: "1" }], block: 100 + calls };
+      },
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const b = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const get = () => fetch(`${b}/v1/markets/pools`, { headers: { origin: ORIGIN } });
+    const [a1, a2] = await Promise.all([get(), get()]);
+    expect(a1.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+    const j1 = await a1.json();
+    expect(j1).toMatchObject({ block: 101, stale: false });
+    expect((await a2.json()).block).toBe(101);
+    expect(calls).toBe(1); // single flight
+    t += 60_000; // older than 30 s: served stale while one refresh runs
+    expect(await (await get()).json()).toMatchObject({ block: 101, stale: true });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await (await get()).json()).toMatchObject({ block: 102, stale: false });
+    fail = true;
+    t += 400_000; // beyond max staleness and the node is down: fail closed
+    expect((await get()).status).toBe(502);
+    server.close();
+  });
+});
+
 describe("credit routes", () => {
   it("lists deployments, builds exact unsigned calls, reads loans and fails closed", async () => {
     let fail = false;
