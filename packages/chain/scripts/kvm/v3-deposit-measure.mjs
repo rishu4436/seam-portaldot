@@ -107,12 +107,22 @@ for (const [file, name] of [
     const held = st.events.filter(
       (e) => e.section === "balances" && (e.method === "Held" || e.method === "TransferAndHold"),
     );
-    const sum = (f) =>
-      held
-        .filter(f)
-        .reduce((a, e) => a + BigInt(Array.isArray(e.data) ? e.data[e.data.length - 1] : 0), 0n);
-    const codeDeposit = sum((e) => e.method === "Held");
-    const contractDeposit = sum((e) => e.method === "TransferAndHold");
+    // Revive holds deposits with TransferAndHold; split by reason. Balances.Held is kept for runtimes that use it.
+    const reason = (e) =>
+      e.data?.[0] && typeof e.data[0] === "object" ? String(Object.values(e.data[0])[0] ?? "") : "";
+    const amount = (e) => BigInt(Array.isArray(e.data) ? e.data[e.data.length - 1] : 0);
+    const sum = (f) => held.filter(f).reduce((a, e) => a + amount(e), 0n);
+    const codeDeposit = sum(
+      (e) =>
+        e.method === "Held" ||
+        (e.method === "TransferAndHold" && /CodeUploadDepositReserve/i.test(reason(e))),
+    );
+    const contractDeposit = sum(
+      (e) => e.method === "TransferAndHold" && !/CodeUploadDepositReserve/i.test(reason(e)),
+    );
+    const mintedEd = st.events
+      .filter((e) => e.section === "balances" && e.method === "Minted")
+      .reduce((a, e) => a + amount(e), 0n);
     const fee = st.events
       .filter((e) => e.section === "transactionPayment")
       .reduce((a, e) => a + BigInt(e.data[1]), 0n);
@@ -121,6 +131,12 @@ for (const [file, name] of [
       codeDeposit: codeDeposit.toString(),
       contractDeposit: contractDeposit.toString(),
       totalDeposit: (codeDeposit + contractDeposit).toString(),
+      mintedExistentialDeposit: mintedEd.toString(),
+      depositSplitByReason: held.map((e) => ({
+        method: e.method,
+        reason: reason(e),
+        amount: amount(e).toString(),
+      })),
       fee: fee.toString(),
       contract: st.events.find((e) => e.method === "Instantiated")?.data,
     };

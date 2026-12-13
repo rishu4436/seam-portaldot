@@ -129,3 +129,9 @@ Modules stay fail-closed in the console until a row says verified.
 6. `TransactionPaymentApi_query_info` traps (not covered by the guides).
 7. `eth_subscribe` returns -32603. Filters, getProof, createAccessList, eth_sign and txpool are not found (consistent
    with the guide removing the WebSocket section).
+
+The constants are in code, keyed by spec, in `packages/chain/src/deposit-constants.ts` (`depositConstantsForSpec`,
+`codeDepositUpperBoundForSpec`, `estimateReviveInstantiateDeposit`). Unknown specs return `undefined` (fail-closed).
+`scripts/kvm/v3-deposit-measure.mjs` now splits the deposit by `TransferAndHold` reason (CodeUploadDepositReserve =
+code, StorageDepositReserve = contract); the recorded evidence `seam2/deposit-measure-1797154148.json` still shows
+the old `codeDeposit: 0`.
