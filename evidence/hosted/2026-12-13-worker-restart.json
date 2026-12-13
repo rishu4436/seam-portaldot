@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-13",
+  "api": "https://seam-portaldot-api-ccsv.onrender.com",
+  "commit": "dcd039d",
+  "database": "Neon free (read via Neon run_sql)",
+  "method": "Inserted seam-selftest jobs (no chain effects). Redeploy dep-dcf59it6e07s73bkjq60 at 08:18:19Z replaced instance ...899b86-mrwkn (SIGTERM, exit after 500 ms) with ...695469-66q68 while long jobs ran.",
+  "results": {
+    "crash3-long": { "status": "succeeded", "attempts": 1, "claimOwner": "899b86-mrwkn", "note": "finished before cutover" },
+    "crash4-long-1": { "status": "succeeded", "attempts": 1, "claimOwner": "695469-66q68", "note": "run by the new instance during the deploy overlap" },
+    "crash4-long-2": {
+      "status": "succeeded",
+      "attempts": 2,
+      "lastError": "lease expired (worker crashed or stalled)",
+      "claimOwner": "899b86-mrwkn",
+      "result": "already claimed by an earlier attempt or another worker; not executed (needs reconciliation)",
+      "meaning": "The old instance was killed mid-job. Its lease expired and the new instance recovered the job, but the durable effect claim stopped a second execution."
+    },
+    "earlier": "crash1 (21 jobs) and crash2 (11 jobs) all succeeded once each: 32 succeeded, 0 dead"
+  },
+  "monitoring": "/v1/status: worker loops advance, KVM + Substrate indexer cursors advance, paper-feed task runs every 60 s (live USDb mid 0.11368 tPOT). Continuous only while the free instance is awake."
+}
