@@ -58,12 +58,20 @@ export type V3Runtime = Pick<RuntimeFingerprint, "specName" | "specVersion"> &
   Partial<Pick<RuntimeFingerprint, "ss58Prefix">>;
 export type NftsRuntime = V3Runtime;
 
-/** True only for `portaldot-v3` spec 3002, the runtime whose layouts were observed (evidence/testnet-v3). */
+/**
+ * `portaldot-v3` runtimes whose event and call layouts SEAM reviewed. 3002 is where the layouts were observed
+ * (evidence/testnet-v3). 3003 (live since 2026-12): a metadata diff against 3002 showed identical pallets, calls,
+ * storage and type registry; only System.Version and the Contracts/Revive deposit constants changed, so the
+ * Nfts / Revive.call / instantiate_with_code / map_account layouts are unchanged. Any other spec stays unobserved.
+ */
+export const OBSERVED_V3_SPECS: readonly number[] = Object.freeze([3002, 3003]);
+
+/** True only for a reviewed `portaldot-v3` spec (see OBSERVED_V3_SPECS). Unknown specs fail closed. */
 export const isObservedV3 = (runtime: V3Runtime | undefined): boolean =>
-  runtime?.specName === "portaldot-v3" && runtime.specVersion === 3002;
+  runtime?.specName === "portaldot-v3" && OBSERVED_V3_SPECS.includes(runtime.specVersion);
 
 /**
- * The Nfts shape to use for a runtime, and whether it was observed there. Only `portaldot-v3` spec 3002 is observed;
+ * The Nfts shape to use for a runtime, and whether it was observed there. Only reviewed `portaldot-v3` specs (3002, 3003) are observed;
  * any other runtime (or none) gets the same layout with `observed: false`, so a match is capped at `contract_emitted`.
  */
 export function nftsShapeFor(runtime: NftsRuntime | undefined): {
@@ -355,7 +363,7 @@ export interface ReviveCallV3Input {
   events: ChainEvent[];
   /** The call bytes of the extrinsic as it was signed and included. Missing means unknown. */
   callHex?: Hex;
-  /** Must be `portaldot-v3` spec 3002, the only runtime whose Revive.call layout was observed. */
+  /** Must be a reviewed `portaldot-v3` spec (3002 or 3003). */
   runtime?: V3Runtime;
 }
 
@@ -371,7 +379,7 @@ function parseTopics(s: string | undefined): string[] | undefined {
 }
 
 /**
- * Verifies a `revive.call` step on Portaldot V3 (spec 3002), where no event carries the call's (dest, data, value).
+ * Verifies a `revive.call` step on Portaldot V3 (spec 3002 / 3003), where no event carries the call's (dest, data, value).
  * Requires ALL of: the extrinsic's own call bytes decode to exactly the planned pallet/call index, dest, value, weight limit,
  * storage deposit limit and data; `System.ExtrinsicSuccess`; and, when `emittedData` is expected, a `Revive.ContractEmitted`
  * from `dest` with that data (and topics, if given). Fails closed: missing or undecodable input is `unknown`, a mismatch is
@@ -418,7 +426,7 @@ export function verifyReviveCallV3Outcome(
   });
   if (!isObservedV3(input.runtime))
     return capped(
-      "The Revive.call layout was observed only on portaldot-v3 spec 3002; this runtime is not that one, so the call was not checked.",
+      "The Revive.call layout was reviewed only for portaldot-v3 specs 3002 and 3003; this runtime is not one of them, so the call was not checked.",
       "v3_shape_unobserved",
     );
   if (!input.callHex)

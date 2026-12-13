@@ -3,7 +3,7 @@
  * swap path unchanged: runtime/layout pinning, exact-input quotes with minimum output, nonce and
  * mortality binding, signed dry run, fee limit and event-based outcome verification.
  *
- * Execution is limited to the reviewed V3 testnet runtime (spec 3002) by @seam/chain itself.
+ * Execution is limited to the reviewed V3 testnet runtimes (spec 3002/3003) by @seam/chain itself.
  */
 import {
   V3_RPC_IDENTITY,
@@ -59,7 +59,7 @@ export const NATIVE_DEX_DESCRIPTOR: AdapterDescriptor = {
   id: "portaldot-native-dex",
   name: "Portaldot V3 native DEX (AssetConversion)",
   network: PORTALDOT_V3_TESTNET,
-  version: "spec-3002",
+  version: "spec-3002+3003",
   targets: ["pallet:AssetConversion(65).swap_exact_tokens_for_tokens(3)"],
   securityAssumptions: [
     "Runtime pallet logic is trusted; no SEAM contract holds funds",
