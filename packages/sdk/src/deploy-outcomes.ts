@@ -4,7 +4,7 @@ import type { ChainEvent, StepCode } from "./receipt.js";
 import { isObservedV3, type OutcomeVerdict, type V3Runtime } from "./outcomes.js";
 
 /**
- * Outcome verifiers for `revive.instantiate_with_code` and `revive.map_account` on Portaldot V3 (spec 3002 only).
+ * Outcome verifiers for `revive.instantiate_with_code` and `revive.map_account` on Portaldot V3 (reviewed specs 3002 and 3003 only).
  * Both fail closed: `verified` / `effect_proven` only on a finalized, successful extrinsic whose evidence proves the
  * planned effect; missing or undecodable evidence is `unknown`; a contradiction is `not_verified` / `effect_mismatch`;
  * a failed dispatch is `tx_failed`. Any other runtime is capped at `v3_shape_unobserved`.
@@ -147,7 +147,7 @@ interface V3Input {
   status: "finalized" | "included" | "submitted" | "failed";
   /** Decoded events of that extrinsic only. */
   events: ChainEvent[];
-  /** Must be `portaldot-v3` spec 3002. */
+  /** Must be a reviewed `portaldot-v3` spec (3002 or 3003). */
   runtime?: V3Runtime;
   /** The signer's AccountId32 (0x + 64 hex). */
   signerAccountId: string;
@@ -194,7 +194,7 @@ function gate(input: V3Input, what: string): OutcomeVerdict | undefined {
     };
   if (!isObservedV3(input.runtime))
     return capped(
-      `The ${what} layout was observed only on portaldot-v3 spec 3002; this runtime is not that one, so it was not checked.`,
+      `The ${what} layout was reviewed only for portaldot-v3 specs 3002 and 3003; this runtime is not one of them, so it was not checked.`,
       "v3_shape_unobserved",
     );
   return undefined;

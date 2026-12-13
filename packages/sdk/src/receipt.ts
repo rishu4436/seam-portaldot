@@ -13,7 +13,7 @@ import {
   type OriginalAccountRead,
 } from "./deploy-outcomes.js";
 
-/** Step kinds with a default V3 verdict (spec 3002 only for the revive ones). */
+/** Step kinds with a default V3 verdict (reviewed specs 3002/3003 only for the revive ones). */
 const VERDICT_KINDS = [
   "nfts.mint",
   "revive.call",
@@ -221,7 +221,7 @@ export function verifyStep(
   const base1: VerifierCoverage = final ? "extrinsic_finalized" : "call_dispatched";
   const want = expectedEvent(step, signerAccountId);
   if (!want) {
-    // An explicit verdict wins. Otherwise nfts.mint and revive.call get their default checks (observed spec 3002 only).
+    // An explicit verdict wins. Otherwise nfts.mint and revive.call get their default checks (reviewed specs 3002/3003 only).
     const v =
       verdict ??
       (step.kind === "nfts.mint"
@@ -294,7 +294,7 @@ function defaultNftsVerdict(
 }
 
 /**
- * The default revive.call verdict on V3 spec 3002 (`verifyReviveCallV3Outcome`). On any other runtime there is none, so
+ * The default revive.call verdict on V3 specs 3002/3003 (`verifyReviveCallV3Outcome`). On any other runtime there is none, so
  * the step stays `unsupported_runtime`. `effect.emittedData`/`emittedTopics` give the expected contract event;
  * `effect.stateReadback` is not used for revive.call.
  */
@@ -330,7 +330,7 @@ function defaultReviveVerdict(
 }
 
 /**
- * The default revive.instantiate_with_code verdict on V3 spec 3002 (`verifyReviveInstantiateOutcome`). On any other
+ * The default revive.instantiate_with_code verdict on V3 specs 3002/3003 (`verifyReviveInstantiateOutcome`). On any other
  * runtime there is none, so the step stays `unsupported_runtime`.
  */
 function defaultInstantiateVerdict(
@@ -363,7 +363,7 @@ function defaultInstantiateVerdict(
 }
 
 /**
- * The default revive.map_account verdict on V3 spec 3002 (`verifyMapAccountOutcome`). V3 emits no event for it, so it is
+ * The default revive.map_account verdict on V3 specs 3002/3003 (`verifyMapAccountOutcome`). V3 emits no event for it, so it is
  * `unknown` unless `effect.originalAccount` supplies a Revive.OriginalAccount read. Other runtimes: none.
  */
 function defaultMapAccountVerdict(
@@ -516,7 +516,7 @@ export interface ReceiptInput {
   verdicts?: Record<string, OutcomeVerdict>;
   /**
    * The runtime the plan ran on (a RuntimeFingerprint fits). nfts.mint can reach `verified` by default only when this is
-   * `portaldot-v3` spec 3002, where `Nfts.Issued(collection, item, owner)` was observed. Without it, or on any other
+   * `portaldot-v3` specs 3002/3003, where `Nfts.Issued(collection, item, owner)` was observed. Without it, or on any other
    * runtime, a matching Nfts.Issued is capped at `contract_emitted` ("not verified on V3"). revive.call gets its default
    * (`verifyReviveCallV3Outcome`) only on that runtime, and needs each outcome's `callHex`.
    */

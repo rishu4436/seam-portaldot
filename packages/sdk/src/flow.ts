@@ -231,7 +231,7 @@ export class Seam {
      * Per actionId: a verdict from verifyReviveCallOutcome / verifyNftsMintOutcome, computed by the caller from the
      * events it observed. Passed to every receipt this run builds, like `effects`; an explicit verdict wins. Without
      * one, nfts.mint and revive.call get the receipt's default checks, which apply only when `facts.fingerprint` is
-     * the observed runtime (portaldot-v3 spec 3002); elsewhere they stay `unsupported_runtime`.
+     * the observed runtime (portaldot-v3 specs 3002/3003); elsewhere they stay `unsupported_runtime`.
      */
     verdicts?: Record<string, OutcomeVerdict>;
     onStep?: (e: StepEvent) => void;

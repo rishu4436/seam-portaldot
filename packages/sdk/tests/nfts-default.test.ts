@@ -9,6 +9,7 @@ import {
   buildReceipt,
   checkReceipt,
   nftsShapeFor,
+  isObservedV3,
   V3_SPEC3002_NFTS_SHAPE,
   verifyNftsMintOutcome,
   type ChainEvent,
@@ -104,9 +105,17 @@ describe("REAL V3 evidence: nfts.mint verified by default, no explicit verdict",
     expect(nft.reason).toMatch(/not verified on V3/);
     expect(r.result).toBe("not_verified");
   });
-  it("a different runtime (spec 3001, or another spec name) is capped", () => {
+  it("reviewed spec 3003 (metadata-identical layouts) keeps the observed verdict; unknown 3004 fails closed", () => {
+    expect(nftsShapeFor({ ...V3, specVersion: 3003 }).observed).toBe(true);
+    expect(nftsShapeFor({ ...V3, specVersion: 3004 }).observed).toBe(false);
+    expect(isObservedV3({ ...V3, specVersion: 3003 })).toBe(true);
+    expect(isObservedV3({ ...V3, specVersion: 3004 })).toBe(false);
+    expect(isObservedV3(undefined)).toBe(false);
+  });
+  it("a different runtime (spec 3001, 3004, or another spec name) is capped", () => {
     for (const rt of [
       { ...V3, specVersion: 3001 },
+      { ...V3, specVersion: 3004 },
       { ...V3, specName: "portaldot" },
     ]) {
       expect(nftsShapeFor(rt).observed).toBe(false);
