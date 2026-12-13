@@ -29,3 +29,10 @@ Add a row with URL, commit hash, image digest or build id, date (IST), who appro
   (sessions, intents, memory, strategies) resets on every restart or sleep.
 - Smoke test: health 200; `/v1/strategies` 200 with CORS for the Vercel origin only; landing, console, `?view=defi` and
   `app.html` load in headless Chromium with no console errors.
+
+## 2026-12-13 17:00 IST: Earn deployment
+
+- main bb61af9 (PR #40, in-app Earn). Render `dep-dcf815qvcj2c73cbt6lg` (clearCache) live; `/v1/health` 200, Postgres connected.
+- Vercel production `dpl_4aa1V5RGsbR9EvWWp9KtwMk66To9` (static upload; `release.json` sourceCommit bb61af9).
+- Live browser check against https://seam-portaldot.vercel.app: 21/21 (14 real pools, Earn reads every nomination pool with its
+  commission and the 672-era / about 168 day unbonding period from the chain, Shield decode, CORS 200 on the API).
