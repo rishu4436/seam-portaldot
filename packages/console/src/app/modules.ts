@@ -17,6 +17,7 @@ export type ModuleId =
   | "shield"
   | "strategies"
   | "agent"
+  | "activity"
   | "settings"
   | "earn"
   | "lending"
@@ -166,6 +167,14 @@ export const MODULES: ModuleInfo[] = [
       "No perpetuals venue, funding-rate source or liquidation engine exists on Portaldot. Market data alone is not execution support.",
     unblock: ["A perps venue on Portaldot", "Oracle and liquidation evidence", "Risk review"],
     keywords: ["futures", "leverage", "derivatives"],
+  },
+  {
+    id: "activity",
+    label: "Activity",
+    group: "Account",
+    status: "read-only",
+    summary: "Alerts for loans near maturity, open allowances and unverified swaps.",
+    keywords: ["notifications", "alerts", "history", "transactions"],
   },
   {
     id: "settings",

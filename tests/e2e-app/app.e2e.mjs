@@ -686,6 +686,27 @@ try {
       await shot("06b-shield");
     },
   );
+  await step(
+    "activity: loan due-soon alert from real loans; allowance read failure is shown, not hidden",
+    async () => {
+      await nav("Activity").click();
+      const alerts = page.getByTestId("activity-alerts");
+      await alerts.locator('[data-alert="warning"]').first().waitFor({ timeout: 60_000 });
+      const t = await text('[data-testid="activity-alerts"]');
+      assert.match(t, /Loan #7 is due in 24 h/);
+      assert.doesNotMatch(t, /Loan #9/);
+      await alerts.getByRole("alert").first().waitFor({ timeout: 60_000 });
+      assert.doesNotMatch(t, /Nothing needs your attention/);
+      assert.match(
+        await text('[data-testid="activity-swaps"]'),
+        /No swaps recorded in this browser/,
+      );
+      await alerts.getByRole("button", { name: "Open Credit" }).click();
+      await page.getByTestId("loans").waitFor();
+      await nav("Activity").click();
+      await shot("06c-activity");
+    },
+  );
   await step("blocked modules render fail-closed pages with no actions", async () => {
     for (const [label, re] of [
       ["Earn", /verifiable APY/],
@@ -742,6 +763,7 @@ try {
         shield: "Shield",
         strategies: "Strategies",
         agent: "Agent",
+        activity: "Activity",
         settings: "Settings",
         earn: "Earn",
         lending: "Pooled lending",
@@ -784,6 +806,7 @@ try {
         "shield",
         "strategies",
         "agent",
+        "activity",
         "settings",
         "earn",
         "bridge",

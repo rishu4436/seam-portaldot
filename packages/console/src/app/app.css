@@ -1499,3 +1499,48 @@ tr.best td {
   margin: 6px 0 0;
   font-size: 14px;
 }
+
+/* Activity */
+.alerts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.alerts .notice {
+  margin: 0;
+}
+.alert-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.alert-row p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+@media (max-width: 640px) {
+  .alert-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+.pill-in-grace,
+.pill-claimable-default,
+.pill-swap-reverted,
+.pill-swap-uncertain {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.pill-swap-verified {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.pill-swap-submitted,
+.pill-open-expired {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
